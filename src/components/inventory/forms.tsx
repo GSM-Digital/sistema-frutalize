@@ -400,6 +400,60 @@ function blankReceiptItem(key: string): ReceiptDraft {
   };
 }
 
+type ReceiptStep = "delivery" | "items" | "review";
+
+function validReceiptAmount(raw: string, decimals: number, allowZero = false) {
+  const normalized = raw.trim().replace(",", ".");
+  if (!new RegExp(`^\\d+(?:\\.\\d{1,${decimals}})?$`).test(normalized))
+    return false;
+  const value = Number(normalized);
+  return value <= 999999999 && (allowZero ? value >= 0 : value > 0);
+}
+
+function ReceiptStepButton({
+  id,
+  number,
+  title,
+  description,
+  open,
+  complete,
+  onClick,
+}: {
+  id: ReceiptStep;
+  number: number;
+  title: string;
+  description: string;
+  open: boolean;
+  complete: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      className="receipt-step-button"
+      id={`receipt-step-${id}`}
+      aria-expanded={open}
+      aria-controls={`receipt-step-${id}-content`}
+      onClick={onClick}
+    >
+      <span
+        className={`receipt-step-marker${complete ? " is-complete" : ""}`}
+        aria-hidden="true"
+      >
+        {complete ? "✓" : number}
+      </span>
+      <span className="receipt-step-label">
+        <strong>{title}</strong>
+        <small>{description}</small>
+      </span>
+      <span className="receipt-step-status">
+        {complete ? "Concluído" : open ? "Em preenchimento" : "Pendente"}
+      </span>
+      <span className="receipt-step-chevron" aria-hidden="true" />
+    </button>
+  );
+}
+
 export function ReceiptForm({
   options,
   requestId,
@@ -416,6 +470,12 @@ export function ReceiptForm({
     blankReceiptItem("item-1"),
   ]);
   const [supplierId, setSupplierId] = useState("");
+  const [reference, setReference] = useState("");
+  const [receivedAt, setReceivedAt] = useState(now);
+  const [currentTimestamp, setCurrentTimestamp] = useState(() =>
+    new Date(`${now}:00-03:00`).valueOf(),
+  );
+  const [activeStep, setActiveStep] = useState<ReceiptStep>("delivery");
   const [pickerTarget, setPickerTarget] = useState<
     { kind: "item"; index: number } | { kind: "supplier" } | null
   >(null);
@@ -463,7 +523,13 @@ export function ReceiptForm({
   const { state, action, pending, operationId } = useStockAction(
     receiveDelivery,
     requestId,
-    () => setItems([blankReceiptItem("item-1")]),
+    () => {
+      setItems([blankReceiptItem("item-1")]);
+      setSupplierId("");
+      setReference("");
+      setReceivedAt(now);
+      setActiveStep("delivery");
+    },
   );
   const v = (key: string, fallback = "") => state.values?.[key] ?? fallback;
   const receivable = options.variants.filter(
@@ -476,10 +542,60 @@ export function ReceiptForm({
   );
   const suppliers = options.suppliers.filter((item) => item.active);
   const locations = options.locations.filter((item) => item.active);
-  const canSubmit =
-    items.every((item) => Boolean(item.variant_id && item.location_id)) &&
+  const deliveryComplete =
     Boolean(supplierId) &&
-    locations.length > 0;
+    reference.trim().length > 0 &&
+    reference.trim().length <= 80 &&
+    /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(receivedAt) &&
+    Number.isFinite(new Date(`${receivedAt}:00-03:00`).valueOf()) &&
+    new Date(`${receivedAt}:00-03:00`).valueOf() <= currentTimestamp;
+  const itemComplete = (item: ReceiptDraft) => {
+    const variant = receivable.find((option) => option.id === item.variant_id);
+    const quantity = Number(item.quantity.trim().replace(",", "."));
+    return (
+      Boolean(variant && item.location_id) &&
+      validReceiptAmount(item.quantity, 3) &&
+      (!["un", "pct", "cx"].includes(item.unit) ||
+        Number.isInteger(quantity)) &&
+      validReceiptAmount(item.total_cost, 2, true) &&
+      (!item.net_weight_kg || validReceiptAmount(item.net_weight_kg, 6)) &&
+      item.inspection_notes.trim().length >= 3 &&
+      (!item.manufactured_on ||
+        (item.manufactured_on <= today &&
+          item.manufactured_on <= receivedAt.slice(0, 10))) &&
+      (!variant?.requires_expiry ||
+        (Boolean(item.expires_on) &&
+          item.expires_on >= today &&
+          item.expires_on >= receivedAt.slice(0, 10) &&
+          item.expiry_source !== "not_applicable"))
+    );
+  };
+  const itemsComplete = items.length > 0 && items.every(itemComplete);
+  const canSubmit = deliveryComplete && itemsComplete && locations.length > 0;
+  const previousDeliveryComplete = useRef(false);
+  const previousItemsComplete = useRef(false);
+  useEffect(() => {
+    if (pickerTarget) return;
+    const justCompleted = !previousDeliveryComplete.current && deliveryComplete;
+    previousDeliveryComplete.current = deliveryComplete;
+    if (
+      justCompleted &&
+      activeStep === "delivery" &&
+      !document.activeElement?.matches("input, textarea")
+    )
+      setActiveStep("items");
+  }, [deliveryComplete, activeStep, pickerTarget]);
+  useEffect(() => {
+    if (pickerTarget) return;
+    const justCompleted = !previousItemsComplete.current && itemsComplete;
+    previousItemsComplete.current = itemsComplete;
+    if (
+      justCompleted &&
+      activeStep === "items" &&
+      !document.activeElement?.matches("input, textarea")
+    )
+      setActiveStep("review");
+  }, [itemsComplete, activeStep, pickerTarget]);
   const selectedSupplier = suppliers.find((item) => item.id === supplierId);
   const changeItem = <K extends keyof ReceiptDraft>(
     index: number,
@@ -496,7 +612,7 @@ export function ReceiptForm({
     const preferredLocation = variant
       ? locations.find((location) => {
           const locationName = location.name.toLocaleLowerCase("pt-BR");
-          if (variant.category_name === "Frutas recebidas")
+          if (isFruitCategory(variant.category_name))
             return locationName === "estoque de frutas";
           if (variant.category_name === "Polpas prontas")
             return locationName === "freezer 1";
@@ -568,347 +684,478 @@ export function ReceiptForm({
   }, 0);
   return (
     <>
-      <form action={action} className="inventory-form">
+      <form action={action} className="inventory-form receipt-form">
         <input type="hidden" name="request_id" value={operationId} />
         <input type="hidden" name="items" value={JSON.stringify(items)} />
         <input type="hidden" name="supplier_id" value={supplierId} />
-        <fieldset disabled={pending}>
-          <legend>Dados da entrega</legend>
-          <div className="form-grid">
-            <div className="field receipt-picker-field">
-              <span className="field-label">Fornecedor *</span>
-              <div className="receipt-picker-value">
-                <div>
-                  <strong>
-                    {selectedSupplier?.name ||
-                      (supplierId && supplierState.catalogName) ||
-                      "Nenhum fornecedor selecionado"}
-                  </strong>
-                </div>
-                <button
-                  type="button"
-                  className="btn btn-secondary receipt-picker-trigger"
-                  onClick={() => openPicker({ kind: "supplier" })}
-                >
-                  {supplierId ? "Trocar fornecedor" : "＋ Adicionar fornecedor"}
-                </button>
-              </div>
-            </div>
-            <Field
-              label="Nota fiscal ou referência"
-              name="reference"
-              required
-              maxLength={80}
-              value={v("reference")}
-              hint="Pode ser o número da nota, recibo ou outra identificação da entrega."
-            />
-            <Field
-              label="Data e hora do recebimento"
-              name="received_at"
-              type="datetime-local"
-              required
-              value={v("received_at", now)}
-              hint="Horário de Brasília."
-            />
-          </div>
-        </fieldset>
-
-        <div className="receipt-items">
-          {items.map((item, index) => {
-            const selected = receivable.find(
-              (variant) => variant.id === item.variant_id,
-            );
-            const quantityValue = Number(item.quantity.replace(",", "."));
-            const costValue = Number(item.total_cost.replace(",", "."));
-            return (
-              <fieldset
-                key={item.key}
-                disabled={pending}
-                className="receipt-item"
-              >
-                <legend>Item {index + 1}</legend>
-                {items.length > 1 && (
-                  <div className="receipt-item-heading">
+        <section
+          className={`receipt-step${activeStep === "delivery" ? " is-open" : ""}`}
+        >
+          <ReceiptStepButton
+            id="delivery"
+            number={1}
+            title="Dados da entrega"
+            description="Fornecedor, documento e data do recebimento"
+            open={activeStep === "delivery"}
+            complete={deliveryComplete}
+            onClick={() => setActiveStep("delivery")}
+          />
+          <div
+            id="receipt-step-delivery-content"
+            className="receipt-step-content"
+            role="region"
+            aria-labelledby="receipt-step-delivery"
+            hidden={activeStep !== "delivery"}
+            onBlurCapture={(event) => {
+              if (
+                deliveryComplete &&
+                !pickerTarget &&
+                !event.currentTarget.contains(event.relatedTarget)
+              )
+                setActiveStep("items");
+            }}
+          >
+            <fieldset disabled={pending}>
+              <legend className="sr-only">Dados da entrega</legend>
+              <div className="form-grid">
+                <div className="field receipt-picker-field">
+                  <span className="field-label">Fornecedor *</span>
+                  <div className="receipt-picker-value">
+                    <div>
+                      <strong>
+                        {selectedSupplier?.name ||
+                          (supplierId && supplierState.catalogName) ||
+                          "Nenhum fornecedor selecionado"}
+                      </strong>
+                    </div>
                     <button
                       type="button"
-                      className="receipt-remove-item"
-                      aria-label={`Remover item ${index + 1}`}
-                      title="Remover item"
-                      onClick={() =>
-                        setItems((current) =>
-                          current.filter((_, i) => i !== index),
-                        )
-                      }
+                      className="btn btn-secondary receipt-picker-trigger"
+                      onClick={() => openPicker({ kind: "supplier" })}
                     >
-                      <svg viewBox="0 0 24 24" aria-hidden="true">
-                        <path d="M9 3h6l1 2h4v2H4V5h4l1-2Zm-2 6h10l-.7 11H7.7L7 9Zm3 2v7m4-7v7" />
-                      </svg>
+                      {supplierId
+                        ? "Trocar fornecedor"
+                        : "＋ Adicionar fornecedor"}
                     </button>
                   </div>
-                )}
-                <div className="form-grid receipt-core-grid">
-                  <div className="field receipt-picker-field">
-                    <span className="field-label">Item recebido *</span>
-                    <div className="receipt-picker-value">
-                      <div>
-                        <strong>
-                          {selected
-                            ? `${selected.product_name}${selected.has_variants ? ` · ${selected.name}` : ""}`
-                            : "Nenhum item selecionado"}
-                        </strong>
-                        {selected?.requires_expiry && (
-                          <small>Exige validade</small>
-                        )}
-                      </div>
-                      <button
-                        type="button"
-                        className="btn btn-secondary receipt-picker-trigger"
-                        onClick={() => openPicker({ kind: "item", index })}
-                      >
-                        {selected ? "Trocar item" : "＋ Adicionar item"}
-                      </button>
-                    </div>
-                  </div>
-                  <div className="field">
-                    <label htmlFor={`${item.key}-location`}>
-                      Local físico *
-                    </label>
-                    <select
-                      id={`${item.key}-location`}
-                      required
-                      value={item.location_id}
-                      onChange={(event) =>
-                        changeItem(index, "location_id", event.target.value)
-                      }
-                    >
-                      <option value="">Selecione</option>
-                      {locations.map((location) => (
-                        <option key={location.id} value={location.id}>
-                          {location.name}
-                        </option>
-                      ))}
-                    </select>
-                    <p>
-                      É o lugar real onde este item ficará: estoque, produção ou
-                      freezer.
-                    </p>
-                  </div>
-                  <div className="field receipt-half">
-                    <label htmlFor={`${item.key}-quantity`}>
-                      Quantidade recebida *
-                    </label>
-                    <input
-                      id={`${item.key}-quantity`}
-                      required
-                      inputMode="decimal"
-                      value={item.quantity}
-                      onChange={(event) =>
-                        changeItem(index, "quantity", event.target.value)
-                      }
-                    />
-                  </div>
-                  <div className="field receipt-half">
-                    <label htmlFor={`${item.key}-unit`}>
-                      Unidade da compra *
-                    </label>
-                    <select
-                      id={`${item.key}-unit`}
-                      required
-                      value={item.unit}
-                      onChange={(event) =>
-                        changeItem(index, "unit", event.target.value as Unit)
-                      }
-                    >
-                      {Object.entries(units).map(([key, label]) => (
-                        <option key={key} value={key}>
-                          {label}
-                        </option>
-                      ))}
-                    </select>
-                    <p>Use kg se comprou por peso ou un se contou as peças.</p>
-                  </div>
-                  <div className="field">
-                    <label htmlFor={`${item.key}-cost`}>
-                      Preço total deste item (R$) *
-                    </label>
-                    <input
-                      id={`${item.key}-cost`}
-                      required
-                      inputMode="decimal"
-                      value={item.total_cost}
-                      onChange={(event) =>
-                        changeItem(index, "total_cost", event.target.value)
-                      }
-                    />
-                    <p>
-                      Custo por {item.unit}:{" "}
-                      {quantityValue > 0 && Number.isFinite(costValue)
-                        ? money(costValue / quantityValue, 6)
-                        : "calculado automaticamente"}
-                    </p>
-                  </div>
-                  {selected?.requires_expiry && (
-                    <>
-                      <div className="field">
-                        <label htmlFor={`${item.key}-expires`}>
-                          Validade *
-                        </label>
-                        <input
-                          id={`${item.key}-expires`}
-                          type="date"
-                          min={today}
-                          required
-                          value={item.expires_on}
-                          onChange={(event) =>
-                            changeItem(index, "expires_on", event.target.value)
-                          }
-                        />
-                      </div>
-                      <div className="field">
-                        <label htmlFor={`${item.key}-expiry-source`}>
-                          Origem da validade *
-                        </label>
-                        <select
-                          id={`${item.key}-expiry-source`}
-                          value={item.expiry_source}
-                          onChange={(event) =>
-                            changeItem(
-                              index,
-                              "expiry_source",
-                              event.target
-                                .value as ReceiptDraft["expiry_source"],
+                </div>
+                <Field
+                  label="Nota fiscal ou referência"
+                  name="reference"
+                  required
+                  maxLength={80}
+                  key={`reference-${operationId}`}
+                  value={v("reference")}
+                  onChange={setReference}
+                  hint="Pode ser o número da nota, recibo ou outra identificação da entrega."
+                />
+                <Field
+                  label="Data e hora do recebimento"
+                  name="received_at"
+                  type="datetime-local"
+                  required
+                  key={`received-at-${operationId}`}
+                  value={v("received_at", now)}
+                  onChange={(value) => {
+                    setReceivedAt(value);
+                    setCurrentTimestamp(Date.now());
+                  }}
+                  hint="Horário de Brasília."
+                />
+              </div>
+            </fieldset>
+            <button
+              type="button"
+              className="btn btn-primary receipt-step-next"
+              disabled={!deliveryComplete || pending}
+              onClick={() => setActiveStep("items")}
+            >
+              Continuar para os itens
+            </button>
+          </div>
+        </section>
+
+        <section
+          className={`receipt-step${activeStep === "items" ? " is-open" : ""}`}
+        >
+          <ReceiptStepButton
+            id="items"
+            number={2}
+            title="Itens recebidos"
+            description="O que chegou, quantidade, local e conferência"
+            open={activeStep === "items"}
+            complete={itemsComplete}
+            onClick={() => setActiveStep("items")}
+          />
+          <div
+            id="receipt-step-items-content"
+            className="receipt-step-content"
+            role="region"
+            aria-labelledby="receipt-step-items"
+            hidden={activeStep !== "items"}
+            onBlurCapture={(event) => {
+              if (
+                itemsComplete &&
+                !pickerTarget &&
+                !event.currentTarget.contains(event.relatedTarget)
+              )
+                setActiveStep("review");
+            }}
+          >
+            <div className="receipt-items">
+              {items.map((item, index) => {
+                const selected = receivable.find(
+                  (variant) => variant.id === item.variant_id,
+                );
+                const quantityValue = Number(item.quantity.replace(",", "."));
+                const costValue = Number(item.total_cost.replace(",", "."));
+                return (
+                  <fieldset
+                    key={item.key}
+                    disabled={pending}
+                    className="receipt-item"
+                  >
+                    <legend>Item {index + 1}</legend>
+                    {items.length > 1 && (
+                      <div className="receipt-item-heading">
+                        <button
+                          type="button"
+                          className="receipt-remove-item"
+                          aria-label={`Remover item ${index + 1}`}
+                          title="Remover item"
+                          onClick={() =>
+                            setItems((current) =>
+                              current.filter((_, i) => i !== index),
                             )
                           }
                         >
-                          <option value="supplier">
-                            Informada pelo fornecedor
-                          </option>
-                          <option value="internal">
-                            Definida internamente
-                          </option>
-                        </select>
+                          <svg viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M9 3h6l1 2h4v2H4V5h4l1-2Zm-2 6h10l-.7 11H7.7L7 9Zm3 2v7m4-7v7" />
+                          </svg>
+                        </button>
                       </div>
-                    </>
-                  )}
-                </div>
-                <details className="receipt-more">
-                  <summary>
-                    <span>Mais informações do item</span>
-                    <small>Opcional</small>
-                  </summary>
-                  <div className="form-grid receipt-more-grid">
-                    <div className="field">
-                      <label htmlFor={`${item.key}-weight`}>
-                        Peso líquido total (kg)
-                      </label>
-                      <input
-                        id={`${item.key}-weight`}
-                        inputMode="decimal"
-                        value={item.net_weight_kg}
-                        onChange={(event) =>
-                          changeItem(index, "net_weight_kg", event.target.value)
-                        }
-                      />
-                      <p>
-                        Ao comprar por unidade, informe o peso real se houver
-                        pesagem.
-                      </p>
+                    )}
+                    <div className="form-grid receipt-core-grid">
+                      <div className="field receipt-picker-field">
+                        <span className="field-label">Item recebido *</span>
+                        <div className="receipt-picker-value">
+                          <div>
+                            <strong>
+                              {selected
+                                ? `${selected.product_name}${selected.has_variants ? ` · ${selected.name}` : ""}`
+                                : "Nenhum item selecionado"}
+                            </strong>
+                            {selected?.requires_expiry && (
+                              <small>Exige validade</small>
+                            )}
+                          </div>
+                          <button
+                            type="button"
+                            className="btn btn-secondary receipt-picker-trigger"
+                            onClick={() => openPicker({ kind: "item", index })}
+                          >
+                            {selected ? "Trocar item" : "＋ Adicionar item"}
+                          </button>
+                        </div>
+                      </div>
+                      <div className="field">
+                        <label htmlFor={`${item.key}-location`}>
+                          Local físico *
+                        </label>
+                        <select
+                          id={`${item.key}-location`}
+                          required
+                          value={item.location_id}
+                          onChange={(event) =>
+                            changeItem(index, "location_id", event.target.value)
+                          }
+                        >
+                          <option value="">Selecione</option>
+                          {locations.map((location) => (
+                            <option key={location.id} value={location.id}>
+                              {location.name}
+                            </option>
+                          ))}
+                        </select>
+                        <p>
+                          É o lugar real onde este item ficará: estoque,
+                          produção ou freezer.
+                        </p>
+                      </div>
+                      <div className="field receipt-half">
+                        <label htmlFor={`${item.key}-quantity`}>
+                          Quantidade recebida *
+                        </label>
+                        <input
+                          id={`${item.key}-quantity`}
+                          required
+                          inputMode="decimal"
+                          value={item.quantity}
+                          onChange={(event) =>
+                            changeItem(index, "quantity", event.target.value)
+                          }
+                        />
+                      </div>
+                      <div className="field receipt-half">
+                        <label htmlFor={`${item.key}-unit`}>
+                          Unidade da compra *
+                        </label>
+                        <select
+                          id={`${item.key}-unit`}
+                          required
+                          value={item.unit}
+                          onChange={(event) =>
+                            changeItem(
+                              index,
+                              "unit",
+                              event.target.value as Unit,
+                            )
+                          }
+                        >
+                          {Object.entries(units).map(([key, label]) => (
+                            <option key={key} value={key}>
+                              {label}
+                            </option>
+                          ))}
+                        </select>
+                        <p>
+                          Use kg se comprou por peso ou un se contou as peças.
+                        </p>
+                      </div>
+                      <div className="field">
+                        <label htmlFor={`${item.key}-cost`}>
+                          Preço total deste item (R$) *
+                        </label>
+                        <input
+                          id={`${item.key}-cost`}
+                          required
+                          inputMode="decimal"
+                          value={item.total_cost}
+                          onChange={(event) =>
+                            changeItem(index, "total_cost", event.target.value)
+                          }
+                        />
+                        <p>
+                          Custo por {item.unit}:{" "}
+                          {quantityValue > 0 && Number.isFinite(costValue)
+                            ? money(costValue / quantityValue, 6)
+                            : "calculado automaticamente"}
+                        </p>
+                      </div>
+                      {selected?.requires_expiry && (
+                        <>
+                          <div className="field">
+                            <label htmlFor={`${item.key}-expires`}>
+                              Validade *
+                            </label>
+                            <input
+                              id={`${item.key}-expires`}
+                              type="date"
+                              min={today}
+                              required
+                              value={item.expires_on}
+                              onChange={(event) =>
+                                changeItem(
+                                  index,
+                                  "expires_on",
+                                  event.target.value,
+                                )
+                              }
+                            />
+                          </div>
+                          <div className="field">
+                            <label htmlFor={`${item.key}-expiry-source`}>
+                              Origem da validade *
+                            </label>
+                            <select
+                              id={`${item.key}-expiry-source`}
+                              value={item.expiry_source}
+                              onChange={(event) =>
+                                changeItem(
+                                  index,
+                                  "expiry_source",
+                                  event.target
+                                    .value as ReceiptDraft["expiry_source"],
+                                )
+                              }
+                            >
+                              <option value="supplier">
+                                Informada pelo fornecedor
+                              </option>
+                              <option value="internal">
+                                Definida internamente
+                              </option>
+                            </select>
+                          </div>
+                        </>
+                      )}
                     </div>
-                    <div className="field">
-                      <label htmlFor={`${item.key}-supplier-lot`}>
-                        Lote do fornecedor
+                    <details className="receipt-more">
+                      <summary>
+                        <span>Mais informações do item</span>
+                        <small>Opcional</small>
+                      </summary>
+                      <div className="form-grid receipt-more-grid">
+                        <div className="field">
+                          <label htmlFor={`${item.key}-weight`}>
+                            Peso líquido total (kg)
+                          </label>
+                          <input
+                            id={`${item.key}-weight`}
+                            inputMode="decimal"
+                            value={item.net_weight_kg}
+                            onChange={(event) =>
+                              changeItem(
+                                index,
+                                "net_weight_kg",
+                                event.target.value,
+                              )
+                            }
+                          />
+                          <p>
+                            Ao comprar por unidade, informe o peso real se
+                            houver pesagem.
+                          </p>
+                        </div>
+                        <div className="field">
+                          <label htmlFor={`${item.key}-supplier-lot`}>
+                            Lote do fornecedor
+                          </label>
+                          <input
+                            id={`${item.key}-supplier-lot`}
+                            maxLength={80}
+                            value={item.supplier_lot}
+                            onChange={(event) =>
+                              changeItem(
+                                index,
+                                "supplier_lot",
+                                event.target.value,
+                              )
+                            }
+                          />
+                        </div>
+                        <div className="field">
+                          <label htmlFor={`${item.key}-code`}>
+                            Lote interno
+                          </label>
+                          <input
+                            id={`${item.key}-code`}
+                            maxLength={80}
+                            value={item.code}
+                            onChange={(event) =>
+                              changeItem(index, "code", event.target.value)
+                            }
+                          />
+                          <p>Em branco, o sistema gera o código.</p>
+                        </div>
+                        <div className="field">
+                          <label htmlFor={`${item.key}-manufactured`}>
+                            Data de fabricação
+                          </label>
+                          <input
+                            id={`${item.key}-manufactured`}
+                            type="date"
+                            max={today}
+                            value={item.manufactured_on}
+                            onChange={(event) =>
+                              changeItem(
+                                index,
+                                "manufactured_on",
+                                event.target.value,
+                              )
+                            }
+                          />
+                        </div>
+                      </div>
+                    </details>
+                    <div className="field receipt-notes">
+                      <label htmlFor={`${item.key}-inspection`}>
+                        Conferência de qualidade *
                       </label>
-                      <input
-                        id={`${item.key}-supplier-lot`}
-                        maxLength={80}
-                        value={item.supplier_lot}
-                        onChange={(event) =>
-                          changeItem(index, "supplier_lot", event.target.value)
-                        }
-                      />
-                    </div>
-                    <div className="field">
-                      <label htmlFor={`${item.key}-code`}>Lote interno</label>
-                      <input
-                        id={`${item.key}-code`}
-                        maxLength={80}
-                        value={item.code}
-                        onChange={(event) =>
-                          changeItem(index, "code", event.target.value)
-                        }
-                      />
-                      <p>Em branco, o sistema gera o código.</p>
-                    </div>
-                    <div className="field">
-                      <label htmlFor={`${item.key}-manufactured`}>
-                        Data de fabricação
-                      </label>
-                      <input
-                        id={`${item.key}-manufactured`}
-                        type="date"
-                        max={today}
-                        value={item.manufactured_on}
+                      <textarea
+                        id={`${item.key}-inspection`}
+                        rows={3}
+                        maxLength={1000}
+                        required
+                        value={item.inspection_notes}
                         onChange={(event) =>
                           changeItem(
                             index,
-                            "manufactured_on",
+                            "inspection_notes",
                             event.target.value,
                           )
                         }
                       />
+                      <p>
+                        Registre avarias, rejeições ou outras observações reais.
+                      </p>
                     </div>
-                  </div>
-                </details>
-                <div className="field receipt-notes">
-                  <label htmlFor={`${item.key}-inspection`}>
-                    Conferência de qualidade *
-                  </label>
-                  <textarea
-                    id={`${item.key}-inspection`}
-                    rows={3}
-                    maxLength={1000}
-                    required
-                    value={item.inspection_notes}
-                    onChange={(event) =>
-                      changeItem(index, "inspection_notes", event.target.value)
-                    }
-                  />
-                  <p>
-                    Registre avarias, rejeições ou outras observações reais.
-                  </p>
-                </div>
-              </fieldset>
-            );
-          })}
-        </div>
-        <button
-          type="button"
-          className="btn btn-secondary"
-          disabled={pending || receivable.length === 0 || items.length >= 50}
-          onClick={() =>
-            setItems((current) => [
-              ...current,
-              blankReceiptItem(crypto.randomUUID()),
-            ])
-          }
+                  </fieldset>
+                );
+              })}
+            </div>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              disabled={
+                pending || receivable.length === 0 || items.length >= 50
+              }
+              onClick={() =>
+                setItems((current) => [
+                  ...current,
+                  blankReceiptItem(crypto.randomUUID()),
+                ])
+              }
+            >
+              ＋ Adicionar outro item desta entrega
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary receipt-step-next"
+              disabled={!itemsComplete || pending}
+              onClick={() => setActiveStep("review")}
+            >
+              Conferir recebimento
+            </button>
+          </div>
+        </section>
+        <section
+          className={`receipt-step${activeStep === "review" ? " is-open" : ""}`}
         >
-          ＋ Adicionar outro item desta entrega
-        </button>
-        <div className="receipt-summary" aria-live="polite">
-          <span>
-            {items.length} {items.length === 1 ? "item" : "itens"}
-          </span>
-          <strong>Total da entrega: {money(totalCost)}</strong>
-        </div>
+          <ReceiptStepButton
+            id="review"
+            number={3}
+            title="Conferir e registrar"
+            description="Revise o total antes de salvar"
+            open={activeStep === "review"}
+            complete={Boolean(state.success && activeStep === "review")}
+            onClick={() => setActiveStep("review")}
+          />
+          <div
+            id="receipt-step-review-content"
+            className="receipt-step-content"
+            role="region"
+            aria-labelledby="receipt-step-review"
+            hidden={activeStep !== "review"}
+          >
+            <p className="receipt-review-note">
+              Confira os dados da entrega e os itens. Você pode voltar a
+              qualquer etapa para corrigir as informações.
+            </p>
+            <div className="receipt-summary" aria-live="polite">
+              <span>
+                {items.length} {items.length === 1 ? "item" : "itens"}
+              </span>
+              <strong>Total da entrega: {money(totalCost)}</strong>
+            </div>
+            <div className="receipt-actions">
+              <SaveButton pending={pending} disabled={!canSubmit}>
+                Registrar recebimento
+              </SaveButton>
+            </div>
+          </div>
+        </section>
         <Result state={state} />
-        <div className="receipt-actions">
-          <SaveButton pending={pending} disabled={!canSubmit}>
-            Registrar recebimento
-          </SaveButton>
-          <Link href="/dashboard/lotes" className="btn btn-secondary">
-            Consultar estoque
-          </Link>
-        </div>
       </form>
 
       {pickerTarget && (

@@ -2,7 +2,7 @@ import { getAccess } from "@/lib/auth";
 import { catalogOptions } from "@/lib/inventory/queries";
 import { businessDate, businessDateTime } from "@/lib/inventory/validation";
 import { ReceiptForm } from "@/components/inventory/forms";
-import { DataNotice, PageHeading, Panel } from "@/components/inventory/ui";
+import { DataNotice, PageHeading } from "@/components/inventory/ui";
 export const instant = false;
 export default async function NewReceiptPage() {
   const access = await getAccess();
@@ -15,19 +15,12 @@ export default async function NewReceiptPage() {
         title="Recebimento de mercadoria"
         description="Registre a entrada, a conferência e o custo do material recebido."
       />
-      <Panel
-        title="Comece pela entrega"
-        description="Uma entrega pode incluir frutas, embalagens, uniformes, limpeza e outros itens."
-      >
-        <div className="panel-inset">
-          <ReceiptForm
-            options={options}
-            requestId={crypto.randomUUID()}
-            now={businessDateTime()}
-            today={businessDate()}
-          />
-        </div>
-      </Panel>
+      <ReceiptForm
+        options={options}
+        requestId={crypto.randomUUID()}
+        now={businessDateTime()}
+        today={businessDate()}
+      />
     </div>
   );
 }

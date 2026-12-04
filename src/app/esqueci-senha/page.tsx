@@ -58,9 +58,6 @@ export default function ForgotPasswordPage() {
               }}
               required
             />
-            <span className="mt-2 block text-sm text-muted">
-              Use pelo menos 4 caracteres no nome.
-            </span>
           </label>
           {nameReady && (
             <label className="block">

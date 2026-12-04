@@ -79,7 +79,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
             }}
           />
 
-          <p className="mt-7 text-center text-sm">
+          <p className="mt-7 text-left text-sm">
             <Link className="text-link" href="/esqueci-senha">
               Esqueceu a senha?
             </Link>

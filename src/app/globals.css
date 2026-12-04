@@ -1502,6 +1502,12 @@ tbody tr:hover {
 .receipt-step-button:hover {
   background: light-dark(#f7faf5, var(--dark-raised));
 }
+.receipt-step-button:disabled {
+  cursor: not-allowed;
+}
+.receipt-step-button:disabled:hover {
+  background: transparent;
+}
 .receipt-step-marker {
   display: grid;
   width: 36px;
@@ -1554,11 +1560,49 @@ tbody tr:hover {
   transform: rotate(225deg) translateY(-2px);
 }
 .receipt-step-content {
+  display: grid;
+  grid-template-rows: 0fr;
+  overflow: hidden;
   border-top: 1px solid light-dark(#e8eee6, var(--dark-line));
-  padding: var(--panel-inset);
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    grid-template-rows 0.3s cubic-bezier(0.2, 0.8, 0.2, 1),
+    opacity 0.2s ease,
+    visibility 0s linear 0.3s;
 }
-.receipt-step-content[hidden] {
-  display: none;
+.receipt-step.is-open .receipt-step-content {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  visibility: visible;
+  transition:
+    grid-template-rows 0.3s cubic-bezier(0.2, 0.8, 0.2, 1),
+    opacity 0.24s ease,
+    visibility 0s;
+}
+.receipt-step-inner {
+  min-height: 0;
+  overflow: hidden;
+  padding: 0 var(--panel-inset);
+  transform: translateY(-12px);
+  transition:
+    padding 0.3s cubic-bezier(0.2, 0.8, 0.2, 1),
+    transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.receipt-step.is-open .receipt-step-inner {
+  padding: var(--panel-inset);
+  transform: translateY(0);
+}
+@media (prefers-reduced-motion: reduce) {
+  .receipt-step,
+  .receipt-step-content,
+  .receipt-step-inner,
+  .receipt-step-chevron {
+    transition: none;
+  }
+  .receipt-step-inner {
+    transform: none;
+  }
 }
 .receipt-step-next {
   margin-top: 1rem;

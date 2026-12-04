@@ -14,7 +14,7 @@ export default function ForgotPasswordPage() {
   const nameReady = trimmedName.replace(/\s/g, "").length >= 4;
   const canContact =
     nameReady && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail);
-  const message = `Olá, tudo bem? Meu nome é ${trimmedName}. Esqueci a minha senha. Meu e-mail é ${trimmedEmail}.`;
+  const message = `Olá, tudo bem? Meu nome é ${trimmedName}. Gostaria de ajuda para recuperar a senha do sistema Frutalize, meu e-mail é ${trimmedEmail}. Consegue me ajudar?`;
   const whatsappUrl = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(message)}`;
 
   return (

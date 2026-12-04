@@ -18,7 +18,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
 
   return (
     <main className="grid min-h-screen lg:grid-cols-[1.05fr_0.95fr]">
-      <section className="hidden overflow-hidden bg-[#194d2e] px-12 py-10 text-white lg:flex lg:flex-col lg:justify-between">
+      <section className="hidden overflow-hidden bg-[#194d2e] px-12 py-10 text-white lg:flex lg:flex-col">
         <div className="w-fit rounded-2xl bg-[#f7faf4] px-3 py-1">
           <Image
             className="h-auto w-[116.16px]"
@@ -30,10 +30,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
             unoptimized
           />
         </div>
-        <div className="max-w-xl">
-          <p className="mb-5 text-sm font-semibold tracking-[0.22em] text-[#b9dabf] uppercase">
-            Gestão integrada
-          </p>
+        <div className="my-auto max-w-xl">
           <h1 className="text-5xl leading-[1.05] font-semibold tracking-[-0.04em]">
             Toda a operação da fábrica em um só lugar.
           </h1>
@@ -42,9 +39,6 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
             para a equipe Frutalize.
           </p>
         </div>
-        <p className="text-sm text-white/45">
-          Uso exclusivo de colaboradores autorizados.
-        </p>
       </section>
 
       <section className="page-inset flex min-h-screen items-center justify-center">

@@ -11,6 +11,7 @@ import {
   saveCatalog,
 } from "@/app/dashboard/inventory-actions";
 import { money } from "@/lib/inventory/format";
+import { addDays } from "@/lib/inventory/validation";
 import {
   externalDestinations,
   isFruitCategory,
@@ -410,6 +411,18 @@ function validReceiptAmount(raw: string, decimals: number, allowZero = false) {
   return value <= 999999999 && (allowZero ? value >= 0 : value > 0);
 }
 
+function suggestedExpiry(receivedAt: string) {
+  const date = receivedAt.slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return "";
+  const parsed = new Date(`${date}T12:00:00Z`);
+  if (
+    !Number.isFinite(parsed.valueOf()) ||
+    parsed.toISOString().slice(0, 10) !== date
+  )
+    return "";
+  return addDays(date, 5);
+}
+
 function ReceiptStepButton({
   id,
   number,
@@ -485,12 +498,20 @@ export function ReceiptForm({
   const [items, setItems] = useState<ReceiptDraft[]>([
     blankReceiptItem("item-1"),
   ]);
+  const manuallyEditedExpiry = useRef(new Set<string>());
   const [supplierId, setSupplierId] = useState("");
   const [reference, setReference] = useState("");
   const [receivedAt, setReceivedAt] = useState(now);
   const [currentTimestamp, setCurrentTimestamp] = useState(() =>
     new Date(`${now}:00-03:00`).valueOf(),
   );
+  useEffect(() => {
+    const timer = window.setInterval(
+      () => setCurrentTimestamp(Date.now()),
+      30_000,
+    );
+    return () => window.clearInterval(timer);
+  }, []);
   const [activeStep, setActiveStep] = useState<ReceiptStep | null>(null);
   const [expandedItemKey, setExpandedItemKey] = useState<string | null>(
     "item-1",
@@ -543,6 +564,7 @@ export function ReceiptForm({
     receiveDelivery,
     requestId,
     () => {
+      manuallyEditedExpiry.current.clear();
       setItems([blankReceiptItem("item-1")]);
       setSupplierId("");
       setReference("");
@@ -602,6 +624,7 @@ export function ReceiptForm({
     setExpandedItemKey(key);
   };
   const removeItem = (index: number) => {
+    manuallyEditedExpiry.current.delete(items[index].key);
     const remaining = items.filter((_, itemIndex) => itemIndex !== index);
     if (expandedItemKey === items[index].key)
       setExpandedItemKey(
@@ -636,14 +659,19 @@ export function ReceiptForm({
     index: number,
     key: K,
     value: ReceiptDraft[K],
-  ) =>
+  ) => {
+    if ((key === "expires_on" || key === "expiry_source") && items[index])
+      manuallyEditedExpiry.current.add(items[index].key);
     setItems((current) =>
       current.map((item, itemIndex) =>
         itemIndex === index ? { ...item, [key]: value } : item,
       ),
     );
+  };
   const chooseItem = (index: number, variantId: string) => {
     const variant = receivable.find((item) => item.id === variantId);
+    if (items[index] && items[index].variant_id !== variantId)
+      manuallyEditedExpiry.current.delete(items[index].key);
     const preferredLocation = variant
       ? locations.find((location) => {
           const locationName = location.name.toLocaleLowerCase("pt-BR");
@@ -656,18 +684,35 @@ export function ReceiptForm({
       : undefined;
     setItems((current) =>
       current.map((item, itemIndex) =>
-        itemIndex === index
+        itemIndex === index && item.variant_id !== variantId
           ? {
               ...item,
               variant_id: variantId,
               location_id: item.location_id || preferredLocation?.id || "",
               expiry_source: variant?.requires_expiry
-                ? "supplier"
+                ? "internal"
                 : "not_applicable",
-              expires_on: variant?.requires_expiry ? item.expires_on : "",
+              expires_on: variant?.requires_expiry
+                ? suggestedExpiry(receivedAt)
+                : "",
             }
           : item,
       ),
+    );
+  };
+  const changeReceivedAt = (value: string) => {
+    setReceivedAt(value);
+    const expiry = suggestedExpiry(value);
+    setItems((current) =>
+      current.map((item) => {
+        const variant = receivable.find(
+          (option) => option.id === item.variant_id,
+        );
+        return variant?.requires_expiry &&
+          !manuallyEditedExpiry.current.has(item.key)
+          ? { ...item, expires_on: expiry }
+          : item;
+      }),
     );
   };
   const openPicker = (
@@ -797,10 +842,7 @@ export function ReceiptForm({
                     required
                     key={`received-at-${operationId}`}
                     value={v("received_at", now)}
-                    onChange={(value) => {
-                      setReceivedAt(value);
-                      setCurrentTimestamp(Date.now());
-                    }}
+                    onChange={changeReceivedAt}
                     hint="Horário de Brasília."
                   />
                 </div>
@@ -1060,6 +1102,7 @@ export function ReceiptForm({
                                     type="date"
                                     min={today}
                                     required
+                                    aria-describedby={`${item.key}-expires-hint`}
                                     value={item.expires_on}
                                     onChange={(event) =>
                                       changeItem(
@@ -1069,6 +1112,11 @@ export function ReceiptForm({
                                       )
                                     }
                                   />
+                                  <p id={`${item.key}-expires-hint`}>
+                                    Sugerida para 5 dias após o recebimento.
+                                    Confirme ou altere a data antes de
+                                    registrar.
+                                  </p>
                                 </div>
                                 <div className="field">
                                   <label htmlFor={`${item.key}-expiry-source`}>

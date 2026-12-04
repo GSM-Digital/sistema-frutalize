@@ -403,6 +403,22 @@ function blankReceiptItem(key: string): ReceiptDraft {
 
 type ReceiptStep = "delivery" | "items" | "review";
 
+const receiptUnitNames: Record<Unit, readonly [string, string]> = {
+  kg: ["quilo", "quilos"],
+  g: ["grama", "gramas"],
+  l: ["litro", "litros"],
+  un: ["unidade", "unidades"],
+  pct: ["pacote", "pacotes"],
+  cx: ["caixa", "caixas"],
+};
+
+function receiptQuantityLabel(raw: string, unit: Unit) {
+  const value = Number(raw.trim().replace(",", "."));
+  if (!raw.trim() || !Number.isFinite(value)) return "Quantidade não informada";
+  const [singular, plural] = receiptUnitNames[unit];
+  return `${new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 3 }).format(value)} ${value === 1 ? singular : plural}`;
+}
+
 function validReceiptAmount(raw: string, decimals: number, allowZero = false) {
   const normalized = raw.trim().replace(",", ".");
   if (!new RegExp(`^\\d+(?:\\.\\d{1,${decimals}})?$`).test(normalized))
@@ -1313,10 +1329,47 @@ export function ReceiptForm({
                   : "Complete os dados da entrega e todos os itens antes de registrar o recebimento."}
               </p>
               <div className="receipt-summary" aria-live="polite">
-                <span>
+                <span className="receipt-summary-count">
                   {items.length} {items.length === 1 ? "item" : "itens"}
                 </span>
-                <strong>Total da entrega: {money(totalCost)}</strong>
+                <ol className="receipt-summary-items" role="list">
+                  {items.map((item, index) => {
+                    const selected = receivable.find(
+                      (option) => option.id === item.variant_id,
+                    );
+                    const itemCost = Number(
+                      item.total_cost.trim().replace(",", "."),
+                    );
+                    return (
+                      <li key={item.key} className="receipt-summary-item">
+                        <div className="receipt-summary-item-details">
+                          <span>Item {index + 1}</span>
+                          <strong>
+                            {selected
+                              ? `${selected.product_name}${selected.has_variants ? ` · ${selected.name}` : ""}`
+                              : "Item não selecionado"}
+                          </strong>
+                          <small>
+                            {receiptQuantityLabel(item.quantity, item.unit)}
+                          </small>
+                        </div>
+                        <div className="receipt-summary-item-cost">
+                          <small>Valor do item</small>
+                          <strong>
+                            {validReceiptAmount(item.total_cost, 2, true) &&
+                            Number.isFinite(itemCost)
+                              ? money(itemCost)
+                              : "Valor não informado"}
+                          </strong>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ol>
+                <div className="receipt-summary-total">
+                  <span>Total da entrega</span>
+                  <strong>{money(totalCost)}</strong>
+                </div>
               </div>
               <div className="receipt-actions">
                 <SaveButton pending={pending} disabled={!canSubmit}>

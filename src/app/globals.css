@@ -2025,6 +2025,64 @@ tbody tr:hover {
   padding: 1rem 1.15rem;
   color: light-dark(#40503a, var(--dark-text));
   font-size: 0.8rem;
+  display: block;
+}
+.receipt-summary-count {
+  display: block;
+  font-weight: 700;
+}
+.receipt-summary-items {
+  list-style: none;
+  margin: 0.65rem 0 0;
+  padding: 0;
+}
+.receipt-summary-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 0.75rem;
+  border-top: 1px solid light-dark(#d9e4d5, var(--dark-line));
+  padding: 0.75rem 0;
+}
+.receipt-summary-item-details {
+  display: grid;
+  min-width: 0;
+  gap: 0.15rem;
+}
+.receipt-summary-item-details span,
+.receipt-summary-item-details small {
+  color: light-dark(#5f6f61, var(--dark-muted));
+}
+.receipt-summary-item-details strong {
+  overflow-wrap: anywhere;
+  font-size: 0.95rem;
+  color: light-dark(#233626, var(--dark-text));
+}
+.receipt-summary-item-cost {
+  display: grid;
+  align-self: end;
+  gap: 0.15rem;
+  text-align: right;
+  white-space: nowrap;
+}
+.receipt-summary-item-cost small {
+  color: light-dark(#5f6f61, var(--dark-muted));
+}
+.receipt-summary-item-cost strong,
+.receipt-summary-total {
+  font-size: 0.9rem;
+}
+.receipt-summary-total {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  border-top: 1px solid light-dark(#c9dbc5, var(--dark-line));
+  padding-top: 0.85rem;
+  font-weight: 700;
+}
+.receipt-summary-total strong {
+  white-space: nowrap;
 }
 .lot-summary {
   display: flex;
@@ -2456,10 +2514,6 @@ tbody tr:hover {
   }
   .form-grid {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .receipt-summary {
-    align-items: flex-start;
-    flex-direction: column;
   }
   .field input,
   .field select,

@@ -4,6 +4,7 @@ import { safeReturnPath } from "@/lib/inventory/validation";
 import { SubmitButton } from "@/components/submit-button";
 import Script from "next/script";
 import Link from "next/link";
+import Image from "next/image";
 import { turnstileConfiguration } from "@/lib/turnstile";
 
 export const instant = false;
@@ -20,14 +21,16 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
   return (
     <main className="grid min-h-screen lg:grid-cols-[1.05fr_0.95fr]">
       <section className="hidden overflow-hidden bg-[#194d2e] px-12 py-10 text-white lg:flex lg:flex-col lg:justify-between">
-        <div className="flex items-center gap-3 text-sm font-semibold tracking-[0.18em] uppercase">
-          <span
-            className="grid size-10 place-items-center rounded-xl bg-white/12 text-xl"
-            aria-hidden="true"
-          >
-            F
-          </span>
-          Frutalize
+        <div className="w-fit rounded-2xl bg-[#f7faf4] px-3 py-1">
+          <Image
+            className="h-auto w-44"
+            src="/frutalize-logo.svg"
+            alt="Frutalize, polpas de frutas"
+            width={176}
+            height={71}
+            priority
+            unoptimized
+          />
         </div>
         <div className="max-w-xl">
           <p className="mb-5 text-sm font-semibold tracking-[0.22em] text-[#b9dabf] uppercase">
@@ -48,16 +51,16 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
 
       <section className="page-inset flex min-h-screen items-center justify-center">
         <div className="w-full max-w-md">
-          <div className="mb-10 flex items-center gap-3 lg:hidden">
-            <span
-              className="grid size-10 place-items-center rounded-xl bg-[#236b3c] text-lg font-bold text-white"
-              aria-hidden="true"
-            >
-              F
-            </span>
-            <span className="font-semibold tracking-tight">
-              Sistema Frutalize
-            </span>
+          <div className="mb-10 lg:hidden">
+            <Image
+              className="h-auto w-44"
+              src="/frutalize-logo.svg"
+              alt="Frutalize, polpas de frutas"
+              width={176}
+              height={71}
+              priority
+              unoptimized
+            />
           </div>
 
           <p className="text-sm font-semibold tracking-[0.16em] text-brand uppercase">

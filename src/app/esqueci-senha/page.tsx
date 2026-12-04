@@ -11,8 +11,9 @@ export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
   const trimmedName = name.trim();
   const trimmedEmail = email.trim().toLowerCase();
+  const nameReady = trimmedName.replace(/\s/g, "").length >= 4;
   const canContact =
-    trimmedName.length >= 2 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail);
+    nameReady && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail);
   const message = `Olá, tudo bem? Meu nome é ${trimmedName}. Esqueci a minha senha. Meu e-mail é ${trimmedEmail}.`;
   const whatsappUrl = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(message)}`;
 
@@ -33,7 +34,7 @@ export default function ForgotPasswordPage() {
           Esqueceu a senha?
         </h1>
         <p className="mt-3 leading-7 text-muted">
-          Informe seu nome e e-mail para solicitar ajuda ao Thiago pelo
+          Informe o seu nome e e-mail para solicitar ajuda ao suporte pelo
           WhatsApp.
         </p>
 
@@ -46,27 +47,39 @@ export default function ForgotPasswordPage() {
               className="h-12 w-full rounded-xl border border-line bg-surface px-4 text-base text-foreground shadow-sm transition placeholder:text-muted hover:border-brand focus:border-brand focus:outline-none"
               type="text"
               autoComplete="name"
+              minLength={4}
               maxLength={120}
               placeholder="Como podemos chamar você?"
               value={name}
-              onChange={(event) => setName(event.currentTarget.value)}
+              onChange={(event) => {
+                const value = event.currentTarget.value;
+                setName(value);
+                if (value.trim().replace(/\s/g, "").length < 4) setEmail("");
+              }}
+              required
             />
-          </label>
-          <label className="block">
-            <span className="mb-2 block text-sm font-semibold text-foreground">
-              E-mail
+            <span className="mt-2 block text-sm text-muted">
+              Use pelo menos 4 caracteres no nome.
             </span>
-            <input
-              className="h-12 w-full rounded-xl border border-line bg-surface px-4 text-base text-foreground shadow-sm transition placeholder:text-muted hover:border-brand focus:border-brand focus:outline-none"
-              type="email"
-              autoComplete="email"
-              inputMode="email"
-              maxLength={254}
-              placeholder="voce@frutalize.com.br"
-              value={email}
-              onChange={(event) => setEmail(event.currentTarget.value)}
-            />
           </label>
+          {nameReady && (
+            <label className="block">
+              <span className="mb-2 block text-sm font-semibold text-foreground">
+                E-mail
+              </span>
+              <input
+                className="h-12 w-full rounded-xl border border-line bg-surface px-4 text-base text-foreground shadow-sm transition placeholder:text-muted hover:border-brand focus:border-brand focus:outline-none"
+                type="email"
+                autoComplete="email"
+                inputMode="email"
+                maxLength={254}
+                placeholder="voce@frutalize.com.br"
+                value={email}
+                onChange={(event) => setEmail(event.currentTarget.value)}
+                required
+              />
+            </label>
+          )}
 
           {canContact && (
             <a
@@ -80,10 +93,6 @@ export default function ForgotPasswordPage() {
           )}
         </div>
 
-        <p className="mt-5 text-sm leading-6 text-muted">
-          A mensagem será preenchida com seus dados. Você poderá editá-la antes
-          de enviar.
-        </p>
         <p className="mt-7 text-sm">
           <Link className="text-link" href="/login">
             Voltar para o login

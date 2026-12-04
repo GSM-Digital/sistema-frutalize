@@ -1705,6 +1705,16 @@ tbody tr:hover {
   display: grid;
   gap: 1rem;
 }
+.receipt-item-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+.receipt-item-actions .btn {
+  min-height: 48px;
+}
 .receipt-item {
   overflow: hidden;
   border: 1px solid light-dark(#dce4d9, var(--dark-line)) !important;
@@ -2338,6 +2348,13 @@ tbody tr:hover {
   }
   .receipt-core-grid > .receipt-half {
     grid-column: auto;
+  }
+  .receipt-item-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .receipt-item-actions .btn {
+    width: 100%;
   }
   .receipt-picker-value {
     height: auto;

@@ -1208,24 +1208,26 @@ export function ReceiptForm({
                   );
                 })}
               </div>
-              <button
-                type="button"
-                className="btn btn-secondary receipt-add-item"
-                disabled={
-                  pending || receivable.length === 0 || items.length >= 50
-                }
-                onClick={addItem}
-              >
-                ＋ Adicionar outro item desta entrega
-              </button>
-              <button
-                type="button"
-                className="btn btn-primary receipt-step-next"
-                disabled={!itemsComplete || pending}
-                onClick={() => setActiveStep("review")}
-              >
-                Conferir recebimento
-              </button>
+              <div className="receipt-item-actions">
+                <button
+                  type="button"
+                  className="btn btn-secondary receipt-add-item"
+                  disabled={
+                    pending || receivable.length === 0 || items.length >= 50
+                  }
+                  onClick={addItem}
+                >
+                  ＋ Adicionar outro item desta entrega
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  disabled={!itemsComplete || pending}
+                  onClick={() => setActiveStep("review")}
+                >
+                  Conferir recebimento
+                </button>
+              </div>
             </div>
           </div>
         </section>

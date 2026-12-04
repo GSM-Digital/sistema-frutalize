@@ -21,7 +21,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
       <section className="hidden overflow-hidden bg-[#194d2e] px-12 py-10 text-white lg:flex lg:flex-col lg:justify-between">
         <div className="w-fit rounded-2xl bg-[#f7faf4] px-3 py-1">
           <Image
-            className="h-auto w-[105.6px]"
+            className="h-auto w-[116.16px]"
             src="/frutalize-logo.svg"
             alt="Frutalize, polpas de frutas"
             width={176}
@@ -51,7 +51,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
         <div className="w-full max-w-md">
           <div className="mb-10 lg:hidden">
             <Image
-              className="h-auto w-[105.6px]"
+              className="h-auto w-[116.16px]"
               src="/frutalize-logo.svg"
               alt="Frutalize, polpas de frutas"
               width={176}

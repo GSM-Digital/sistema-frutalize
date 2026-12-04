@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { getAccess } from "@/lib/auth";
 import { catalogOptions } from "@/lib/inventory/queries";
 import { businessDate, businessDateTime } from "@/lib/inventory/validation";
@@ -13,16 +12,9 @@ export default async function NewReceiptPage() {
   return (
     <div className="receipt-page layout-stack">
       <PageHeading
-        title="Novo recebimento"
+        title="Recebimento de mercadoria"
         description="Registre a entrada, a conferência e o custo do material recebido."
-      >
-        <Link
-          href="/dashboard/lotes"
-          className="btn btn-secondary mobile-back-link"
-        >
-          ← Voltar ao estoque
-        </Link>
-      </PageHeading>
+      />
       <Panel
         title="Comece pela entrega"
         description="Uma entrega pode incluir frutas, embalagens, uniformes, limpeza e outros itens."

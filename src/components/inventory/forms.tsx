@@ -449,6 +449,9 @@ function ReceiptStepButton({
       <span className="receipt-step-status">
         {complete ? "Concluído" : open ? "Em preenchimento" : "Pendente"}
       </span>
+      <span className="sr-only">
+        {complete ? "Etapa concluída" : "Etapa pendente"}
+      </span>
       <span className="receipt-step-chevron" aria-hidden="true" />
     </button>
   );
@@ -1139,8 +1142,9 @@ export function ReceiptForm({
             hidden={activeStep !== "review"}
           >
             <p className="receipt-review-note">
-              Confira os dados da entrega e os itens. Você pode voltar a
-              qualquer etapa para corrigir as informações.
+              {canSubmit
+                ? "Confira os dados da entrega e os itens. Você pode voltar a qualquer etapa para corrigir as informações."
+                : "Complete os dados da entrega e todos os itens antes de registrar o recebimento."}
             </p>
             <div className="receipt-summary" aria-live="polite">
               <span>

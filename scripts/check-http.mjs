@@ -51,15 +51,16 @@ assert.match(login.headers.get("permissions-policy") ?? "", /camera=\(self\)/);
 console.log("PASS security headers: CSP and browser policies applied");
 const html = await login.text();
 assert.ok(html.includes("Bem-vindo de volta"));
-assert.ok(html.includes('name="email"') && html.includes('name="password"'));
-const loginButton = html.match(/<button[^>]*>Entrar no sistema<\/button>/)?.[0];
-assert.ok(loginButton, "The login submit button must be rendered");
+assert.match(html, /<input[^>]*name="email"/);
+assert.doesNotMatch(html, /<input[^>]*name="password"/);
+assert.doesNotMatch(html, /<button[^>]*>Entrar no sistema<\/button>/);
+assert.match(html, /href="\/esqueci-senha"/);
+assert.doesNotMatch(html, /<p[^>]*>Gestão integrada<\/p>/);
 assert.doesNotMatch(
-  loginButton,
-  /\sdisabled(?:=|\s|>)/,
-  "Login must remain available when Turnstile is not configured",
+  html,
+  /<p[^>]*>Uso exclusivo de colaboradores autorizados\.<\/p>/,
 );
-console.log("PASS /login: login form rendered");
+console.log("PASS /login: email-first login form rendered");
 const health = await fetch(`${base}/api/health`);
 assert.ok([200, 503].includes(health.status));
 assert.equal((await health.json()).app, "ok");

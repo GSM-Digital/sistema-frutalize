@@ -19,17 +19,6 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
   return (
     <main className="grid min-h-screen lg:grid-cols-[1.05fr_0.95fr]">
       <section className="hidden overflow-hidden bg-[#194d2e] px-12 py-10 text-white lg:flex lg:flex-col">
-        <div className="w-fit rounded-2xl bg-[#f7faf4] px-3 py-1">
-          <Image
-            className="h-auto w-[116.16px]"
-            src="/frutalize-logo.svg"
-            alt="Frutalize, polpas de frutas"
-            width={176}
-            height={71}
-            priority
-            unoptimized
-          />
-        </div>
         <div className="my-auto max-w-xl">
           <h1 className="text-5xl leading-[1.05] font-semibold tracking-[-0.04em]">
             Toda a operação da fábrica em um só lugar.
@@ -43,7 +32,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
 
       <section className="page-inset flex min-h-screen items-center justify-center">
         <div className="w-full max-w-md">
-          <div className="mb-10 lg:hidden">
+          <div className="mb-10">
             <Image
               className="h-auto w-[116.16px]"
               src="/frutalize-logo.svg"

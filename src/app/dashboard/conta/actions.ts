@@ -75,7 +75,7 @@ export async function changePassword(form: FormData) {
     !current ||
     typeof password !== "string" ||
     password !== form.get("confirmation") ||
-    password.length < 12 ||
+    password.length < 8 ||
     password.length > 128 ||
     !/[a-z]/.test(password) ||
     !/[A-Z]/.test(password) ||

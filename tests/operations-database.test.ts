@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { readFile, readdir } from "node:fs/promises";
 import test from "node:test";
 import { PGlite } from "@electric-sql/pglite";
+import { businessDate } from "../src/lib/inventory/validation";
 
 test("operations: migration replay, atomic business rules and authorization", async (t) => {
   const db = new PGlite();
@@ -114,7 +115,7 @@ test("operations: migration replay, atomic business rules and authorization", as
   });
   const supplier = await save("suppliers", { name: "Fornecedor sintético" });
   const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = businessDate();
   const receiptId = await scalar("select receive_delivery($1,$2)", [
     randomUUID(),
     JSON.stringify({

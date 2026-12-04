@@ -19,7 +19,7 @@ export default async function FirstAccess({
       <section className="panel panel-inset w-full">
         <h1 className="mt-2 text-2xl font-semibold">Defina sua senha</h1>
         <p className="muted mt-3 text-sm">
-          Use pelo menos 12 caracteres, com maiúscula, minúscula, número e
+          Use pelo menos 8 caracteres, com maiúscula, minúscula, número e
           símbolo.
         </p>
         <form className="mt-6 space-y-4" action={setPassword}>
@@ -30,7 +30,7 @@ export default async function FirstAccess({
               name="password"
               type="password"
               autoComplete="new-password"
-              minLength={12}
+              minLength={8}
               maxLength={128}
               required
             />
@@ -42,7 +42,7 @@ export default async function FirstAccess({
               name="confirmation"
               type="password"
               autoComplete="new-password"
-              minLength={12}
+              minLength={8}
               maxLength={128}
               required
             />

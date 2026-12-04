@@ -66,10 +66,14 @@ export function LoginForm({
             type="password"
             autoComplete="current-password"
             placeholder="Digite sua senha"
+            minLength={8}
             value={password}
             onChange={(event) => setPassword(event.currentTarget.value)}
             required
           />
+          <span className="mt-2 block text-sm text-muted">
+            Use pelo menos 8 caracteres.
+          </span>
         </label>
       )}
 
@@ -110,7 +114,7 @@ export function LoginForm({
           administrador.
         </p>
       )}
-      {emailReady && password.length > 0 && (
+      {emailReady && password.length >= 8 && (
         <div className="login-submit">
           <SubmitButton
             disabled={!configured || (turnstile.enabled && !turnstile.ready)}

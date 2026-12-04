@@ -15,8 +15,10 @@ export async function login(formData: FormData) {
     .toLowerCase();
   const password = String(formData.get("password") ?? "");
 
-  if (!email || !password) {
-    redirect("/login?erro=Informe+o+e-mail+e+a+senha.");
+  if (!email || password.length < 8) {
+    redirect(
+      "/login?erro=Informe+o+e-mail+e+uma+senha+de+pelo+menos+8+caracteres.",
+    );
   }
 
   const retorno = safeReturnPath(formData.get("retorno"));

@@ -181,7 +181,7 @@ export default async function AccountPage({
           </summary>
           <div className="account-password-content">
             <p className="muted">
-              Use pelo menos 12 caracteres, com maiúscula, minúscula, número e
+              Use pelo menos 8 caracteres, com maiúscula, minúscula, número e
               símbolo. Você entrará novamente após salvar.
             </p>
             {enviado === "1" && (
@@ -216,7 +216,7 @@ export default async function AccountPage({
                   type="password"
                   name="password"
                   autoComplete="new-password"
-                  minLength={12}
+                  minLength={8}
                   maxLength={128}
                   required
                 />
@@ -227,7 +227,7 @@ export default async function AccountPage({
                   type="password"
                   name="confirmation"
                   autoComplete="new-password"
-                  minLength={12}
+                  minLength={8}
                   maxLength={128}
                   required
                 />

@@ -1,11 +1,9 @@
-import { login } from "./actions";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { safeReturnPath } from "@/lib/inventory/validation";
-import { SubmitButton } from "@/components/submit-button";
-import Script from "next/script";
 import Link from "next/link";
 import Image from "next/image";
 import { turnstileConfiguration } from "@/lib/turnstile";
+import { LoginForm } from "./login-form";
 
 export const instant = false;
 
@@ -63,105 +61,27 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
             />
           </div>
 
-          <p className="text-sm font-semibold tracking-[0.16em] text-brand uppercase">
-            Acesso interno
-          </p>
-          <h2 className="mt-3 text-3xl font-semibold tracking-[-0.035em] text-foreground">
+          <h2 className="text-3xl font-semibold tracking-[-0.035em] text-foreground">
             Bem-vindo de volta
           </h2>
           <p className="mt-3 leading-7 text-muted">
-            Entre com o e-mail e a senha cadastrados pelo administrador.
+            Entre com o e-mail e senha informados pelo administrador.
           </p>
 
-          <form action={login} className="mt-9 space-y-5">
-            <input
-              type="hidden"
-              name="retorno"
-              value={safeReturnPath(retorno)}
-            />
-            <label className="block">
-              <span className="mb-2 block text-sm font-semibold text-foreground">
-                E-mail
-              </span>
-              <input
-                className="h-12 w-full rounded-xl border border-line bg-surface px-4 text-base text-foreground shadow-sm transition placeholder:text-muted hover:border-brand focus:border-brand focus:outline-none"
-                name="email"
-                type="email"
-                autoComplete="email"
-                inputMode="email"
-                placeholder="voce@frutalize.com.br"
-                required
-              />
-            </label>
+          <LoginForm
+            configured={configured}
+            error={typeof erro === "string" ? erro : undefined}
+            returnPath={safeReturnPath(retorno)}
+            turnstile={{
+              enabled: turnstile.enabled,
+              ready: turnstile.ready,
+              siteKey: turnstile.siteKey,
+            }}
+          />
 
-            <label className="block">
-              <span className="mb-2 block text-sm font-semibold text-foreground">
-                Senha
-              </span>
-              <input
-                className="h-12 w-full rounded-xl border border-line bg-surface px-4 text-base text-foreground shadow-sm transition placeholder:text-muted hover:border-brand focus:border-brand focus:outline-none"
-                name="password"
-                type="password"
-                autoComplete="current-password"
-                placeholder="Digite sua senha"
-                required
-              />
-            </label>
-
-            {!configured ? (
-              <p role="status" className="notice">
-                O acesso está sendo preparado. O administrador precisa
-                configurar a conexão com o Supabase.
-              </p>
-            ) : null}
-            {typeof erro === "string" ? (
-              <p
-                role="alert"
-                className="rounded-xl border border-danger-line bg-danger-bg px-4 py-3 text-sm text-danger"
-              >
-                {erro.slice(0, 240)}
-              </p>
-            ) : null}
-
-            {turnstile.enabled && turnstile.ready && (
-              <>
-                <Script
-                  src="https://challenges.cloudflare.com/turnstile/v0/api.js"
-                  strategy="afterInteractive"
-                />
-                <div
-                  className="cf-turnstile"
-                  data-sitekey={turnstile.siteKey}
-                  data-action="login"
-                  data-size="flexible"
-                  data-language="pt-br"
-                  data-theme="light"
-                />
-              </>
-            )}
-            {turnstile.enabled && !turnstile.ready && (
-              <p role="status" className="notice text-sm">
-                A verificação adicional está configurada parcialmente. Contate o
-                administrador.
-              </p>
-            )}
-            <div className="login-submit">
-              <SubmitButton
-                disabled={
-                  !configured || (turnstile.enabled && !turnstile.ready)
-                }
-              >
-                Entrar no sistema
-              </SubmitButton>
-            </div>
-          </form>
-
-          <p className="mt-7 text-center text-sm leading-6 text-muted">
-            Esqueceu a senha? Solicite a redefinição ao administrador.
-          </p>
-          <p className="mt-3 text-center text-sm">
-            <Link className="text-link" href="/login?retorno=%2Fterminal">
-              Entrar no terminal de produção
+          <p className="mt-7 text-center text-sm">
+            <Link className="text-link" href="/esqueci-senha">
+              Esqueceu a senha?
             </Link>
           </p>
         </div>

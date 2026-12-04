@@ -20,7 +20,7 @@ export default function ForgotPasswordPage() {
     <main className="page-inset flex min-h-screen items-center justify-center">
       <section className="w-full max-w-md">
         <Image
-          className="mb-10 h-auto w-44"
+          className="mb-10 h-auto w-[105.6px]"
           src="/frutalize-logo.svg"
           alt="Frutalize, polpas de frutas"
           width={176}

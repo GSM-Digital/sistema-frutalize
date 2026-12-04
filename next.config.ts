@@ -17,6 +17,7 @@ const contentSecurityPolicy = [
 ].join("; ");
 
 const securityHeaders = [
+  { key: "X-Robots-Tag", value: "noindex, nofollow, noarchive" },
   { key: "Content-Security-Policy", value: contentSecurityPolicy },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   { key: "X-Content-Type-Options", value: "nosniff" },

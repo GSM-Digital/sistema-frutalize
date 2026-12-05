@@ -1091,8 +1091,8 @@ a.module-card:hover {
 .lot-selected {
   background: light-dark(#f2f8f0, var(--dark-raised));
 }
-.lots-desktop-table th:first-child,
-.lots-desktop-table td:first-child {
+.lots-desktop-table.is-selecting th:first-child,
+.lots-desktop-table.is-selecting td:first-child {
   width: 3.2rem;
   padding-right: 0;
 }

@@ -26,6 +26,7 @@ export function LotsTable({
   needsPreparation?: string[];
 }) {
   const router = useRouter();
+  const [selectionMode, setSelectionMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [message, setMessage] = useState("");
@@ -45,7 +46,18 @@ export function LotsTable({
         lot.product_name === selected[0].product_name,
     );
 
+  function toggleSelectionMode() {
+    if (busy) return;
+    if (selectionMode) {
+      setSelectedIds([]);
+      setConfirmRemove(false);
+      setMessage("");
+    }
+    setSelectionMode(!selectionMode);
+  }
+
   function toggle(id: string) {
+    if (!selectionMode || busy) return;
     setConfirmRemove(false);
     setMessage("");
     setSelectedIds((current) =>
@@ -56,17 +68,18 @@ export function LotsTable({
   }
 
   function selectAll() {
+    if (!selectionMode || busy) return;
     setConfirmRemove(false);
     setMessage("");
-    setSelectedIds(
-      selectable.every((lot) => selectedIds.includes(lot.id))
+    setSelectedIds((current) =>
+      selectable.every((lot) => current.includes(lot.id))
         ? []
         : selectable.map((lot) => lot.id),
     );
   }
 
   function remove() {
-    if (busy || inFlight.current || !selected.length) return;
+    if (!selectionMode || busy || inFlight.current || !selected.length) return;
     inFlight.current = true;
     const requests = selected.map((lot) => ({
       lotId: lot.id,
@@ -98,25 +111,39 @@ export function LotsTable({
   return (
     <>
       <div className="lots-selection-bar">
-        <label className="lots-select-all">
-          <input
-            type="checkbox"
-            checked={
-              selectable.length > 0 &&
-              selectable.every((lot) => selectedIds.includes(lot.id))
-            }
-            onChange={selectAll}
-            disabled={busy || !selectable.length}
-          />
-          Selecionar lotes desta página
-        </label>
-        {selected.length > 0 && (
+        <button
+          type="button"
+          className={`btn lots-selection-toggle ${selectionMode ? "btn-primary" : "btn-secondary"}`}
+          aria-pressed={selectionMode}
+          onClick={toggleSelectionMode}
+          disabled={busy || (!selectionMode && !selectable.length)}
+        >
+          Selecionar vários
+        </button>
+        {selectionMode && (
+          <label className="lots-select-all">
+            <input
+              type="checkbox"
+              checked={
+                selectable.length > 0 &&
+                selectable.every((lot) => selectedIds.includes(lot.id))
+              }
+              onChange={selectAll}
+              disabled={busy || !selectable.length}
+            />
+            {selectable.length > 0 &&
+            selectable.every((lot) => selectedIds.includes(lot.id))
+              ? "Desselecionar lotes desta página"
+              : "Selecionar lotes desta página"}
+          </label>
+        )}
+        {selectionMode && selected.length > 0 && (
           <span className="lots-selected-count">
             {selected.length} selecionado{selected.length === 1 ? "" : "s"}
           </span>
         )}
       </div>
-      {selected.length > 0 && (
+      {selectionMode && selected.length > 0 && (
         <div className="lots-bulk-actions">
           <button
             type="button"
@@ -163,7 +190,7 @@ export function LotsTable({
           )}
         </div>
       )}
-      {confirmRemove && (
+      {selectionMode && confirmRemove && (
         <div
           className="lots-remove-confirm"
           role="group"
@@ -218,19 +245,21 @@ export function LotsTable({
       >
         {lots.map((lot) => (
           <li
-            className={`lot-mobile-card${selectedIds.includes(lot.id) ? " lot-selected" : ""}`}
+            className={`lot-mobile-card${selectionMode && selectedIds.includes(lot.id) ? " lot-selected" : ""}`}
             key={lot.id}
           >
             <div className="lot-mobile-heading">
-              <label className="lot-select-label">
-                <input
-                  type="checkbox"
-                  checked={selectedIds.includes(lot.id)}
-                  onChange={() => toggle(lot.id)}
-                  disabled={busy || lot.quantity <= 0}
-                  aria-label={`Selecionar lote ${lot.code}`}
-                />
-              </label>
+              {selectionMode && (
+                <label className="lot-select-label">
+                  <input
+                    type="checkbox"
+                    checked={selectedIds.includes(lot.id)}
+                    onChange={() => toggle(lot.id)}
+                    disabled={busy || lot.quantity <= 0}
+                    aria-label={`Selecionar lote ${lot.code}`}
+                  />
+                </label>
+              )}
               <div className="lot-mobile-identity">
                 <Link
                   className="lot-mobile-title"
@@ -275,16 +304,20 @@ export function LotsTable({
           </li>
         ))}
       </ul>
-      <div className="table-scroll lots-desktop-table">
+      <div
+        className={`table-scroll lots-desktop-table${selectionMode ? " is-selecting" : ""}`}
+      >
         <table>
           <caption className="sr-only">
             Lotes por tamanho/embalagem e local de armazenamento
           </caption>
           <thead>
             <tr>
-              <th>
-                <span className="sr-only">Selecionar</span>
-              </th>
+              {selectionMode && (
+                <th>
+                  <span className="sr-only">Selecionar</span>
+                </th>
+              )}
               <th>Item / lote</th>
               <th>Local</th>
               <th>Saldo</th>
@@ -298,17 +331,23 @@ export function LotsTable({
             {lots.map((lot) => (
               <tr
                 key={lot.id}
-                className={selectedIds.includes(lot.id) ? "lot-selected" : ""}
+                className={
+                  selectionMode && selectedIds.includes(lot.id)
+                    ? "lot-selected"
+                    : ""
+                }
               >
-                <td>
-                  <input
-                    type="checkbox"
-                    checked={selectedIds.includes(lot.id)}
-                    onChange={() => toggle(lot.id)}
-                    disabled={busy || lot.quantity <= 0}
-                    aria-label={`Selecionar lote ${lot.code}`}
-                  />
-                </td>
+                {selectionMode && (
+                  <td>
+                    <input
+                      type="checkbox"
+                      checked={selectedIds.includes(lot.id)}
+                      onChange={() => toggle(lot.id)}
+                      disabled={busy || lot.quantity <= 0}
+                      aria-label={`Selecionar lote ${lot.code}`}
+                    />
+                  </td>
+                )}
                 <td>
                   <Link
                     className="text-link"

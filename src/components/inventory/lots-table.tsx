@@ -27,6 +27,9 @@ export function LotsTable({
 }) {
   const router = useRouter();
   const [selectionMode, setSelectionMode] = useState(false);
+  const [expandedIds, setExpandedIds] = useState<string[]>(() =>
+    lots.map((lot) => lot.id),
+  );
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [message, setMessage] = useState("");
@@ -54,6 +57,14 @@ export function LotsTable({
       setMessage("");
     }
     setSelectionMode(!selectionMode);
+  }
+
+  function toggleDetails(id: string) {
+    setExpandedIds((current) =>
+      current.includes(id)
+        ? current.filter((item) => item !== id)
+        : [...current, id],
+    );
   }
 
   function toggle(id: string) {
@@ -245,7 +256,7 @@ export function LotsTable({
       >
         {lots.map((lot) => (
           <li
-            className={`lot-mobile-card${selectionMode && selectedIds.includes(lot.id) ? " lot-selected" : ""}`}
+            className={`lot-mobile-card${expandedIds.includes(lot.id) ? " is-open" : ""}${selectionMode && selectedIds.includes(lot.id) ? " lot-selected" : ""}`}
             key={lot.id}
           >
             <div className="lot-mobile-heading">
@@ -260,20 +271,24 @@ export function LotsTable({
                   />
                 </label>
               )}
-              <div className="lot-mobile-identity">
-                <Link
-                  className="lot-mobile-title"
-                  href={`/dashboard/lotes/${lot.id}`}
-                >
-                  {lot.product_name}
-                </Link>
-                {!lot.is_default && (
-                  <span className="table-sub">
-                    {lot.variant_name} · {lot.sku}
-                  </span>
-                )}
-                <span className="table-sub font-mono">{lot.code}</span>
-              </div>
+              <button
+                type="button"
+                className="lot-mobile-toggle"
+                aria-expanded={expandedIds.includes(lot.id)}
+                aria-controls={`lot-details-${lot.id}`}
+                onClick={() => toggleDetails(lot.id)}
+              >
+                <span className="lot-mobile-identity">
+                  <span className="lot-mobile-title">{lot.product_name}</span>
+                  {!lot.is_default && (
+                    <span className="table-sub">
+                      {lot.variant_name} · {lot.sku}
+                    </span>
+                  )}
+                  <span className="table-sub font-mono">{lot.code}</span>
+                </span>
+                <span className="lot-mobile-chevron" aria-hidden="true" />
+              </button>
               <Link
                 className="lot-mobile-action"
                 href={`/dashboard/lotes/${lot.id}`}
@@ -282,25 +297,33 @@ export function LotsTable({
                 Abrir
               </Link>
             </div>
-            <dl className="lot-mobile-details">
-              <div className="lot-mobile-location">
-                <dt>Local</dt>
-                <dd>{lot.location_name}</dd>
-              </div>
-              <div>
-                <dt>Saldo</dt>
-                <dd className="tabular-nums font-semibold">
-                  {quantity(lot.quantity, lot.unit)}
-                </dd>
-              </div>
-              <div>
-                <dt>Validade</dt>
-                <dd>
-                  {lot.expires_on ? shortDate(lot.expires_on) : "Não se aplica"}
-                </dd>
-                <LotBadge lot={lot} today={today} />
-              </div>
-            </dl>
+            <div
+              className="lot-mobile-details-panel"
+              id={`lot-details-${lot.id}`}
+              aria-hidden={!expandedIds.includes(lot.id)}
+            >
+              <dl className="lot-mobile-details">
+                <div className="lot-mobile-location">
+                  <dt>Local</dt>
+                  <dd>{lot.location_name}</dd>
+                </div>
+                <div>
+                  <dt>Saldo</dt>
+                  <dd className="tabular-nums font-semibold">
+                    {quantity(lot.quantity, lot.unit)}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Validade</dt>
+                  <dd>
+                    {lot.expires_on
+                      ? shortDate(lot.expires_on)
+                      : "Não se aplica"}
+                  </dd>
+                  <LotBadge lot={lot} today={today} />
+                </div>
+              </dl>
+            </div>
           </li>
         ))}
       </ul>

@@ -1113,6 +1113,38 @@ a.module-card:hover {
 .lot-mobile-identity {
   min-width: 0;
 }
+.lot-mobile-toggle {
+  display: flex;
+  min-width: 0;
+  min-height: 44px;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+.lot-mobile-toggle:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 4px;
+  border-radius: 0.2rem;
+}
+.lot-mobile-chevron {
+  width: 9px;
+  height: 9px;
+  flex: 0 0 9px;
+  transform: rotate(45deg) translateY(-2px);
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  color: light-dark(#687b6a, var(--dark-muted));
+  transition: transform 0.2s ease;
+}
+.lot-mobile-card.is-open .lot-mobile-chevron {
+  transform: rotate(225deg) translateY(-2px);
+}
 .lot-mobile-title {
   display: block;
   color: var(--brand);
@@ -1140,13 +1172,43 @@ a.module-card:hover {
   border-color: light-dark(#b8c9b3, var(--dark-line));
   background: light-dark(#f0f5ed, var(--dark-raised));
 }
+.lot-mobile-details-panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  overflow: hidden;
+  opacity: 0;
+  visibility: hidden;
+  background: light-dark(#fafbf8, var(--dark-surface));
+  transition:
+    grid-template-rows 0.3s cubic-bezier(0.2, 0.8, 0.2, 1),
+    opacity 0.2s ease,
+    visibility 0s linear 0.3s;
+}
+.lot-mobile-card.is-open .lot-mobile-details-panel {
+  grid-template-rows: 1fr;
+  border-top: 1px solid light-dark(#edf0e9, var(--dark-line));
+  opacity: 1;
+  visibility: visible;
+  transition:
+    grid-template-rows 0.3s cubic-bezier(0.2, 0.8, 0.2, 1),
+    opacity 0.24s ease,
+    visibility 0s;
+}
 .lot-mobile-details {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1rem;
+  min-height: 0;
+  overflow: hidden;
+  padding: 0 var(--card-inset);
+  transform: translateY(-12px);
+  transition:
+    padding 0.3s cubic-bezier(0.2, 0.8, 0.2, 1),
+    transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.lot-mobile-card.is-open .lot-mobile-details {
   padding: var(--card-inset);
-  border-top: 1px solid light-dark(#edf0e9, var(--dark-line));
-  background: light-dark(#fafbf8, var(--dark-surface));
+  transform: translateY(0);
 }
 .lot-mobile-details > div {
   min-width: 0;

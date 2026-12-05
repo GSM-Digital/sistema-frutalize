@@ -294,6 +294,15 @@ export type Database = {
       inventory_production_inputs: View<InventoryProductionInput>;
     };
     Functions: OperationsDatabaseFunctions & {
+      admin_staff_directory: { Args: Record<string, never>; Returns: Json };
+      admin_set_production_pin: {
+        Args: { p_user_id: string; p_pin: string };
+        Returns: undefined;
+      };
+      admin_record_auth_change: {
+        Args: { p_user_id: string; p_field: string };
+        Returns: undefined;
+      };
       preparation_snapshot: { Args: Record<string, never>; Returns: Json };
       verify_preparation_pin: { Args: { p_pin: string }; Returns: Json };
       update_preparation_guide: {

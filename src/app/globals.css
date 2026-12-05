@@ -430,6 +430,82 @@ textarea {
 .account-page {
   max-width: 760px;
 }
+.account-user-list {
+  display: grid;
+  gap: var(--item-gap);
+  margin-top: 1.25rem;
+}
+.account-user-card {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+}
+.account-user-card summary {
+  display: flex;
+  min-height: 64px;
+  align-items: center;
+  gap: 0.75rem;
+  padding: var(--card-inset);
+  list-style: none;
+  cursor: pointer;
+}
+.account-user-card summary::-webkit-details-marker {
+  display: none;
+}
+.account-user-summary {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+  gap: 0.2rem;
+}
+.account-user-summary strong,
+.account-user-summary small {
+  overflow-wrap: anywhere;
+}
+.account-user-summary small {
+  color: var(--muted);
+}
+.account-user-status {
+  flex: 0 0 auto;
+  color: var(--brand);
+  font-size: 0.75rem;
+  font-weight: 650;
+}
+.account-user-chevron {
+  width: 9px;
+  height: 9px;
+  flex: 0 0 9px;
+  transform: rotate(45deg) translateY(-2px);
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transition: transform 0.2s ease;
+}
+.account-user-card[open] .account-user-chevron {
+  transform: rotate(225deg) translateY(-2px);
+}
+.account-user-content {
+  display: grid;
+  gap: 1rem;
+  border-top: 1px solid var(--line);
+  padding: var(--card-inset);
+}
+.account-user-details {
+  display: grid;
+  gap: 0.65rem;
+}
+.account-user-details div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.account-user-details dt {
+  color: var(--muted);
+}
+.account-section-divider {
+  border-top: 1px solid var(--line);
+  padding-top: 1.25rem;
+}
 .account-page > h1 {
   color: light-dark(#1d2c1c, var(--dark-accent));
   font-size: clamp(1.8rem, 3vw, 2.5rem);

@@ -1,5 +1,7 @@
 import { getAccess } from "@/lib/auth";
+import Link from "next/link";
 import { EditForm } from "@/components/edit-form";
+import { getAdminUsers, roleName } from "./users";
 import {
   changePassword,
   requestAccountEmailChange,
@@ -24,6 +26,7 @@ export default async function AccountPage({
 }) {
   const access = await getAccess();
   if (access.status !== "ready") return null;
+  const users = await getAdminUsers();
   const { erro, enviado, perfil, telefone, email, email_confirmado } =
     await searchParams;
   const phone =
@@ -243,6 +246,66 @@ export default async function AccountPage({
               </form>
             </div>
           </details>
+        </div>
+      </section>
+      <section
+        className="panel panel-inset account-panel"
+        aria-labelledby="account-users"
+      >
+        <h2 id="account-users">Usuários</h2>
+        <p className="muted">Cadastros e acessos da equipe Frutalize.</p>
+        <div className="account-user-list">
+          {users.map((member) => (
+            <details className="account-user-card" key={member.id}>
+              <summary>
+                <span className="account-user-summary">
+                  <strong>{member.display_name}</strong>
+                  <small>{member.email ?? "E-mail não informado"}</small>
+                </span>
+                <span className="account-user-status">
+                  {member.active ? "Ativo" : "Bloqueado"}
+                </span>
+                <span className="account-user-chevron" aria-hidden="true" />
+              </summary>
+              <div className="account-user-content">
+                <dl className="account-user-details">
+                  <div>
+                    <dt>Perfil</dt>
+                    <dd>{roleName(member.role)}</dd>
+                  </div>
+                  <div>
+                    <dt>Telefone</dt>
+                    <dd>{member.phone || "Não informado"}</dd>
+                  </div>
+                  <div>
+                    <dt>PIN operacional</dt>
+                    <dd>
+                      {member.pin_configured
+                        ? "Configurado"
+                        : "Não configurado"}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Cadastro</dt>
+                    <dd>
+                      {new Intl.DateTimeFormat("pt-BR", {
+                        timeZone: "America/Sao_Paulo",
+                        day: "2-digit",
+                        month: "2-digit",
+                        year: "numeric",
+                      }).format(new Date(member.created_at))}
+                    </dd>
+                  </div>
+                </dl>
+                <Link
+                  className="btn btn-secondary"
+                  href={`/dashboard/conta/usuarios/${member.id}`}
+                >
+                  Abrir cadastro
+                </Link>
+              </div>
+            </details>
+          ))}
         </div>
       </section>
     </div>

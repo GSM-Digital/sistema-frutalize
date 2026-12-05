@@ -11,8 +11,8 @@ test("operations: migration replay, atomic business rules and authorization", as
   await db.exec(`create role anon; create role authenticated; create schema auth; create schema extensions;
     create table auth.users(id uuid primary key);
     create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
-    create function extensions.gen_salt(text,integer default 6) returns text language sql volatile as $$ select 'test$'||md5(random()::text) $$;
-    create function extensions.crypt(value text,salt text) returns text language sql immutable as $$ select salt||'$'||md5(value||salt) $$;
+    create function extensions.gen_salt(text,integer default 6) returns text language sql volatile as $$ select 'test'||md5(random()::text) $$;
+    create function extensions.crypt(value text,salt text) returns text language sql immutable as $$ select split_part(salt,'$',1)||'$'||md5(value||split_part(salt,'$',1)) $$;
     grant usage on schema public,auth to anon,authenticated;
     grant execute on function auth.uid() to anon,authenticated;`);
   const migrations = new URL("../supabase/migrations/", import.meta.url);
@@ -90,6 +90,60 @@ test("operations: migration replay, atomic business rules and authorization", as
       ],
     );
   await user(admin);
+  await t.test(
+    "administrator directory and PIN changes stay restricted and audited",
+    async () => {
+      const directory = await scalar<
+        { id: string; display_name: string; pin_configured: boolean }[]
+      >("select admin_staff_directory()");
+      assert.equal(directory.length, 4);
+      assert.equal(
+        directory.find((item) => item.id === collaborator)?.pin_configured,
+        false,
+      );
+      await db.query("select admin_set_production_pin($1,$2)", [
+        collaborator,
+        "1234",
+      ]);
+      const configured = await scalar<
+        { id: string; pin_configured: boolean }[]
+      >("select admin_staff_directory()");
+      assert.equal(
+        configured.find((item) => item.id === collaborator)?.pin_configured,
+        true,
+      );
+      await db.exec("reset role");
+      const hash = await scalar<string>(
+        "select production_pin_hash from staff_members where user_id=$1",
+        [collaborator],
+      );
+      assert.ok(hash && !hash.includes("1234"));
+      await user(admin);
+      await assert.rejects(() =>
+        db.query("select admin_set_production_pin($1,$2)", [manager, "1234"]),
+      );
+      await db.query("select admin_record_auth_change($1,'password')", [
+        collaborator,
+      ]);
+      const audit = await scalar<number>(
+        "select count(*)::int from audit_events where record_id=$1 and action in ('PRODUCTION_PIN_ADMIN_UPDATED','AUTH_PASSWORD_ADMIN_UPDATED')",
+        [collaborator],
+      );
+      assert.equal(audit, 2);
+      await user(manager);
+      await assert.rejects(() => db.query("select admin_staff_directory()"));
+      await assert.rejects(() =>
+        db.query("select admin_set_production_pin($1,$2)", [
+          collaborator,
+          "4321",
+        ]),
+      );
+      await assert.rejects(() =>
+        db.query("select admin_record_auth_change($1,'email')", [collaborator]),
+      );
+      await user(admin);
+    },
+  );
   const location = await scalar(
     "select id from storage_locations where name='Freezer 1'",
   );

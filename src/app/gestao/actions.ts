@@ -12,6 +12,7 @@ export type OperationState = {
   success?: string;
   uncertain?: boolean;
   id?: string;
+  inviteLink?: string;
 };
 function failed(error: unknown): OperationState {
   if (error instanceof ValidationError) return { error: error.message };
@@ -132,6 +133,19 @@ export async function submitOperation(form: FormData): Promise<OperationState> {
 }
 
 export async function inviteMember(form: FormData): Promise<OperationState> {
+  return provisionMember(form, "email");
+}
+
+export async function createInviteLink(
+  form: FormData,
+): Promise<OperationState> {
+  return provisionMember(form, "link");
+}
+
+async function provisionMember(
+  form: FormData,
+  delivery: "email" | "link",
+): Promise<OperationState> {
   const { supabase, member } = await requireProductionStaff();
   const role = String(form.get("role"));
   if (
@@ -167,34 +181,61 @@ export async function inviteMember(form: FormData): Promise<OperationState> {
     return {
       error: "O endereço seguro do primeiro acesso precisa ser configurado.",
     };
-  // Supabase sends its own one-time invitation; the application never receives
-  // a password to show to a manager. A failed linkage is reported explicitly.
-  const { data, error } = await provider.auth.admin.inviteUserByEmail(email, {
+  const options = {
     redirectTo: `${base}/auth/confirm`,
     data: { display_name: name },
-  });
-  if (error || !data.user)
-    return {
-      error:
-        "O convite não foi confirmado pelo provedor. Confira o usuário no Supabase Auth antes de tentar novamente.",
-    };
+  };
+  // An invite link is a one-time credential; return it only to the authorized
+  // manager who created it. No password or PIN is created for the new user.
+  let userId: string;
+  let inviteLink: string | undefined;
+  if (delivery === "link") {
+    const { data, error } = await provider.auth.admin.generateLink({
+      type: "invite",
+      email,
+      options,
+    });
+    if (error || !data.user || !data.properties.hashed_token)
+      return {
+        error: "Não foi possível criar o link. Confira o e-mail informado.",
+      };
+    userId = data.user.id;
+    const url = new URL("/auth/confirm", base);
+    url.searchParams.set("token_hash", data.properties.hashed_token);
+    url.searchParams.set("type", "invite");
+    inviteLink = url.toString();
+  } else {
+    const { data, error } = await provider.auth.admin.inviteUserByEmail(
+      email,
+      options,
+    );
+    if (error || !data.user)
+      return {
+        error:
+          "O convite não foi confirmado pelo provedor. Confira o usuário no Supabase Auth antes de tentar novamente.",
+      };
+    userId = data.user.id;
+  }
   const { error: linkError } = await supabase.rpc("operations_command", {
     p_command_id: command,
     p_module: "staff",
     p_action: "save",
-    p_data: { user_id: data.user.id, display_name: name, role, reason },
+    p_data: { user_id: userId, display_name: name, role, reason },
   });
   if (linkError)
     return {
       error:
         "Convite criado, mas o vínculo não foi concluído. Vincule o usuário existente no cadastro de equipe antes de liberar seu acesso.",
-      id: data.user.id,
+      id: userId,
     };
   revalidatePath("/gestao/staff");
   revalidatePath("/dashboard/gestao/staff");
   return {
     success:
-      "Convite enviado pelo provedor. O usuário define a própria senha no primeiro acesso.",
+      delivery === "email"
+        ? "Convite enviado. A pessoa definirá sua senha e PIN no primeiro acesso."
+        : "Link criado. Compartilhe-o apenas com a pessoa convidada; ele dá acesso à configuração inicial da conta.",
+    inviteLink,
   };
 }
 

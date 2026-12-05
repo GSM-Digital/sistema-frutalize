@@ -263,6 +263,7 @@ export type Database = {
         role: "admin" | "manager" | "collaborator";
         active: boolean;
         created_at: string;
+        onboarding_completed_at: string | null;
       }>;
       categories: Table<Category>;
       products: Table<Product>;

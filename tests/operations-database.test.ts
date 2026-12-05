@@ -8,7 +8,7 @@ import { businessDate } from "../src/lib/inventory/validation";
 test("operations: migration replay, atomic business rules and authorization", async (t) => {
   const db = new PGlite();
   t.after(() => db.close());
-  await db.exec(`create role anon; create role authenticated; create schema auth; create schema extensions;
+  await db.exec(`create role anon; create role authenticated; create role service_role; create schema auth; create schema extensions;
     create table auth.users(id uuid primary key);
     create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
     create function extensions.gen_salt(text,integer default 6) returns text language sql volatile as $$ select 'test'||md5(random()::text) $$;

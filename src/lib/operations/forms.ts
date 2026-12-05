@@ -137,7 +137,7 @@ export const operationForms: Record<OperationsModule, OperationForm[]> = {
       action: "save",
       title: "Vincular usuário existente",
       description:
-        "Para primeiro acesso, envie um convite abaixo. O identificador do usuário existente está disponível no Supabase Auth.",
+        "Para o primeiro acesso, crie um link individual ou envie um convite por e-mail abaixo. O identificador de uma conta já existente está disponível no Supabase Auth.",
       fields: [
         field("user_id", "Identificador do usuário Auth"),
         field("display_name", "Nome"),

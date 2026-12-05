@@ -63,21 +63,42 @@ export async function updateSession(request: NextRequest) {
     return redirect;
   }
 
+  if (authenticated && protectedPath) {
+    const { data: member } = await supabase
+      .from("staff_members")
+      .select("active, onboarding_completed_at")
+      .eq("user_id", data!.claims!.sub)
+      .maybeSingle();
+    if (member?.active && !member.onboarding_completed_at) {
+      const redirect = NextResponse.redirect(
+        new URL("/primeiro-acesso", request.url),
+      );
+      response.cookies
+        .getAll()
+        .forEach((cookie) => redirect.cookies.set(cookie));
+      redirect.headers.set("Cache-Control", "private, no-store");
+      return redirect;
+    }
+  }
+
   if (authenticated && (path === "/login" || path === "/")) {
     const { data: member } = await supabase
       .from("staff_members")
-      .select("role, active")
+      .select("role, active, onboarding_completed_at")
       .eq("user_id", data!.claims!.sub)
       .maybeSingle();
     const url = request.nextUrl.clone();
     const requested = request.nextUrl.searchParams.get("retorno");
-    url.pathname = requested
-      ? safeReturnPath(requested)
-      : member?.active
-        ? member.role === "admin"
-          ? "/dashboard"
-          : "/terminal"
-        : "/portal";
+    url.pathname =
+      member?.active && !member.onboarding_completed_at
+        ? "/primeiro-acesso"
+        : requested
+          ? safeReturnPath(requested)
+          : member?.active
+            ? member.role === "admin"
+              ? "/dashboard"
+              : "/terminal"
+            : "/portal";
     url.search = "";
     const redirect = NextResponse.redirect(url);
     response.cookies.getAll().forEach((cookie) => redirect.cookies.set(cookie));

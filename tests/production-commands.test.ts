@@ -29,7 +29,7 @@ test("approved production commands, quality, revisions and authorization", async
   const db = new PGlite();
   t.after(() => db.close());
   await db.exec(`
-    create role anon; create role authenticated; create schema auth; create schema extensions;
+    create role anon; create role authenticated; create role service_role; create schema auth; create schema extensions;
     create table auth.users(id uuid primary key);
     create function auth.uid() returns uuid language sql stable as $$
       select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;

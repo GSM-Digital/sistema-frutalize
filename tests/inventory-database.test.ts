@@ -11,7 +11,7 @@ test("inventory migration and database authorization", async (t) => {
     outsider = randomUUID(),
     manager = randomUUID(),
     collaborator = randomUUID();
-  await db.exec(`create role anon; create role authenticated; create schema auth; create schema extensions;
+  await db.exec(`create role anon; create role authenticated; create role service_role; create schema auth; create schema extensions;
     create table auth.users(id uuid primary key);
     create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
     create function extensions.gen_salt(text, integer default 6) returns text language sql volatile as $$ select 'test$' || md5(random()::text) $$;
@@ -37,6 +37,7 @@ test("inventory migration and database authorization", async (t) => {
     "20261021030453_expose_terminal_workflow_in_production_view.sql",
     "20261021032108_production_operator_pin.sql",
     "20261111052511_accept_current_fruit_category_for_production.sql",
+    "20261205160027_staff_first_access.sql",
   ]) {
     let migration = await readFile(
       new URL(`../supabase/migrations/${file}`, import.meta.url),
@@ -68,6 +69,10 @@ test("inventory migration and database authorization", async (t) => {
     "insert into staff_members(user_id,display_name,role) values ($1,'Admin Teste','admin'),($2,'Gestor Teste','manager'),($3,'Colaborador Teste','collaborator')",
     [admin, manager, collaborator],
   );
+  const pendingOnboarding = await db.query<{ count: number }>(
+    "select count(*)::int as count from staff_members where onboarding_completed_at is null",
+  );
+  assert.equal(pendingOnboarding.rows[0].count, 3);
   async function user(id: string) {
     await db.exec("reset role");
     await db.query("select set_config('request.jwt.claim.sub',$1,false)", [id]);
@@ -220,15 +225,20 @@ test("inventory migration and database authorization", async (t) => {
           ),
           /Acesso não autorizado/,
         );
-        await assert.rejects(
-          db.query("select set_own_production_pin('1234')"),
-          /Acesso não autorizado/,
-        );
+        if (id === outsider)
+          await assert.rejects(
+            db.query("select set_own_production_pin('1234')"),
+            /Acesso não autorizado/,
+          );
         await assert.rejects(
           db.query("select claim_production_run($1,'1234')", [randomUUID()]),
           /Acesso não autorizado/,
         );
       }
+      await user(manager);
+      await db.query("select set_own_production_pin('4321')");
+      await user(collaborator);
+      await db.query("select set_own_production_pin('5678')");
       await user(admin);
     },
   );

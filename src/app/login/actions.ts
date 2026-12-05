@@ -38,13 +38,15 @@ export async function login(formData: FormData) {
   const { data: user } = await supabase.auth.getUser();
   const { data: member } = await supabase
     .from("staff_members")
-    .select("role, active")
+    .select("role, active, onboarding_completed_at")
     .eq("user_id", user.user!.id)
     .maybeSingle();
   if (member && !member.active) {
     await supabase.auth.signOut();
     redirect("/login?erro=Acesso+bloqueado.+Contate+o+administrador.");
   }
+  if (member?.active && !member.onboarding_completed_at)
+    redirect("/primeiro-acesso");
   redirect(
     retorno === "/dashboard" && member?.role !== "admin"
       ? member?.active

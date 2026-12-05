@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   inviteMember,
+  createInviteLink,
   submitOperation,
   uploadReceipt,
   type OperationState,
@@ -346,20 +347,26 @@ function SpecialForm({
   const router = useRouter();
   const [state, setState] = useState<OperationState>({});
   const [pending, setPending] = useState(false);
+  const [copied, setCopied] = useState(false);
   const command = useRef("");
   async function send(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const data = new FormData(event.currentTarget);
+    const submitter = (event.nativeEvent as SubmitEvent).submitter;
+    const data = new FormData(event.currentTarget, submitter);
+    const delivery = data.get("delivery");
     command.current ||= crypto.randomUUID();
     data.set("command_id", command.current);
     setPending(true);
+    setCopied(false);
     try {
       const result = await (kind === "invite"
-        ? inviteMember(data)
+        ? delivery === "link"
+          ? createInviteLink(data)
+          : inviteMember(data)
         : uploadReceipt(data));
       setState(result);
       if (!result.uncertain) command.current = "";
-      if (result.success) router.refresh();
+      if (result.success && !result.inviteLink) router.refresh();
     } catch {
       setState({
         error:
@@ -373,9 +380,7 @@ function SpecialForm({
   return (
     <details className="panel panel-inset">
       <summary className="cursor-pointer font-semibold">
-        {kind === "invite"
-          ? "Convidar pessoa por e-mail"
-          : "Anexar documento privado"}
+        {kind === "invite" ? "Convidar pessoa" : "Anexar documento privado"}
       </summary>
       <form onSubmit={send} className="mt-4 grid gap-4 sm:grid-cols-2">
         <Fields
@@ -431,16 +436,66 @@ function SpecialForm({
             {state.success}
           </p>
         )}
-        <button
-          disabled={pending || Boolean(state.uncertain)}
-          className="btn btn-primary sm:col-span-2"
-        >
-          {pending
-            ? "Enviando…"
-            : kind === "invite"
-              ? "Enviar convite"
-              : "Salvar documento"}
-        </button>
+        {state.inviteLink && (
+          <div className="sm:col-span-2">
+            <label>
+              Link individual para compartilhar
+              <input
+                className="mt-2 w-full"
+                type="text"
+                readOnly
+                value={state.inviteLink}
+                onFocus={(event) => event.currentTarget.select()}
+              />
+            </label>
+            <p className="muted mt-2 text-sm">
+              Este link dá acesso à configuração da conta. Compartilhe-o somente
+              com a pessoa convidada; copie-o antes de sair desta tela.
+            </p>
+            <button
+              type="button"
+              className="btn btn-secondary mt-3"
+              onClick={async () => {
+                if (!state.inviteLink) return;
+                try {
+                  await navigator.clipboard.writeText(state.inviteLink);
+                  setCopied(true);
+                } catch {
+                  setCopied(false);
+                }
+              }}
+            >
+              {copied ? "Link copiado" : "Copiar link"}
+            </button>
+          </div>
+        )}
+        {kind === "invite" ? (
+          <div className="flex flex-wrap gap-3 sm:col-span-2">
+            <button
+              name="delivery"
+              value="link"
+              disabled={pending || Boolean(state.uncertain)}
+              className="btn btn-primary"
+            >
+              {pending ? "Criando…" : "Criar link para compartilhar"}
+            </button>
+            <button
+              name="delivery"
+              value="email"
+              disabled={pending || Boolean(state.uncertain)}
+              className="btn btn-secondary"
+            >
+              Enviar por e-mail
+            </button>
+          </div>
+        ) : (
+          <button
+            disabled={pending || Boolean(state.uncertain)}
+            className="btn btn-primary sm:col-span-2"
+          >
+            {pending ? "Salvando…" : "Salvar documento"}
+          </button>
+        )}
       </form>
     </details>
   );

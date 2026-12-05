@@ -11,11 +11,12 @@ export const getProductionAccess = cache(async () => {
   if (error || !data.user) redirect("/login?retorno=/terminal");
   const { data: member, error: membershipError } = await supabase
     .from("staff_members")
-    .select("active, role, display_name")
+    .select("active, role, display_name, onboarding_completed_at")
     .eq("user_id", data.user.id)
     .maybeSingle();
   if (membershipError) return { status: "database" as const };
   if (!member?.active) return { status: "forbidden" as const };
+  if (!member.onboarding_completed_at) redirect("/primeiro-acesso");
   return { status: "ready" as const, supabase, user: data.user, member };
 });
 

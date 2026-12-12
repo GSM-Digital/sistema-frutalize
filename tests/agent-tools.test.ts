@@ -1,0 +1,141 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { agentFlags } from "../src/lib/agent/config";
+import { knowledgeTopicIds, readKnowledge } from "../src/lib/agent/knowledge";
+import { defaultModels, resolveProvider } from "../src/lib/agent/provider";
+import {
+  AGENT_NAME_PLACEHOLDER,
+  agentName,
+  buildSystemPrompt,
+} from "../src/lib/agent/system-prompt";
+import {
+  containsPin,
+  moveStockSchema,
+  preparationSchema,
+  receiveDeliverySchema,
+  toDeliveryPayload,
+} from "../src/lib/agent/tools/schemas";
+import { allowedToolNames } from "../src/lib/agent/tools/tool-access";
+
+test("provider and flags come from env with safe defaults", () => {
+  assert.deepEqual(agentFlags({}), {
+    enabled: true,
+    writeEnabled: true,
+    requireConfirmation: false,
+  });
+  assert.equal(
+    agentFlags({ AGENT_REQUIRE_CONFIRMATION: "true" }).requireConfirmation,
+    true,
+  );
+  assert.equal(
+    agentFlags({ AGENT_WRITE_ENABLED: "false" }).writeEnabled,
+    false,
+  );
+  const gemini = resolveProvider({ GOOGLE_GENERATIVE_AI_API_KEY: "x" });
+  assert.equal(gemini.provider, "gemini");
+  assert.equal(gemini.modelId, "gemini-3.8-flash");
+  const groq = resolveProvider({
+    LLM_PROVIDER: "groq",
+    LLM_MODEL: "custom-model",
+  });
+  assert.equal(groq.modelId, "custom-model");
+  assert.equal(groq.keyName, "GROQ_API_KEY");
+  assert.equal(
+    resolveProvider({ LLM_PROVIDER: "claude" }).modelId,
+    defaultModels.claude,
+  );
+  assert.throws(
+    () => resolveProvider({ LLM_PROVIDER: "outro" }),
+    /LLM_PROVIDER/,
+  );
+});
+
+test("the agent has no invented name and the prompt forbids PIN and invented numbers", () => {
+  assert.equal(agentName({}), AGENT_NAME_PLACEHOLDER);
+  assert.equal(agentName({ AGENT_NAME: "Teste" }), "Teste");
+  const prompt = buildSystemPrompt({
+    name: agentName({}),
+    userName: "Usuário",
+    role: "admin",
+    requireConfirmation: false,
+    writeEnabled: true,
+    today: "hoje",
+  });
+  assert.match(prompt, /\[NOME_DO_AGENTE\]/);
+  assert.match(prompt, /Nunca peça, aceite ou repita PIN/);
+  assert.match(prompt, /Nunca invente números/);
+  assert.match(prompt, /Modo livre/);
+  for (const id of knowledgeTopicIds)
+    assert.ok(readKnowledge(id).rules.length > 0);
+});
+
+test("tools are filtered by role and write flag", () => {
+  const admin = allowedToolNames("admin", { writeEnabled: true });
+  assert.ok(admin.includes("receber_mercadoria"));
+  assert.ok(admin.includes("consultar_saldos_estoque"));
+  const collaborator = allowedToolNames("collaborator", { writeEnabled: true });
+  assert.ok(!collaborator.includes("receber_mercadoria"));
+  assert.ok(!collaborator.includes("consultar_saldos_estoque"));
+  assert.ok(collaborator.includes("preparar_fruta"));
+  const readOnly = allowedToolNames("admin", { writeEnabled: false });
+  assert.ok(
+    !readOnly.some((name) =>
+      [
+        "receber_mercadoria",
+        "movimentar_estoque",
+        "salvar_catalogo",
+        "preparar_fruta",
+      ].includes(name),
+    ),
+  );
+});
+
+test("schemas match receive_delivery and never accept a PIN", () => {
+  const input = receiveDeliverySchema.parse({
+    supplier_id: "11111111-1111-4111-8111-111111111111",
+    reference: "NF-1",
+    items: [
+      {
+        variant_id: "22222222-2222-4222-8222-222222222222",
+        location_id: "33333333-3333-4333-8333-333333333333",
+        quantity: 10,
+        unit: "kg",
+        total_cost: 100,
+        expires_on: "2099-01-01",
+        expiry_source: "supplier",
+        inspection_notes: "Conferido",
+      },
+    ],
+  });
+  const payload = toDeliveryPayload(input);
+  assert.equal(payload.items[0].net_weight_kg, "");
+  assert.equal(payload.items[0].manufactured_on, "");
+  assert.ok(payload.received_at);
+  assert.throws(() =>
+    receiveDeliverySchema.parse({
+      ...input,
+      items: [{ ...input.items[0], unit: "saco" }],
+    }),
+  );
+  assert.throws(() =>
+    receiveDeliverySchema.parse({
+      ...input,
+      items: [{ ...input.items[0], expires_on: undefined }],
+    }),
+  );
+  assert.throws(() =>
+    moveStockSchema.parse({
+      lot_id: "11111111-1111-4111-8111-111111111111",
+      kind: "external_dispatch",
+      quantity: 1,
+    }),
+  );
+  const prep = preparationSchema.parse({
+    action: "start",
+    lotId: "11111111-1111-4111-8111-111111111111",
+    quantity: 1,
+    pin: "1234",
+  });
+  assert.equal("pin" in prep, false, "o schema descarta o PIN");
+  assert.equal(containsPin({ a: { pin: "1234" } }), true);
+});

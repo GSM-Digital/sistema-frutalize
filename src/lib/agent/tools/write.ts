@@ -1,0 +1,316 @@
+import type { Json } from "@/lib/inventory/types";
+import type { AgentActionOutcome, AgentActionTool } from "../database-types";
+import { toolError, type AgentContext } from "../context";
+import {
+  containsPin,
+  toDeliveryPayload,
+  type MoveStockInput,
+  type PreparationInput,
+  type ReceiveDeliveryInput,
+  type SaveCatalogInput,
+} from "./schemas";
+
+export type WriteMode = { requireConfirmation: boolean };
+
+export type WriteOutcome = {
+  ok: boolean;
+  /** pending = aguardando clique/PIN na UI; confirmed = executado. */
+  status: AgentActionOutcome["status"];
+  action_id?: string;
+  request_id?: string;
+  result?: Json;
+  error?: string;
+  /** Cartão para a UI: nomes legíveis junto com os IDs. */
+  card: {
+    title: string;
+    lines: { label: string; value: string }[];
+    needsPin: boolean;
+  };
+};
+
+async function names(
+  ctx: AgentContext,
+  table: "suppliers" | "storage_locations",
+  ids: string[],
+) {
+  if (ids.length === 0) return new Map<string, string>();
+  const { data } = await ctx.supabase
+    .from(table)
+    .select("id,name")
+    .in("id", ids);
+  return new Map(
+    ((data ?? []) as { id: string; name: string }[]).map((row) => [
+      row.id,
+      row.name,
+    ]),
+  );
+}
+
+async function variantNames(ctx: AgentContext, ids: string[]) {
+  if (ids.length === 0) return new Map<string, string>();
+  const { data } = await ctx.supabase
+    .from("inventory_variants")
+    .select("id,product_name,name,is_default")
+    .in("id", ids);
+  return new Map(
+    (
+      (data ?? []) as {
+        id: string;
+        product_name: string;
+        name: string;
+        is_default: boolean;
+      }[]
+    ).map((row) => [
+      row.id,
+      row.is_default ? row.product_name : `${row.product_name} ${row.name}`,
+    ]),
+  );
+}
+
+async function lotLabel(ctx: AgentContext, lotId: string) {
+  const { data } = await ctx.supabase
+    .from("inventory_lots")
+    .select("code,product_name,quantity,unit,location_name")
+    .eq("id", lotId)
+    .maybeSingle();
+  const row = data as {
+    code: string;
+    product_name: string;
+    quantity: number;
+    unit: string;
+    location_name: string;
+  } | null;
+  return row
+    ? `${row.code} · ${row.product_name} · saldo ${row.quantity} ${row.unit} · ${row.location_name}`
+    : lotId;
+}
+
+const money = (value: number) =>
+  new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(
+    value,
+  );
+
+/** Grava em agent_actions e executa (modo livre) ou deixa pendente (modo confirmação). */
+async function submit(
+  ctx: AgentContext,
+  mode: WriteMode,
+  tool: AgentActionTool,
+  args: Record<string, unknown>,
+  card: WriteOutcome["card"],
+): Promise<WriteOutcome> {
+  if (containsPin(args))
+    return {
+      ok: false,
+      status: "failed",
+      error: "PIN nunca é aceito na conversa.",
+      card,
+    };
+  const summary = { title: card.title, lines: card.lines } as unknown as Json;
+  const direct = !mode.requireConfirmation && !card.needsPin;
+  const { data, error } = await ctx.supabase.rpc(
+    direct ? "agent_execute_action" : "agent_propose_action",
+    {
+      p_session_id: ctx.sessionId,
+      p_tool: tool,
+      p_args: args as unknown as Json,
+      p_summary: summary,
+    },
+  );
+  if (error) return { ...toolError(error), status: "failed", card };
+  const row = (data ?? {}) as {
+    id?: string;
+    request_id?: string;
+    ok?: boolean;
+    status?: AgentActionOutcome["status"];
+    result?: Json;
+    error?: string;
+  };
+  if (direct)
+    return {
+      ok: Boolean(row.ok),
+      status: row.status ?? "failed",
+      action_id: row.id,
+      request_id: row.request_id,
+      result: row.result,
+      error: row.error,
+      card,
+    };
+  return {
+    ok: true,
+    status: "pending",
+    action_id: row.id,
+    request_id: row.request_id,
+    card,
+  };
+}
+
+export async function receberMercadoria(
+  ctx: AgentContext,
+  mode: WriteMode,
+  input: ReceiveDeliveryInput,
+) {
+  const payload = toDeliveryPayload(input);
+  const [suppliers, locations, variants] = await Promise.all([
+    names(ctx, "suppliers", [input.supplier_id]),
+    names(
+      ctx,
+      "storage_locations",
+      input.items.map((item) => item.location_id),
+    ),
+    variantNames(
+      ctx,
+      input.items.map((item) => item.variant_id),
+    ),
+  ]);
+  const total = input.items.reduce((sum, item) => sum + item.total_cost, 0);
+  const lines = [
+    {
+      label: "Fornecedor",
+      value: suppliers.get(input.supplier_id) ?? input.supplier_id,
+    },
+    { label: "Referência", value: input.reference },
+    ...input.items.map((item, index) => ({
+      label: `Item ${index + 1}`,
+      value: [
+        variants.get(item.variant_id) ?? item.variant_id,
+        `${item.quantity} ${item.unit}`,
+        item.net_weight_kg ? `${item.net_weight_kg} kg líquidos` : null,
+        money(item.total_cost),
+        `custo ${money(item.total_cost / item.quantity)}/${item.unit}`,
+        item.expires_on ? `validade ${item.expires_on}` : "sem validade",
+        locations.get(item.location_id) ?? item.location_id,
+      ]
+        .filter(Boolean)
+        .join(" · "),
+    })),
+    { label: "Total", value: money(total) },
+  ];
+  return submit(ctx, mode, "receive_delivery", payload, {
+    title: "Recebimento de mercadoria",
+    lines,
+    needsPin: false,
+  });
+}
+
+export async function movimentarEstoque(
+  ctx: AgentContext,
+  mode: WriteMode,
+  input: MoveStockInput,
+) {
+  const label = await lotLabel(ctx, input.lot_id);
+  const args = {
+    lot_id: input.lot_id,
+    kind: input.kind,
+    quantity: input.quantity,
+    reason: input.kind === "loss" ? "Perda operacional" : input.reason,
+    operated_at: new Date(Date.now() - 1000).toISOString(),
+  };
+  return submit(ctx, mode, "move_stock", args, {
+    title: input.kind === "loss" ? "Perda / descarte" : "Saída externa",
+    lines: [
+      { label: "Lote", value: label },
+      { label: "Quantidade", value: String(input.quantity) },
+      ...(input.reason ? [{ label: "Destino", value: input.reason }] : []),
+    ],
+    needsPin: false,
+  });
+}
+
+export async function salvarCatalogo(
+  ctx: AgentContext,
+  mode: WriteMode,
+  input: SaveCatalogInput,
+) {
+  return submit(
+    ctx,
+    mode,
+    "save_catalog",
+    {
+      entity: input.entity,
+      id: input.id ?? "",
+      values: input.values,
+      reason: input.reason,
+    },
+    {
+      title: input.id ? "Alteração de cadastro" : "Novo cadastro",
+      lines: [
+        { label: "Tipo", value: input.entity },
+        ...Object.entries(input.values).map(([key, value]) => ({
+          label: key,
+          value: String(value),
+        })),
+        { label: "Motivo", value: input.reason },
+      ],
+      needsPin: false,
+    },
+  );
+}
+
+export async function prepararFruta(
+  ctx: AgentContext,
+  mode: WriteMode,
+  input: PreparationInput,
+) {
+  if (input.action === "start") {
+    const label = await lotLabel(ctx, input.lotId);
+    return submit(
+      ctx,
+      mode,
+      "preparation_start",
+      { lotId: input.lotId, quantity: input.quantity },
+      {
+        title: "Iniciar preparo",
+        lines: [
+          { label: "Lote", value: label },
+          { label: "Quantidade", value: String(input.quantity) },
+          {
+            label: "PIN",
+            value: "Digitado pelo operador na tela de confirmação",
+          },
+        ],
+        needsPin: true,
+      },
+    );
+  }
+  const locations = await names(ctx, "storage_locations", [input.locationId]);
+  return submit(
+    ctx,
+    mode,
+    "preparation_finish",
+    {
+      batchId: input.batchId,
+      processedQuantity: input.processedQuantity,
+      bucketCount: input.bucketCount,
+      destination: input.destination,
+      locationId: input.locationId,
+      weightsKg: input.weightsKg,
+    },
+    {
+      title: "Concluir preparo",
+      lines: [
+        { label: "Preparo", value: input.batchId },
+        {
+          label: "Quantidade preparada",
+          value: String(input.processedQuantity),
+        },
+        { label: "Baldes", value: String(input.bucketCount) },
+        {
+          label: "Destino",
+          value:
+            input.destination === "freezer"
+              ? "Congelador"
+              : "Aguardar despolpa",
+        },
+        {
+          label: "Local",
+          value: locations.get(input.locationId) ?? input.locationId,
+        },
+        {
+          label: "PIN",
+          value: "Digitado pelo operador na tela de confirmação",
+        },
+      ],
+      needsPin: true,
+    },
+  );
+}

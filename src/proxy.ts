@@ -17,5 +17,6 @@ export const config = {
     "/suporte/relatar",
     "/primeiro-acesso",
     "/auth/confirm",
+    "/api/agente/:path*",
   ],
 };

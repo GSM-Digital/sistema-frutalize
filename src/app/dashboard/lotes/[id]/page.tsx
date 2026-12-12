@@ -52,6 +52,18 @@ export default async function LotPage({
     return <DataNotice />;
   if (!lotResult.data) notFound();
   const lot = lotResult.data;
+  const receiptAudit =
+    lot.origin === "supplier" && lot.receipt_id
+      ? await access.supabase
+          .from("audit_events")
+          .select("actor_name")
+          .eq("entity", "receipts")
+          .eq("record_id", lot.receipt_id)
+          .eq("action", "INSERT")
+          .maybeSingle()
+      : null;
+  if (receiptAudit?.error) return <DataNotice />;
+  const receivedBy = receiptAudit?.data?.actor_name?.trim() || "Não informado";
   const preparationData = preparation.data as unknown as PreparationSnapshot;
   const needsPreparation =
     lot.origin === "supplier" &&
@@ -94,6 +106,7 @@ export default async function LotPage({
           : "Recebimento",
       dateTime(lot.received_at),
     ],
+    ...(lot.origin === "supplier" ? [["Registrado por", receivedBy]] : []),
     [
       "Fabricação",
       lot.manufactured_on ? shortDate(lot.manufactured_on) : "Não informada",

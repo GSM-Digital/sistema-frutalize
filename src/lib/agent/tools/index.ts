@@ -2,6 +2,7 @@ import { tool, type ToolSet } from "ai";
 import { z } from "zod";
 import type { AgentContext } from "../context";
 import { knowledgeTopicIds, readKnowledge } from "../knowledge";
+import { agentSkillIds, readSkill } from "../skills";
 import {
   buscarFornecedoresECatalogo,
   consultarLotesAVencer,
@@ -40,6 +41,12 @@ export function buildAgentTools(
         "Lê regras e conhecimento de domínio da Frutalize sob demanda.",
       inputSchema: z.object({ topico: z.enum(knowledgeTopicIds) }),
       execute: async ({ topico }) => readKnowledge(topico),
+    }),
+    ler_skill: tool({
+      description:
+        "Lê o procedimento (skill) de uma tarefa antes de executá-la: dados obrigatórios, perguntas e formato de entrega.",
+      inputSchema: z.object({ skill: z.enum(agentSkillIds) }),
+      execute: async ({ skill }) => readSkill(skill),
     }),
     consultar_saldos_estoque: tool({
       description:

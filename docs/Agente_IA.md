@@ -21,17 +21,18 @@ Nos dois modos: `request_id` gerado no servidor (idempotente), auditoria com `ch
 
 ## Tools
 
-| Tool                                                   | Papel               | Base                                                           |
-| ------------------------------------------------------ | ------------------- | -------------------------------------------------------------- |
-| `ler_conhecimento`                                     | todos               | `src/lib/agent/knowledge` (regras vindas do frutalize-cerebro) |
-| `consultar_status_producao_preparo`                    | todos               | `preparation_snapshot`, `inventory_production_runs`            |
-| `consultar_saldos_estoque`, `consultar_lotes_a_vencer` | admin               | view `inventory_lots`                                          |
-| `buscar_fornecedores_e_catalogo`                       | admin               | `suppliers`, `inventory_variants`, `storage_locations`         |
-| `consultar_visao_geral`                                | admin               | `inventory_overview`                                           |
-| `receber_mercadoria`                                   | admin               | `receive_delivery`                                             |
-| `movimentar_estoque`                                   | admin               | `move_stock`                                                   |
-| `salvar_catalogo`                                      | admin               | `save_catalog`                                                 |
-| `preparar_fruta`                                       | todos (PIN na tela) | `preparation_command` (`start`, `finish`)                      |
+| Tool                                                   | Papel               | Base                                                                                             |
+| ------------------------------------------------------ | ------------------- | ------------------------------------------------------------------------------------------------ |
+| `ler_conhecimento`                                     | todos               | `src/lib/agent/knowledge` (regras vindas do frutalize-cerebro)                                   |
+| `ler_skill`                                            | todos               | `src/lib/agent/skills` (procedimentos condensados de `frutalize-cerebro/skills/<slug>/SKILL.md`) |
+| `consultar_status_producao_preparo`                    | todos               | `preparation_snapshot`, `inventory_production_runs`                                              |
+| `consultar_saldos_estoque`, `consultar_lotes_a_vencer` | admin               | view `inventory_lots`                                                                            |
+| `buscar_fornecedores_e_catalogo`                       | admin               | `suppliers`, `inventory_variants`, `storage_locations`                                           |
+| `consultar_visao_geral`                                | admin               | `inventory_overview`                                                                             |
+| `receber_mercadoria`                                   | admin               | `receive_delivery`                                                                               |
+| `movimentar_estoque`                                   | admin               | `move_stock`                                                                                     |
+| `salvar_catalogo`                                      | admin               | `save_catalog`                                                                                   |
+| `preparar_fruta`                                       | todos (PIN na tela) | `preparation_command` (`start`, `finish`)                                                        |
 
 Ficaram fora desta base: `production_command` (ordens de produção com revisão esperada e PIN), cancelamento de preparo e módulos de gestão (`operations_command`).
 

@@ -1,5 +1,6 @@
 import type { AgentRole } from "./context";
 import { knowledgeIndex, readKnowledge } from "./knowledge";
+import { skillIndex } from "./skills";
 
 /** O agente ainda não tem nome. Defina AGENT_NAME quando o nome for escolhido. */
 export const AGENT_NAME_PLACEHOLDER = "[NOME_DO_AGENTE]";
@@ -38,6 +39,8 @@ Como trabalhar:
 - Nunca peça, aceite ou repita PIN na conversa. Ações de preparo pedem o PIN na tela de confirmação.
 - ${writeMode}
 - Se uma ferramenta devolver erro de permissão, explique que o acesso do usuário não permite a ação.
+- Antes de uma tarefa que tenha procedimento, chame ler_skill com a skill certa:
+${skillIndex()}
 - Para regras de domínio, chame ler_conhecimento com o tópico adequado em vez de supor:
 ${knowledgeIndex()}
 - Responda curto, em português do Brasil.`;

@@ -1,8 +1,8 @@
 /**
  * Conhecimento de domínio carregado sob demanda pela tool `ler_conhecimento`.
  *
- * Origem: repositório privado GSM-Digital/frutalize-cerebro (commit de
- * 27/11/2026). Como este repositório (sistema-frutalize) é público, aqui ficam
+ * Origem: repositório privado GSM-Digital/frutalize-cerebro (conteúdo de
+ * 27/11/2026; caminhos da reorganização em documentacao/, 12/12/2026). Como este repositório (sistema-frutalize) é público, aqui ficam
  * apenas regras de comportamento e descrições de processo sem dados pessoais,
  * societários ou comerciais. O conteúdo sensível continua no cérebro privado.
  */
@@ -21,7 +21,7 @@ export const knowledgeTopics = {
   },
   fluxo_operacional: {
     title: "Fluxo operacional de polpas",
-    source: "frutalize-cerebro/areas/operacao/MAPA.md",
+    source: "frutalize-cerebro/documentacao/areas/operacao/MAPA.md",
     body: [
       "Fluxo descrito nas fontes do sistema: recebimento de frutas → higienização → preparo → despolpa → envase → selagem → identificação → congelamento → armazenamento.",
       "A produção ainda está em fase de aprendizado e ajuste de formulações e métodos. Procedimentos (POPs), parâmetros de qualidade e uso do terminal físico dependem de aprovação do responsável técnico.",
@@ -30,7 +30,7 @@ export const knowledgeTopics = {
   },
   estoque_e_recebimento: {
     title: "Estoque e recebimento",
-    source: "frutalize-cerebro/areas/estoque/MAPA.md",
+    source: "frutalize-cerebro/documentacao/areas/estoque/MAPA.md",
     body: [
       "O sistema cobre cadastro de produtos, variantes, fornecedores e locais; recebimentos, lotes, saídas, perdas, histórico e inventário. Categorias previstas: frutas, polpas, embalagens, rótulos, caixas e materiais de limpeza.",
       "Saldos, perdas e validades atuais vêm somente das ferramentas de consulta do sistema, no momento da pergunta.",
@@ -50,7 +50,7 @@ export const knowledgeTopics = {
   sistema_e_limites: {
     title: "O que o sistema faz e seus limites",
     source:
-      "frutalize-cerebro/sistemas/sistema-frutalize.md e integracoes/agente-sistema.md",
+      "frutalize-cerebro/documentacao/sistemas/sistema-frutalize.md e documentacao/integracoes/agente-sistema.md",
     body: [
       "Aplicação interna em Next.js e Supabase, com autenticação, papéis (administrador, gestor, colaborador), RLS, comandos transacionais e auditoria.",
       "O agente age em nome do usuário logado e herda exatamente as permissões dele. Toda ação do agente é registrada com canal 'agent' na auditoria e em agent_actions.",

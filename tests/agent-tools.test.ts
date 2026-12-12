@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { agentFlags } from "../src/lib/agent/config";
 import { knowledgeTopicIds, readKnowledge } from "../src/lib/agent/knowledge";
+import { agentSkillIds, readSkill } from "../src/lib/agent/skills";
 import { defaultModels, resolveProvider } from "../src/lib/agent/provider";
 import {
   AGENT_NAME_PLACEHOLDER,
@@ -65,6 +66,9 @@ test("the agent has no invented name and the prompt forbids PIN and invented num
   assert.match(prompt, /Nunca peça, aceite ou repita PIN/);
   assert.match(prompt, /Nunca invente números/);
   assert.match(prompt, /Modo livre/);
+  for (const id of agentSkillIds) assert.ok(readSkill(id).passos.length > 0);
+  assert.match(prompt, /ler_skill/);
+  assert.match(prompt, /receber-mercadoria/);
   for (const id of knowledgeTopicIds)
     assert.ok(readKnowledge(id).rules.length > 0);
 });
@@ -77,6 +81,7 @@ test("tools are filtered by role and write flag", () => {
   assert.ok(!collaborator.includes("receber_mercadoria"));
   assert.ok(!collaborator.includes("consultar_saldos_estoque"));
   assert.ok(collaborator.includes("preparar_fruta"));
+  assert.ok(collaborator.includes("ler_skill"));
   const readOnly = allowedToolNames("admin", { writeEnabled: false });
   assert.ok(
     !readOnly.some((name) =>

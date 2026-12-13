@@ -25,7 +25,9 @@ const securityHeaders = [
   { key: "X-DNS-Prefetch-Control", value: "off" },
   {
     key: "Permissions-Policy",
-    value: "camera=(self), geolocation=(), microphone=(), payment=(), usb=()",
+    // A política do documento também vale ao abrir o Assistente via navegação cliente.
+    value:
+      "camera=(self), geolocation=(), microphone=(self), payment=(), usb=()",
   },
   {
     key: "Strict-Transport-Security",

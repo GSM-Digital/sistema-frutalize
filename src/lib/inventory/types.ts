@@ -1,5 +1,9 @@
 import type { SupportReport } from "@/lib/support/types";
 import type { OperationsDatabaseFunctions } from "@/lib/operations/types";
+import type {
+  AgentDatabaseFunctions,
+  AgentDatabaseTables,
+} from "@/lib/agent/database-types";
 
 export type Json =
   | string
@@ -130,6 +134,8 @@ export type AuditEvent = {
   created_by: string | null;
   actor_name: string;
   created_at: string;
+  channel: "app" | "agent" | "whatsapp" | "voice";
+  agent_run_id: string | null;
 };
 export type InventoryLot = Lot & {
   product_name: string;
@@ -286,7 +292,7 @@ export type Database = {
       production_runs: Table<ProductionRun>;
       production_inputs: Table<ProductionInput>;
       audit_events: Table<AuditEvent>;
-    };
+    } & AgentDatabaseTables;
     Views: {
       inventory_variants: View<InventoryVariant>;
       inventory_lots: View<InventoryLot>;
@@ -294,120 +300,127 @@ export type Database = {
       inventory_production_runs: View<InventoryProductionRun>;
       inventory_production_inputs: View<InventoryProductionInput>;
     };
-    Functions: OperationsDatabaseFunctions & {
-      admin_staff_directory: { Args: Record<string, never>; Returns: Json };
-      admin_set_production_pin: {
-        Args: { p_user_id: string; p_pin: string };
-        Returns: undefined;
-      };
-      admin_record_auth_change: {
-        Args: { p_user_id: string; p_field: string };
-        Returns: undefined;
-      };
-      preparation_snapshot: { Args: Record<string, never>; Returns: Json };
-      verify_preparation_pin: { Args: { p_pin: string }; Returns: Json };
-      update_preparation_guide: {
-        Args: { p_guide_id: string; p_steps: Json };
-        Returns: Json;
-      };
-      preparation_command: {
-        Args: {
-          p_command_id: string;
-          p_batch_id: string | null;
-          p_kind: string;
-          p_payload: Json;
+    Functions: OperationsDatabaseFunctions &
+      AgentDatabaseFunctions & {
+        admin_staff_directory: { Args: Record<string, never>; Returns: Json };
+        admin_set_production_pin: {
+          Args: { p_user_id: string; p_pin: string };
+          Returns: undefined;
         };
-        Returns: Json;
-      };
-      production_terminal_snapshot: {
-        Args: Record<string, never>;
-        Returns: Json;
-      };
-      production_admin_snapshot: { Args: Record<string, never>; Returns: Json };
-      production_command: {
-        Args: {
-          p_command_id: string;
-          p_run_id: string | null;
-          p_expected_revision: number;
-          p_kind: string;
-          p_payload: Json;
+        admin_record_auth_change: {
+          Args: { p_user_id: string; p_field: string };
+          Returns: undefined;
         };
-        Returns: Json;
-      };
-      production_admin_command: {
-        Args: { p_command_id: string; p_kind: string; p_payload: Json };
-        Returns: Json;
-      };
-      can_manage_inventory: { Args: Record<string, never>; Returns: boolean };
-      inventory_overview: { Args: Record<string, never>; Returns: Overview[] };
-      save_catalog: {
-        Args: {
-          p_entity: CatalogEntity;
-          p_id: string | null;
-          p_values: Json;
-          p_reason: string;
+        preparation_snapshot: { Args: Record<string, never>; Returns: Json };
+        verify_preparation_pin: { Args: { p_pin: string }; Returns: Json };
+        update_preparation_guide: {
+          Args: { p_guide_id: string; p_steps: Json };
+          Returns: Json;
         };
-        Returns: string;
-      };
-      receive_lot: {
-        Args: { p_request_id: string; p_data: Json };
-        Returns: string;
-      };
-      receive_delivery: {
-        Args: { p_request_id: string; p_data: Json };
-        Returns: string;
-      };
-      move_stock: {
-        Args: {
-          p_request_id: string;
-          p_lot_id: string;
-          p_kind: "external_dispatch" | "loss";
-          p_quantity: number;
-          p_reason: string;
-          p_operated_at: string;
+        preparation_command: {
+          Args: {
+            p_command_id: string;
+            p_batch_id: string | null;
+            p_kind: string;
+            p_payload: Json;
+          };
+          Returns: Json;
         };
-        Returns: string;
-      };
-      start_production: {
-        Args: {
-          p_request_id: string;
-          p_lot_id: string;
-          p_quantity: number;
-          p_operated_at: string;
+        production_terminal_snapshot: {
+          Args: Record<string, never>;
+          Returns: Json;
         };
-        Returns: string;
-      };
-      complete_production: {
-        Args: {
-          p_request_id: string;
-          p_production_id: string;
-          p_data: Json;
+        production_admin_snapshot: {
+          Args: Record<string, never>;
+          Returns: Json;
         };
-        Returns: string;
-      };
-      save_production_progress: {
-        Args: {
-          p_production_id: string;
-          p_phase: number;
-          p_step: number;
-          p_data: Json;
+        production_command: {
+          Args: {
+            p_command_id: string;
+            p_run_id: string | null;
+            p_expected_revision: number;
+            p_kind: string;
+            p_payload: Json;
+          };
+          Returns: Json;
         };
-        Returns: undefined;
+        production_admin_command: {
+          Args: { p_command_id: string; p_kind: string; p_payload: Json };
+          Returns: Json;
+        };
+        can_manage_inventory: { Args: Record<string, never>; Returns: boolean };
+        inventory_overview: {
+          Args: Record<string, never>;
+          Returns: Overview[];
+        };
+        save_catalog: {
+          Args: {
+            p_entity: CatalogEntity;
+            p_id: string | null;
+            p_values: Json;
+            p_reason: string;
+          };
+          Returns: string;
+        };
+        receive_lot: {
+          Args: { p_request_id: string; p_data: Json };
+          Returns: string;
+        };
+        receive_delivery: {
+          Args: { p_request_id: string; p_data: Json };
+          Returns: string;
+        };
+        move_stock: {
+          Args: {
+            p_request_id: string;
+            p_lot_id: string;
+            p_kind: "external_dispatch" | "loss";
+            p_quantity: number;
+            p_reason: string;
+            p_operated_at: string;
+          };
+          Returns: string;
+        };
+        start_production: {
+          Args: {
+            p_request_id: string;
+            p_lot_id: string;
+            p_quantity: number;
+            p_operated_at: string;
+          };
+          Returns: string;
+        };
+        complete_production: {
+          Args: {
+            p_request_id: string;
+            p_production_id: string;
+            p_data: Json;
+          };
+          Returns: string;
+        };
+        save_production_progress: {
+          Args: {
+            p_production_id: string;
+            p_phase: number;
+            p_step: number;
+            p_data: Json;
+          };
+          Returns: undefined;
+        };
+        set_own_production_pin: {
+          Args: { p_pin: string };
+          Returns: undefined;
+        };
+        claim_production_run: {
+          Args: { p_production_id: string; p_pin: string };
+          Returns: {
+            operator_id: string | null;
+            operator_name: string | null;
+            responsibility_started_at: string | null;
+            error_code: "invalid" | "locked" | null;
+          }[];
+        };
       };
-      set_own_production_pin: {
-        Args: { p_pin: string };
-        Returns: undefined;
-      };
-      claim_production_run: {
-        Args: { p_production_id: string; p_pin: string };
-        Returns: {
-          operator_id: string | null;
-          operator_name: string | null;
-          responsibility_started_at: string | null;
-          error_code: "invalid" | "locked" | null;
-        }[];
-      };
-    };
     Enums: Record<string, never>;
     CompositeTypes: Record<string, never>;
   };

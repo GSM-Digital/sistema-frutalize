@@ -5,6 +5,11 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Icon, type IconName } from "./icon";
 import { ThemeToggle } from "@/components/theme-toggle";
+import {
+  isNavActive,
+  mobileActiveIndex,
+  mobileBarItems,
+} from "@/lib/navigation";
 import { logout } from "@/app/dashboard/actions";
 
 type NavItem = {
@@ -17,7 +22,10 @@ type NavItem = {
 
 const sections: { label?: string; mobileOnly?: boolean; items: NavItem[] }[] = [
   {
-    items: [{ href: "/dashboard", label: "Início", icon: "overview" }],
+    items: [
+      { href: "/dashboard", label: "Início", icon: "overview" },
+      { href: "/dashboard/assistente", label: "Assistente", icon: "bot" },
+    ],
   },
   {
     label: "Visualizações",
@@ -124,17 +132,11 @@ const sections: { label?: string; mobileOnly?: boolean; items: NavItem[] }[] = [
 
 type StockAlerts = { expiring: number; expired: number };
 
-function StockBadges({
-  alerts,
-  mobile = false,
-}: {
-  alerts: StockAlerts;
-  mobile?: boolean;
-}) {
+function StockBadges({ alerts }: { alerts: StockAlerts }) {
   if (!alerts.expiring && !alerts.expired) return null;
   return (
     <span
-      className={mobile ? "stock-alerts stock-alerts-mobile" : "stock-alerts"}
+      className="stock-alerts"
       aria-label={`${alerts.expiring} lotes próximos do vencimento; ${alerts.expired} lotes vencidos`}
     >
       {alerts.expiring > 0 && (
@@ -309,14 +311,8 @@ export function Navigation({
   }
   const isActive = (href: string) =>
     href === "/dashboard" ? pathname === href : pathname.startsWith(href);
-  const shortcuts: NavItem[] = [
-    { href: "/dashboard", label: "Início", icon: "overview" },
-    { href: "/dashboard/producao", label: "Produção", icon: "production" },
-    { href: "/dashboard/lotes", label: "Estoque", icon: "inventory" },
-  ];
-  const shortcutIndex = shortcuts.findIndex((item) => isActive(item.href!));
-  const moreIndex = shortcuts.length;
-  const activeIndex = menuOpen || shortcutIndex < 0 ? moreIndex : shortcutIndex;
+  const mobileItems = mobileBarItems(account.role);
+  const activeIndex = mobileActiveIndex(mobileItems, pathname, menuOpen);
   return (
     <>
       <nav className="main-nav" aria-label="Menu principal">
@@ -384,64 +380,70 @@ export function Navigation({
       </nav>
       <nav className="mobile-nav" aria-label="Menu móvel">
         <span
+          hidden={activeIndex < 0}
           className="mobile-nav-indicator"
           aria-hidden="true"
           style={{
             transform: `translateX(calc(${activeIndex * 100}% + ${activeIndex * 0.15}rem))`,
           }}
         />
-        {shortcuts.map((item) => (
-          <Link
-            key={item.href}
-            href={item.href!}
-            aria-current={isActive(item.href!) ? "page" : undefined}
-            className={`mobile-nav-link${isActive(item.href!) ? " mobile-nav-active" : ""}`}
-          >
-            <span className="mobile-nav-icon-wrap">
+        {mobileItems.map((item, index) => {
+          const className = `mobile-nav-link${index === activeIndex ? " mobile-nav-active" : ""}`;
+          const content = (
+            <>
               <Icon name={item.icon} />
-              {item.href === "/dashboard/lotes" && (
-                <StockBadges alerts={stockAlerts} mobile />
-              )}
-            </span>
-            <span>{item.label}</span>
-          </Link>
-        ))}
-        <button
-          ref={moreButton}
-          type="button"
-          className={`mobile-nav-link mobile-nav-more${activeIndex === moreIndex ? " mobile-nav-active" : ""}`}
-          aria-expanded={menuOpen}
-          aria-controls="mobile-more-sheet"
-          onClick={() => {
-            if (suppressMoreClick.current) {
-              suppressMoreClick.current = false;
-              return;
-            }
-            setMenuOpen(!menuOpen);
-          }}
-          onTouchStart={(event) => {
-            moreTouchStart.current = event.touches[0]?.clientY ?? null;
-          }}
-          onTouchEnd={(event) => {
-            if (moreTouchStart.current === null) return;
-            const distance =
-              moreTouchStart.current -
-              (event.changedTouches[0]?.clientY ?? moreTouchStart.current);
-            moreTouchStart.current = null;
-            if (distance > 35) {
-              suppressMoreClick.current = true;
-              setMenuOpen(true);
-              window.setTimeout(() => {
-                suppressMoreClick.current = false;
-              }, 450);
-            }
-          }}
-        >
-          <span className="mobile-nav-more-icon" aria-hidden="true">
-            ☰
-          </span>
-          <span>Mais</span>
-        </button>
+              <span>{item.label}</span>
+            </>
+          );
+          return item.href ? (
+            <Link
+              key={item.id}
+              href={item.href}
+              className={className}
+              aria-current={
+                isNavActive(pathname, item.href) ? "page" : undefined
+              }
+              onClick={() => setMenuOpen(false)}
+            >
+              {content}
+            </Link>
+          ) : (
+            <button
+              key={item.id}
+              ref={moreButton}
+              type="button"
+              className={className}
+              aria-expanded={menuOpen}
+              aria-controls="mobile-more-sheet"
+              onClick={() => {
+                if (suppressMoreClick.current) {
+                  suppressMoreClick.current = false;
+                  return;
+                }
+                setMenuOpen(!menuOpen);
+              }}
+              onTouchStart={(event) => {
+                moreTouchStart.current = event.touches[0]?.clientY ?? null;
+              }}
+              onTouchEnd={(event) => {
+                if (moreTouchStart.current === null) return;
+                const distance =
+                  moreTouchStart.current -
+                  (event.changedTouches[0]?.clientY ?? moreTouchStart.current);
+                moreTouchStart.current = null;
+                if (distance > 35) {
+                  suppressMoreClick.current = true;
+                  setMenuOpen(true);
+                  window.setTimeout(() => {
+                    suppressMoreClick.current = false;
+                  }, 450);
+                }
+              }}
+            >
+              {content}
+            </button>
+          );
+        })}
       </nav>
       <button
         type="button"
@@ -565,6 +567,9 @@ export function Navigation({
                   >
                     <Icon name={item.icon} />
                     <span>{item.label}</span>
+                    {item.href === "/dashboard/lotes" && (
+                      <StockBadges alerts={stockAlerts} />
+                    )}
                   </Link>
                 ))}
             </section>

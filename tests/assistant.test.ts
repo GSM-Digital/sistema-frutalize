@@ -1,0 +1,206 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import {
+  buildUserMessage,
+  cancelAction,
+  confirmAction,
+  sendAgentMessage,
+  UNAVAILABLE_MESSAGE,
+} from "../src/lib/agent-client";
+import {
+  attachmentKind,
+  MAX_ATTACHMENT_BYTES,
+  resolveType,
+  validateAttachments,
+} from "../src/lib/attachments";
+import { mobileActiveIndex, mobileBarItems } from "../src/lib/navigation";
+
+test("exibe os três atalhos em ordem para o papel liberado pelo dashboard", () => {
+  const items = mobileBarItems("admin");
+  assert.deepEqual(
+    items.map(({ label, icon, href }) => [label, icon, href]),
+    [
+      ["Início", "home", "/dashboard"],
+      ["Menu", "overview", undefined],
+      ["Assistente", "bot", "/dashboard/assistente"],
+    ],
+  );
+  for (const role of ["manager", "operator", "collaborator", "", null]) {
+    assert.deepEqual(mobileBarItems(role), []);
+  }
+  assert.equal(mobileActiveIndex(items, "/dashboard", false), 0);
+  assert.equal(mobileActiveIndex(items, "/dashboard/assistente", false), 2);
+  assert.equal(mobileActiveIndex(items, "/dashboard/assistente", true), 1);
+  assert.equal(mobileActiveIndex(items, "/dashboard/lotes", false), 1);
+});
+
+test("valida tipo, tamanho, arquivos vazios e quantidade de anexos", () => {
+  const pdf = {
+    name: "lotes.PDF",
+    type: "application/octet-stream",
+    size: MAX_ATTACHMENT_BYTES,
+  };
+  const image = { name: "lote.heic", type: "image/heic", size: 10 };
+  const recording = {
+    name: "audio.webm",
+    type: "audio/webm;codecs=opus",
+    size: 20,
+  };
+  assert.equal(attachmentKind(resolveType(pdf)), "pdf");
+  assert.equal(attachmentKind(resolveType(image)), "image");
+  assert.equal(attachmentKind(resolveType(recording)), "audio");
+
+  const { accepted, errors } = validateAttachments(
+    [pdf, image],
+    [
+      { ...pdf, size: 0 },
+      { ...pdf, size: MAX_ATTACHMENT_BYTES + 1 },
+      { name: "script.exe", type: "application/octet-stream", size: 1 },
+      pdf,
+      image,
+      recording,
+      pdf,
+    ],
+  );
+  assert.deepEqual(accepted, [pdf, image, recording]);
+  assert.match(
+    errors.join("\n"),
+    /vazio[\s\S]*limite[\s\S]*tipo não aceito[\s\S]*5 anexos/,
+  );
+});
+
+test("envia JSON compatível com mensagens de texto e preserva a sessão no stream", async () => {
+  const user = buildUserMessage("u", "  Consulte o lote  ", [
+    { name: "lote.pdf", type: "application/pdf", size: 100 },
+  ]);
+  assert.equal(user.parts[0].text.split("\n")[0], "Consulte o lote");
+  assert.match(user.parts[0].text, /lote\.pdf \(application\/pdf, 100 B\)/);
+  const a = {
+    status: "pending",
+    action_id: "action",
+    card: {
+      title: "Preparo",
+      lines: [{ label: "Lote", value: "A" }],
+      needsPin: true,
+    },
+  };
+  const bytes = new TextEncoder().encode(
+    [
+      'data: {"type":"text-delta","delta":"Produção "}\r\n\r\n',
+      `data: ${JSON.stringify({ type: "tool-output-available", toolCallId: "tool1", output: a })}\n\n`,
+      'data: {"type":"text-delta","delta":"iniciada"}\n\ndata: [DONE]\n\n',
+    ].join(""),
+  );
+  const seen: unknown[] = [];
+  const result = await sendAgentMessage(
+    { sessionId: "previous", messages: [user] },
+    {
+      onSession: (session) => seen.push(session),
+      onText: (text) => seen.push(text),
+      onAction: (action) => seen.push(action),
+    },
+    async (url, init) => {
+      assert.equal(url, "/api/agente");
+      assert.equal(init?.method, "POST");
+      assert.deepEqual(JSON.parse(String(init?.body)), {
+        sessionId: "previous",
+        messages: [user],
+      });
+      return new Response(
+        new ReadableStream({
+          start(stream) {
+            for (const byte of bytes) stream.enqueue(Uint8Array.of(byte));
+            stream.close();
+          },
+        }),
+        {
+          headers: {
+            "Content-Type": "text/event-stream",
+            "X-Agent-Session": "new-session",
+          },
+        },
+      );
+    },
+  );
+  assert.deepEqual(result, {
+    sessionId: "new-session",
+    text: "Produção iniciada",
+  });
+  assert.deepEqual(seen, [
+    "new-session",
+    "Produção ",
+    {
+      key: "action",
+      actionId: "action",
+      status: "pending",
+      card: a.card,
+      error: undefined,
+    },
+    "Produção iniciada",
+  ]);
+});
+
+test("traduz falhas HTTP, de conexão e interrupção do stream", async () => {
+  for (const status of [404, 500, 502, 503]) {
+    await assert.rejects(
+      sendAgentMessage(
+        { messages: [] },
+        {},
+        async () => new Response("falha", { status }),
+      ),
+      { message: UNAVAILABLE_MESSAGE, status },
+    );
+  }
+  await assert.rejects(
+    sendAgentMessage({ messages: [] }, {}, async () => {
+      throw new TypeError("Network error");
+    }),
+    /Sem conexão/,
+  );
+  await assert.rejects(
+    sendAgentMessage(
+      { messages: [] },
+      {},
+      async () =>
+        new Response('data: {"type":"error"}\n\n', {
+          headers: { "Content-Type": "text/event-stream" },
+        }),
+    ),
+    { message: UNAVAILABLE_MESSAGE },
+  );
+  await assert.rejects(
+    sendAgentMessage(
+      { messages: [] },
+      {},
+      async () =>
+        new Response('data: {"type":"text-delta","delta":"Oi"}\n\n', {
+          headers: { "Content-Type": "text/event-stream" },
+        }),
+    ),
+    /resposta foi interrompida/,
+  );
+});
+
+test("confirma com PIN fora da conversa, preserva proposta pendente em 422 e cancela", async () => {
+  const outcome = await confirmAction("id", "0123", async (url, init) => {
+    assert.equal(url, "/api/agente/acoes/id/confirmar");
+    assert.equal(init?.method, "POST");
+    assert.deepEqual(JSON.parse(String(init?.body)), { pin: "0123" });
+    return Response.json(
+      { ok: false, status: "pending", error: "PIN incorreto." },
+      { status: 422 },
+    );
+  });
+  assert.deepEqual(outcome, {
+    ok: false,
+    status: "pending",
+    error: "PIN incorreto.",
+  });
+  const cancelled = await cancelAction("id", undefined, async (url, init) => {
+    assert.equal(url, "/api/agente/acoes/id/cancelar");
+    assert.equal(init?.method, "POST");
+    assert.deepEqual(JSON.parse(String(init?.body)), {});
+    return Response.json({ ok: true, status: "cancelled" });
+  });
+  assert.equal(cancelled.status, "cancelled");
+});

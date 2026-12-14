@@ -1,22 +1,24 @@
-# Assistente conversacional
+# Assistente da Frutalize
 
-## Interface e histórico
+## Conversa e identidade
 
-`/dashboard/assistente` oferece uma conversa persistente, com campo de mensagem no rodapé, lista de conversas recentes e botão para iniciar uma nova. O histórico fica em `agent_sessions` e `agent_messages`, isolado por usuário pelas políticas RLS. As rotas `GET /api/agente/conversas` e `GET /api/agente/conversas/[id]` carregam o histórico; `POST /api/agente` transmite as respostas em stream e grava as mensagens.
+Cada usuário autenticado tem uma conversa contínua em `/dashboard/assistente`. O banco impõe uma sessão por `user_id` com a migração `20261214233000_agent_single_conversation.sql`. Antes da aplicação, a produção tinha zero sessões; não houve histórico antigo a reunir. O histórico é carregado em páginas de 80 mensagens por `GET /api/agente/conversa`, em ordem cronológica e agrupado por dia na tela. O agente recebe o nome e o papel do usuário diretamente da sessão autenticada, nunca de campos editáveis do navegador. O servidor também carrega as mensagens anteriores diretamente do banco antes de chamar o modelo.
 
-## Privacidade do Gemini gratuito
+O administrador pode abrir `/dashboard/assistente/equipe` para ler o chat único dos demais usuários. Essa área usa a credencial de serviço exclusivamente no servidor, depois da checagem de perfil administrador. A tela do usuário comum mostra apenas seu próprio chat; não há lista de conversas nem botão de nova conversa.
 
-O nível gratuito do Google AI Studio pode usar entradas e respostas para melhorar seus produtos. Por decisão do responsável pela Frutalize, o modelo recebe somente perguntas gerais digitadas no chat, regras gerais revisadas, procedimentos sem dados reais e três documentos previamente revisados do repositório privado `frutalize-cerebro`. Estes documentos estão fixados por SHA em `src/lib/agent/knowledge/private-brain.ts`; novas versões não entram automaticamente. A interface orienta a não digitar dados privados ou pessoais.
+## Ferramentas
 
-O código bloqueia ferramentas que leem dados atuais do Supabase e todas as ferramentas de escrita, mesmo se variáveis antigas de escrita forem configuradas. Portanto, o assistente não consulta saldos, custos, lotes, fornecedores ou produção real. O nome do usuário não é enviado ao modelo. `consultar_cerebro` é visível apenas para o administrador e requer um token GitHub somente de leitura do repositório privado.
+O administrador pode consultar estoque, recebimentos, produção, inventário físico, equipe, alertas, financeiro, comercial e apontamentos pelas ferramentas já implementadas. As consultas amplas retornam até 20 registros por coleção e informam o total. Ferramentas de escrita existentes cobrem estoque, recebimento, catálogo e preparo; elas criam uma proposta pendente que o usuário precisa confirmar no cartão da tela. A execução usa a identidade do usuário e as regras RLS do Supabase, com auditoria. Os demais comandos de gestão ainda não têm ferramentas no chat. O controle de outras funções e perfis será ampliado quando elas forem implementadas.
 
-Os anexos atuais enviam apenas nome, tipo e tamanho; o conteúdo não é transmitido. O microfone, quando suportado pelo navegador, transcreve localmente para o campo de texto.
+`consultar_cerebro` acessa três documentos revisados do repositório privado `frutalize-cerebro`, fixados por SHA em `src/lib/agent/knowledge/private-brain.ts`. Para acessar o restante do Cérebro será necessário ampliar as fontes revisadas e configurar um token GitHub de leitura do repositório. O conteúdo de ferramentas pode ser enviado ao provedor de IA quando usado. O responsável pela Frutalize autorizou esse envio, inclusive de dados sensíveis, para a integração solicitada.
 
 ## Configuração
 
-1. Aplicar `supabase/migrations/20261212200000_agent_conversational_base.sql`.
-2. Configurar `GOOGLE_GENERATIVE_AI_API_KEY` somente no servidor, nunca com prefixo `NEXT_PUBLIC_`. O modelo padrão é `gemini-3.8-flash`.
-3. Para a consulta ao subconjunto aprovado do Cérebro, configurar `FRUTALIZE_BRAIN_GITHUB_TOKEN` com permissão de leitura apenas do repositório `GSM-Digital/frutalize-cerebro`.
-4. Após configurar as credenciais na Vercel, criar uma nova implantação de produção e testar uma pergunta geral na interface.
+1. Aplicar `20261212200000_agent_conversational_base.sql` e `20261214233000_agent_single_conversation.sql` no Supabase.
+2. Configurar `GOOGLE_GENERATIVE_AI_API_KEY` somente no servidor da Vercel, nunca com prefixo `NEXT_PUBLIC_`.
+3. Para `consultar_cerebro`, configurar `FRUTALIZE_BRAIN_GITHUB_TOKEN` com permissão de leitura apenas do repositório privado.
+4. Implantar novamente e testar uma pergunta geral, uma consulta operacional e o histórico após recarregar a página.
 
-Nenhuma chave deve ser colocada no Git ou no chat.
+O projeto Google Cloud `Frutalize Assistente` foi criado sem faturamento. Em 14/12/2026, o AI Studio informou que o nível gratuito da API Gemini não está disponível para esse projeto. Não habilitar faturamento sem autorização específica.
+
+Nenhuma chave deve ser colocada no Git ou no chat. O conteúdo dos anexos não é transmitido; apenas nome, tipo e tamanho. O microfone usa transcrição do navegador para preencher o campo de texto.

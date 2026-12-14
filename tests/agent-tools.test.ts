@@ -21,7 +21,7 @@ import { allowedToolNames } from "../src/lib/agent/tools/tool-access";
 test("provider and flags come from env with safe defaults", () => {
   assert.deepEqual(agentFlags({}), {
     enabled: true,
-    writeEnabled: false,
+    writeEnabled: true,
     requireConfirmation: true,
   });
   assert.equal(
@@ -29,7 +29,7 @@ test("provider and flags come from env with safe defaults", () => {
     true,
   );
   assert.equal(
-    agentFlags({ AGENT_WRITE_ENABLED: "true" }).writeEnabled,
+    agentFlags({ AGENT_WRITE_ENABLED: "false" }).writeEnabled,
     false,
   );
   const gemini = resolveProvider({ GOOGLE_GENERATIVE_AI_API_KEY: "x" });
@@ -51,7 +51,7 @@ test("provider and flags come from env with safe defaults", () => {
   );
 });
 
-test("the agent has no invented name and the prompt forbids PIN and invented numbers", () => {
+test("the agent knows the authenticated user and forbids PIN and invented numbers", () => {
   assert.equal(agentName({}), AGENT_NAME_PLACEHOLDER);
   assert.equal(agentName({ AGENT_NAME: "Teste" }), "Teste");
   const prompt = buildSystemPrompt({
@@ -62,7 +62,8 @@ test("the agent has no invented name and the prompt forbids PIN and invented num
     writeEnabled: true,
     today: "hoje",
   });
-  assert.match(prompt, /\[NOME_DO_AGENTE\]/);
+  assert.match(prompt, /Jarvis/);
+  assert.match(prompt, /Você conversa com Usuário/);
   assert.match(prompt, /Nunca peça, aceite ou repita PIN/);
   assert.match(prompt, /Nunca invente números/);
   assert.match(prompt, /Modo livre/);
@@ -73,20 +74,21 @@ test("the agent has no invented name and the prompt forbids PIN and invented num
     assert.ok(readKnowledge(id).rules.length > 0);
 });
 
-test("free tier never exposes operational data or writes", () => {
+test("admin can use operational tools while other roles stay restricted", () => {
   const admin = allowedToolNames("admin", { writeEnabled: true });
   assert.ok(admin.includes("consultar_cerebro"));
   assert.ok(admin.includes("ler_conhecimento"));
-  assert.ok(!admin.includes("receber_mercadoria"));
-  assert.ok(!admin.includes("consultar_saldos_estoque"));
+  assert.ok(admin.includes("receber_mercadoria"));
+  assert.ok(admin.includes("consultar_saldos_estoque"));
   const collaborator = allowedToolNames("collaborator", { writeEnabled: true });
   assert.ok(!collaborator.includes("receber_mercadoria"));
   assert.ok(!collaborator.includes("consultar_saldos_estoque"));
-  assert.ok(!collaborator.includes("preparar_fruta"));
+  assert.ok(collaborator.includes("preparar_fruta"));
   assert.ok(collaborator.includes("ler_skill"));
   assert.ok(!collaborator.includes("consultar_cerebro"));
   const readOnly = allowedToolNames("admin", { writeEnabled: false });
-  assert.deepEqual(readOnly, admin);
+  assert.ok(!readOnly.includes("receber_mercadoria"));
+  assert.ok(readOnly.includes("consultar_saldos_estoque"));
 });
 
 test("schemas match receive_delivery and never accept a PIN", () => {

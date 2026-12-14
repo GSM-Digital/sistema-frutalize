@@ -10,8 +10,8 @@ export function agentFlags(
   return {
     /** Liga a rota /api/agente. Padrão: ligado. */
     enabled: flag(env.AGENT_ENABLED, true),
-    /** O nível gratuito nunca recebe dados operacionais nem comandos de escrita. */
-    writeEnabled: false,
+    /** O administrador pode consultar e propor ações em todo o sistema. */
+    writeEnabled: flag(env.AGENT_WRITE_ENABLED, true),
     requireConfirmation: true,
   };
 }

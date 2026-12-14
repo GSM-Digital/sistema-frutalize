@@ -1,33 +1,11 @@
 /* Estilos das superfícies de produção. */
 .assistant-shell {
-  display: grid;
-  grid-template-columns: minmax(190px, 240px) minmax(0, 1fr);
-  gap: 1.25rem;
   height: calc(100dvh - 2 * clamp(1.25rem, 3vw, 3rem));
   min-height: 34rem;
 }
-.assistant-history {
-  min-width: 0;
-  overflow-y: auto;
-  border-right: 1px solid var(--line);
-  padding: 0.3rem 1rem 1rem 0;
-}
-.assistant-history-item {
-  display: block;
-  width: 100%;
-  overflow: hidden;
-  border-radius: 0.65rem;
-  padding: 0.65rem 0.75rem;
-  text-align: left;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.assistant-history-item:hover,
-.assistant-history-item.is-active {
-  background: light-dark(#e8f1e4, var(--dark-selected));
-}
 .assistant-main {
   display: grid;
+  height: 100%;
   min-width: 0;
   min-height: 0;
   grid-template-rows: auto auto minmax(0, 1fr);
@@ -47,6 +25,27 @@
 }
 .assistant-transcript-empty {
   justify-content: center;
+}
+.assistant-day-divider {
+  align-self: center;
+  margin: 0.8rem 0;
+  border-radius: 999px;
+  background: light-dark(#e8eee6, var(--dark-raised));
+  padding: 0.4rem 0.8rem;
+  color: light-dark(#526652, var(--dark-muted));
+  font-size: 0.75rem;
+  text-transform: capitalize;
+}
+.assistant-load-older {
+  align-self: center;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 0.5rem 0.9rem;
+  color: var(--brand);
+  font-size: 0.8rem;
+}
+.assistant-load-older:hover:not(:disabled) {
+  background: light-dark(#eff4ed, var(--dark-raised));
 }
 .assistant-welcome {
   display: grid;
@@ -109,29 +108,11 @@
 }
 @media (max-width: 767px) {
   .assistant-shell {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 1fr);
-    gap: 0.75rem;
-    height: calc(100dvh - 68px - 4.4rem - 2.5rem - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    height: calc(
+      100dvh - 68px - 4.4rem - 2.5rem - env(safe-area-inset-top) -
+        env(safe-area-inset-bottom)
+    );
     min-height: 26rem;
-  }
-  .assistant-history {
-    display: flex;
-    gap: 0.5rem;
-    overflow-x: auto;
-    border-right: 0;
-    padding: 0 0 0.5rem;
-  }
-  .assistant-history > p {
-    display: none;
-  }
-  .assistant-history .btn {
-    flex: 0 0 auto;
-    width: auto;
-  }
-  .assistant-history-item {
-    flex: 0 0 auto;
-    width: min(11rem, 45vw);
   }
   .assistant-conversation {
     height: 100%;

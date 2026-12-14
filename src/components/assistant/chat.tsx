@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import Link from "next/link";
+import { Fragment, useEffect, useRef, useState, type FormEvent } from "react";
 import { Icon } from "@/components/inventory/icon";
 import {
   buildUserMessage,
@@ -19,20 +20,83 @@ import { formatDuration } from "@/lib/voice";
 import { useVoice } from "./use-voice";
 
 type Attachment = { id: string; file: File };
-type Conversation = { id: string; title: string; updated_at: string };
 type StoredMessage = {
   id: string;
   role: "user" | "assistant" | "tool";
   content: { text?: string };
+  created_at: string;
+};
+type ConversationPage = {
+  sessionId: string | null;
+  messages: StoredMessage[];
+  hasMore: boolean;
+  nextBefore: string | null;
 };
 type Turn = {
   id: string;
+  createdAt: string;
+  replyAt?: string;
   prompt: string;
   files: string[];
   reply: string;
   actions: AgentAction[];
   error?: string;
 };
+
+const dayFormatter = new Intl.DateTimeFormat("pt-BR", {
+  timeZone: "America/Sao_Paulo",
+  dateStyle: "full",
+});
+const timeFormatter = new Intl.DateTimeFormat("pt-BR", {
+  timeZone: "America/Sao_Paulo",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+
+function restoreMessages(messages: StoredMessage[]) {
+  const turns: Turn[] = [];
+  const wire: AgentWireMessage[] = [];
+  for (const message of messages) {
+    const text = message.content?.text ?? "";
+    if (message.role === "user") {
+      turns.push({
+        id: message.id,
+        createdAt: message.created_at,
+        prompt: text,
+        files: [],
+        reply: "",
+        actions: [],
+      });
+      wire.push({
+        id: message.id,
+        role: "user",
+        parts: [{ type: "text", text }],
+      });
+    } else if (message.role === "assistant") {
+      const last = turns.at(-1);
+      if (last && !last.reply) {
+        last.reply = text;
+        last.replyAt = message.created_at;
+      } else {
+        turns.push({
+          id: message.id,
+          createdAt: message.created_at,
+          prompt: "",
+          files: [],
+          reply: text,
+          replyAt: message.created_at,
+          actions: [],
+        });
+      }
+      wire.push({
+        id: message.id,
+        role: "assistant",
+        parts: [{ type: "text", text }],
+      });
+    }
+  }
+  return { turns, wire };
+}
 
 const actionLabels = {
   pending: "Aguardando confirmação",
@@ -149,14 +213,20 @@ function AttachmentPreview({ file }: { file: File }) {
   return <Icon name={kind === "audio" ? "mic" : "file"} size={18} />;
 }
 
-export function AssistantChat() {
+export function AssistantChat({
+  userName,
+  isAdmin,
+}: {
+  userName: string;
+  isAdmin: boolean;
+}) {
   const [draft, setDraft] = useState("");
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [attachmentErrors, setAttachmentErrors] = useState<string[]>([]);
   const [turns, setTurns] = useState<Turn[]>([]);
-  const [conversations, setConversations] = useState<Conversation[]>([]);
-  const [activeId, setActiveId] = useState<string | null>(null);
   const [loadingHistory, setLoadingHistory] = useState(true);
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  const [nextBefore, setNextBefore] = useState<string | null>(null);
   const [historyError, setHistoryError] = useState("");
   const [sending, setSending] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -164,93 +234,49 @@ export function AssistantChat() {
   const request = useRef<AbortController | null>(null);
   const sessionId = useRef<string | null>(null);
   const history = useRef<AgentWireMessage[]>([]);
+  const restoreScroll = useRef<number | null>(null);
 
-  async function loadConversations() {
-    const response = await fetch("/api/agente/conversas", {
-      cache: "no-store",
-    });
-    if (!response.ok)
-      throw new Error("Não foi possível carregar as conversas.");
-    const data = (await response.json()) as { sessions: Conversation[] };
-    setConversations(data.sessions);
-    return data.sessions;
-  }
-
-  async function openConversation(id: string) {
-    if (request.current) return;
-    setLoadingHistory(true);
-    setHistoryError("");
+  async function loadOlderMessages() {
+    if (!nextBefore || loadingOlder || request.current) return;
+    const area = transcript.current;
+    if (area) restoreScroll.current = area.scrollHeight - area.scrollTop;
+    setLoadingOlder(true);
     try {
-      const response = await fetch(`/api/agente/conversas/${id}`, {
-        cache: "no-store",
-      });
-      if (!response.ok) throw new Error("Não foi possível abrir a conversa.");
-      const data = (await response.json()) as { messages: StoredMessage[] };
-      const restored: Turn[] = [];
-      const wire: AgentWireMessage[] = [];
-      for (const message of data.messages) {
-        const text = message.content?.text ?? "";
-        if (message.role === "user") {
-          restored.push({
-            id: message.id,
-            prompt: text,
-            files: [],
-            reply: "",
-            actions: [],
-          });
-          wire.push({
-            id: message.id,
-            role: "user",
-            parts: [{ type: "text", text }],
-          });
-        } else if (message.role === "assistant") {
-          const last = restored.at(-1);
-          if (last) last.reply = text;
-          wire.push({
-            id: message.id,
-            role: "assistant",
-            parts: [{ type: "text", text }],
-          });
-        }
-      }
-      sessionId.current = id;
-      history.current = wire.slice(-20);
-      setActiveId(id);
-      setTurns(restored);
-      setDraft("");
-      setAttachments([]);
+      const response = await fetch(
+        `/api/agente/conversa?before=${encodeURIComponent(nextBefore)}`,
+        { cache: "no-store" },
+      );
+      if (!response.ok)
+        throw new Error("Não foi possível carregar mensagens anteriores.");
+      const data = (await response.json()) as ConversationPage;
+      const older = restoreMessages(data.messages).turns;
+      setTurns((current) => [...older, ...current]);
+      setNextBefore(data.hasMore ? data.nextBefore : null);
     } catch (error) {
+      restoreScroll.current = null;
       setHistoryError(
-        error instanceof Error ? error.message : "Erro ao abrir conversa.",
+        error instanceof Error ? error.message : "Erro no histórico.",
       );
     } finally {
-      setLoadingHistory(false);
+      setLoadingOlder(false);
     }
-  }
-
-  function newConversation() {
-    if (request.current || loadingHistory) return;
-    sessionId.current = null;
-    history.current = [];
-    setActiveId(null);
-    setTurns([]);
-    setDraft("");
-    setAttachments([]);
-    setHistoryError("");
   }
 
   useEffect(() => {
     let cancelled = false;
-    void fetch("/api/agente/conversas", { cache: "no-store" })
+    void fetch("/api/agente/conversa", { cache: "no-store" })
       .then(async (response) => {
         if (!response.ok) throw new Error("Histórico indisponível.");
-        return (await response.json()) as { sessions: Conversation[] };
+        return (await response.json()) as ConversationPage;
       })
-      .then(({ sessions }) => {
+      .then((data) => {
         if (cancelled) return;
-        setConversations(sessions);
-        if (sessions[0]) void openConversation(sessions[0].id);
-        else setLoadingHistory(false);
+        const restored = restoreMessages(data.messages);
+        sessionId.current = data.sessionId;
+        history.current = restored.wire.slice(-20);
+        setTurns(restored.turns);
+        setNextBefore(data.hasMore ? data.nextBefore : null);
+        setLoadingHistory(false);
       })
       .catch(() => {
         if (!cancelled) {
@@ -310,6 +336,7 @@ export function AssistantChat() {
       ...previous,
       {
         id,
+        createdAt: new Date().toISOString(),
         prompt: draft.trim(),
         files: files.map(({ name }) => name),
         reply: "",
@@ -331,7 +358,6 @@ export function AssistantChat() {
         {
           onSession: (id) => {
             sessionId.current = id;
-            setActiveId(id);
           },
           onText: (reply) => updateTurn((turn) => ({ ...turn, reply })),
           onAction: (action) =>
@@ -356,7 +382,7 @@ export function AssistantChat() {
         : messages;
       setDraft("");
       setAttachments([]);
-      void loadConversations().catch(() => {});
+      updateTurn((turn) => ({ ...turn, replyAt: new Date().toISOString() }));
     } catch (error) {
       if (!controller.signal.aborted) {
         const message =
@@ -371,7 +397,16 @@ export function AssistantChat() {
     }
   }
 
-  useEffect(scrollToLatest, [turns, sending]);
+  useEffect(() => {
+    const area = transcript.current;
+    if (!area) return;
+    if (restoreScroll.current !== null) {
+      area.scrollTop = area.scrollHeight - restoreScroll.current;
+      restoreScroll.current = null;
+    } else {
+      scrollToLatest();
+    }
+  }, [turns, sending]);
 
   const recording = voice.status === "recording";
   const fileControlsDisabled = sending || voice.status !== "idle";
@@ -381,43 +416,27 @@ export function AssistantChat() {
       className="assistant-shell w-full"
       aria-labelledby="assistant-title"
     >
-      <aside className="assistant-history" aria-label="Histórico de conversas">
-        <button
-          className="btn btn-secondary w-full"
-          type="button"
-          onClick={newConversation}
-          disabled={sending || loadingHistory}
-        >
-          Nova conversa
-        </button>
-        <p className="muted mt-5 mb-2 text-xs font-semibold uppercase">
-          Recentes
-        </p>
-        {conversations.map((conversation) => (
-          <button
-            key={conversation.id}
-            type="button"
-            className={`assistant-history-item ${activeId === conversation.id ? "is-active" : ""}`}
-            onClick={() => void openConversation(conversation.id)}
-            disabled={sending || loadingHistory}
-            aria-current={activeId === conversation.id ? "page" : undefined}
-          >
-            {conversation.title}
-          </button>
-        ))}
-      </aside>
       <div className="assistant-main">
-        <h1
-          id="assistant-title"
-          className="flex items-center gap-2 text-2xl font-semibold"
-        >
-          <Icon name="bot" size={26} /> Assistente
-        </h1>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h1
+            id="assistant-title"
+            className="flex items-center gap-2 text-2xl font-semibold"
+          >
+            <Icon name="bot" size={26} /> Assistente
+          </h1>
+          {isAdmin && (
+            <Link
+              href="/dashboard/assistente/equipe"
+              className="text-link text-sm"
+            >
+              Histórico da equipe
+            </Link>
+          )}
+        </div>
         <p className="muted text-sm">
-          Chat com Gemini gratuito: use apenas perguntas gerais. Não inclua
-          dados pessoais, financeiros, de clientes ou da operação. O assistente
-          consulta somente orientações revisadas do Frutalize Cérebro e não
-          acessa dados atuais nem registra ações.
+          Conversa de {userName}. O assistente usa seu acesso ao sistema;
+          mensagens e dados consultados podem ser enviados ao Gemini. Alterações
+          exigem confirmação na tela.
         </p>
         <div className="panel assistant-conversation flex min-w-0 flex-col overflow-hidden">
           <div
@@ -436,50 +455,81 @@ export function AssistantChat() {
                 Carregando conversa…
               </p>
             )}
+            {nextBefore && !loadingHistory && (
+              <button
+                className="assistant-load-older"
+                type="button"
+                onClick={() => void loadOlderMessages()}
+                disabled={loadingOlder || sending}
+              >
+                {loadingOlder ? "Carregando…" : "Carregar mensagens anteriores"}
+              </button>
+            )}
             {!turns.length && !loadingHistory && (
               <div className="assistant-welcome">
                 <Icon name="bot" size={32} />
                 <p>Como posso ajudar você hoje?</p>
               </div>
             )}
-            {turns.map((turn) => (
-              <div key={turn.id} className="grid min-w-0 gap-2">
-                <div className="ml-auto max-w-[90%] rounded-xl border border-line bg-background px-3 py-2">
-                  <p className="text-xs font-semibold text-brand">Você</p>
-                  {turn.prompt && (
-                    <p className="whitespace-pre-wrap wrap-anywhere">
-                      {turn.prompt}
-                    </p>
-                  )}
-                  {turn.files.length > 0 && (
-                    <ul className="mt-1 text-sm wrap-anywhere">
-                      {turn.files.map((name, index) => (
-                        <li key={index}>{name}</li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-                {(turn.reply || turn.actions.length > 0) && (
-                  <div className="grid min-w-0 gap-2 rounded-xl border border-line px-3 py-2">
-                    <p className="text-xs font-semibold text-brand">
-                      Assistente
-                    </p>
-                    {turn.reply && (
-                      <p className="whitespace-pre-wrap wrap-anywhere">
-                        {turn.reply}
-                      </p>
-                    )}
-                    {turn.actions.map((action) => (
-                      <ActionCard key={action.key} action={action} />
-                    ))}
-                  </div>
-                )}
-                {turn.error && (
-                  <p className="text-sm text-danger" role="alert">
-                    {turn.error}
+            {turns.map((turn, index) => (
+              <Fragment key={turn.id}>
+                {(index === 0 ||
+                  dayFormatter.format(new Date(turn.createdAt)) !==
+                    dayFormatter.format(
+                      new Date(turns[index - 1].createdAt),
+                    )) && (
+                  <p className="assistant-day-divider">
+                    {dayFormatter.format(new Date(turn.createdAt))}
                   </p>
                 )}
-              </div>
+                <div className="grid min-w-0 gap-2">
+                  {(turn.prompt || turn.files.length > 0) && (
+                    <div className="ml-auto max-w-[90%] rounded-xl border border-line bg-background px-3 py-2">
+                      <p className="text-xs font-semibold text-brand">Você</p>
+                      {turn.prompt && (
+                        <p className="whitespace-pre-wrap wrap-anywhere">
+                          {turn.prompt}
+                        </p>
+                      )}
+                      {turn.files.length > 0 && (
+                        <ul className="mt-1 text-sm wrap-anywhere">
+                          {turn.files.map((name, index) => (
+                            <li key={index}>{name}</li>
+                          ))}
+                        </ul>
+                      )}
+                      <p className="muted mt-1 text-right text-xs">
+                        {timeFormatter.format(new Date(turn.createdAt))}
+                      </p>
+                    </div>
+                  )}
+                  {(turn.reply || turn.actions.length > 0) && (
+                    <div className="grid min-w-0 gap-2 rounded-xl border border-line px-3 py-2">
+                      <p className="text-xs font-semibold text-brand">
+                        Assistente
+                      </p>
+                      {turn.reply && (
+                        <p className="whitespace-pre-wrap wrap-anywhere">
+                          {turn.reply}
+                        </p>
+                      )}
+                      {turn.replyAt && (
+                        <p className="muted text-xs">
+                          {timeFormatter.format(new Date(turn.replyAt))}
+                        </p>
+                      )}
+                      {turn.actions.map((action) => (
+                        <ActionCard key={action.key} action={action} />
+                      ))}
+                    </div>
+                  )}
+                  {turn.error && (
+                    <p className="text-sm text-danger" role="alert">
+                      {turn.error}
+                    </p>
+                  )}
+                </div>
+              </Fragment>
             ))}
             {sending && (
               <p className="muted text-sm" role="status">
@@ -487,10 +537,7 @@ export function AssistantChat() {
               </p>
             )}
           </div>
-          <form
-            onSubmit={send}
-            className="assistant-composer"
-          >
+          <form onSubmit={send} className="assistant-composer">
             {attachments.length > 0 && (
               <ul
                 className="flex flex-wrap gap-2"

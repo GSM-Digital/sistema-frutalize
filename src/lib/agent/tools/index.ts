@@ -104,6 +104,37 @@ export function buildAgentTools(
       inputSchema: z.object({}),
       execute: () => consultarVisaoGeral(ctx),
     }),
+    consultar_modulo: tool({
+      description:
+        "Consulta dados atuais dos módulos inventário, recebimentos, equipe, alertas, financeiro, comercial e apontamentos. Devolve até 20 registros por coleção; informe quando houver mais.",
+      inputSchema: z.object({
+        modulo: z.enum([
+          "inventory",
+          "receiving",
+          "staff",
+          "alerts",
+          "finance",
+          "commercial",
+          "time",
+        ]),
+      }),
+      execute: async ({ modulo }) => {
+        const { data, error } = await ctx.supabase.rpc("operations_snapshot", {
+          p_module: modulo,
+        });
+        if (error) return { error: "Não foi possível consultar este módulo." };
+        const snapshot = data as Record<string, unknown> | null;
+        if (!snapshot || typeof snapshot !== "object")
+          return { error: "Módulo sem dados disponíveis." };
+        return Object.fromEntries(
+          Object.entries(snapshot).map(([key, value]) =>
+            Array.isArray(value)
+              ? [key, { total: value.length, registros: value.slice(0, 20) }]
+              : [key, value],
+          ),
+        );
+      },
+    }),
     receber_mercadoria: tool({
       description: `Registra recebimento de mercadoria (receive_delivery): cria lotes e dá entrada no estoque. ${writeNote}`,
       inputSchema: receiveDeliverySchema,
@@ -126,12 +157,7 @@ export function buildAgentTools(
       execute: (input) => prepararFruta(ctx, mode, input),
     }),
   };
-  // O Gemini no nível gratuito recebe apenas conteúdo geral revisado.
-  // Dados operacionais do Supabase e comandos de escrita ficam fora do modelo.
-  const safeTools = new Set(["ler_conhecimento", "ler_skill", "consultar_cerebro"]);
-  const allowed = new Set(
-    allowedToolNames(ctx.member.role, options).filter((name) => safeTools.has(name)),
-  );
+  const allowed = new Set(allowedToolNames(ctx.member.role, options));
   return Object.fromEntries(
     Object.entries(all).filter(([name]) => allowed.has(name)),
   );

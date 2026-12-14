@@ -20,7 +20,6 @@ import {
 import { ensureSession, saveMessage } from "@/lib/agent/sessions";
 import { agentName, buildSystemPrompt } from "@/lib/agent/system-prompt";
 import { buildAgentTools } from "@/lib/agent/tools";
-import { isUuid } from "@/lib/inventory/validation";
 import type { Json } from "@/lib/inventory/types";
 
 export const maxDuration = 60;
@@ -54,7 +53,7 @@ export async function POST(request: Request) {
       { status: 403, headers: noStore },
     );
 
-  let body: { messages?: UIMessage[]; sessionId?: string | null };
+  let body: { messages?: UIMessage[] };
   try {
     body = await request.json();
   } catch {
@@ -90,12 +89,31 @@ export async function POST(request: Request) {
     throw error;
   }
 
-  const sessionId = await ensureSession(
-    access.ctx,
-    body.sessionId && isUuid(body.sessionId) ? body.sessionId : null,
-    textOf(last).slice(0, 80),
-  );
+  const sessionId = await ensureSession(access.ctx);
   const ctx = { ...access.ctx, sessionId };
+  const previous = await ctx.supabase
+    .from("agent_messages")
+    .select("id,role,content")
+    .eq("session_id", sessionId)
+    .in("role", ["user", "assistant"])
+    .order("created_at", { ascending: false })
+    .limit(AGENT_HISTORY_LIMIT - 1);
+  if (previous.error)
+    return NextResponse.json(
+      { error: "Não foi possível carregar o histórico." },
+      { status: 503, headers: noStore },
+    );
+  const modelMessages: UIMessage[] = previous.data.reverse().map((message) => ({
+    id: message.id,
+    role: message.role as "user" | "assistant",
+    parts: [
+      {
+        type: "text",
+        text: String((message.content as { text?: string }).text ?? ""),
+      },
+    ],
+  }));
+  modelMessages.push(last);
   await saveMessage(ctx, sessionId, "user", { text: textOf(last) });
 
   const result = streamText({
@@ -111,7 +129,7 @@ export async function POST(request: Request) {
         dateStyle: "full",
       }).format(new Date()),
     }),
-    messages: await convertToModelMessages(messages),
+    messages: await convertToModelMessages(modelMessages),
     tools: buildAgentTools(ctx, flags),
     stopWhen: isStepCount(AGENT_MAX_STEPS),
     onEnd: async ({ text }) => {

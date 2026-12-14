@@ -29,7 +29,12 @@ export async function saveMessage(
   role: "user" | "assistant",
   content: Json,
 ) {
-  await ctx.supabase
+  const { error } = await ctx.supabase
     .from("agent_messages")
     .insert({ session_id: sessionId, role, content });
+  if (error) throw new Error("Não foi possível salvar a mensagem.");
+  await ctx.supabase
+    .from("agent_sessions")
+    .update({ updated_at: new Date().toISOString() })
+    .eq("id", sessionId);
 }

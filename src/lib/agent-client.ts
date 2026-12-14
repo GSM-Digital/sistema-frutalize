@@ -37,8 +37,8 @@ export class AgentRequestError extends Error {
 }
 
 export function friendlyError(status: number, serverMessage?: string) {
-  if (status === 404 || status === 405 || status >= 500)
-    return UNAVAILABLE_MESSAGE;
+  if (status === 404 || status === 405) return UNAVAILABLE_MESSAGE;
+  if (status >= 500) return serverMessage || UNAVAILABLE_MESSAGE;
   if (status === 401) return "Sua sessão expirou. Entre no sistema novamente.";
   if (status === 403)
     return serverMessage || "Seu acesso não permite usar o assistente.";

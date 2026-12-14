@@ -10,14 +10,9 @@ export function agentFlags(
   return {
     /** Liga a rota /api/agente. Padrão: ligado. */
     enabled: flag(env.AGENT_ENABLED, true),
-    /** Expõe ao modelo as tools de escrita. Padrão: ligado. */
-    writeEnabled: flag(env.AGENT_WRITE_ENABLED, true),
-    /**
-     * Padrão false (modo livre, um único usuário testando): escrita executa
-     * direto, com auditoria. true: cria propostas pendentes com Confirmar/Cancelar.
-     * Preparo sempre espera o PIN digitado na tela, nos dois modos.
-     */
-    requireConfirmation: flag(env.AGENT_REQUIRE_CONFIRMATION, false),
+    /** O nível gratuito nunca recebe dados operacionais nem comandos de escrita. */
+    writeEnabled: false,
+    requireConfirmation: true,
   };
 }
 

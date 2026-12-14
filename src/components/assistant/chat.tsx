@@ -19,6 +19,12 @@ import { formatDuration } from "@/lib/voice";
 import { useVoice } from "./use-voice";
 
 type Attachment = { id: string; file: File };
+type Conversation = { id: string; title: string; updated_at: string };
+type StoredMessage = {
+  id: string;
+  role: "user" | "assistant" | "tool";
+  content: { text?: string };
+};
 type Turn = {
   id: string;
   prompt: string;
@@ -148,12 +154,114 @@ export function AssistantChat() {
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [attachmentErrors, setAttachmentErrors] = useState<string[]>([]);
   const [turns, setTurns] = useState<Turn[]>([]);
+  const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const [loadingHistory, setLoadingHistory] = useState(true);
+  const [historyError, setHistoryError] = useState("");
   const [sending, setSending] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const transcript = useRef<HTMLDivElement>(null);
   const request = useRef<AbortController | null>(null);
   const sessionId = useRef<string | null>(null);
   const history = useRef<AgentWireMessage[]>([]);
+
+  async function loadConversations() {
+    const response = await fetch("/api/agente/conversas", {
+      cache: "no-store",
+    });
+    if (!response.ok)
+      throw new Error("Não foi possível carregar as conversas.");
+    const data = (await response.json()) as { sessions: Conversation[] };
+    setConversations(data.sessions);
+    return data.sessions;
+  }
+
+  async function openConversation(id: string) {
+    if (request.current) return;
+    setLoadingHistory(true);
+    setHistoryError("");
+    try {
+      const response = await fetch(`/api/agente/conversas/${id}`, {
+        cache: "no-store",
+      });
+      if (!response.ok) throw new Error("Não foi possível abrir a conversa.");
+      const data = (await response.json()) as { messages: StoredMessage[] };
+      const restored: Turn[] = [];
+      const wire: AgentWireMessage[] = [];
+      for (const message of data.messages) {
+        const text = message.content?.text ?? "";
+        if (message.role === "user") {
+          restored.push({
+            id: message.id,
+            prompt: text,
+            files: [],
+            reply: "",
+            actions: [],
+          });
+          wire.push({
+            id: message.id,
+            role: "user",
+            parts: [{ type: "text", text }],
+          });
+        } else if (message.role === "assistant") {
+          const last = restored.at(-1);
+          if (last) last.reply = text;
+          wire.push({
+            id: message.id,
+            role: "assistant",
+            parts: [{ type: "text", text }],
+          });
+        }
+      }
+      sessionId.current = id;
+      history.current = wire.slice(-20);
+      setActiveId(id);
+      setTurns(restored);
+      setDraft("");
+      setAttachments([]);
+    } catch (error) {
+      setHistoryError(
+        error instanceof Error ? error.message : "Erro ao abrir conversa.",
+      );
+    } finally {
+      setLoadingHistory(false);
+    }
+  }
+
+  function newConversation() {
+    if (request.current || loadingHistory) return;
+    sessionId.current = null;
+    history.current = [];
+    setActiveId(null);
+    setTurns([]);
+    setDraft("");
+    setAttachments([]);
+    setHistoryError("");
+  }
+
+  useEffect(() => {
+    let cancelled = false;
+    void fetch("/api/agente/conversas", { cache: "no-store" })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Histórico indisponível.");
+        return (await response.json()) as { sessions: Conversation[] };
+      })
+      .then(({ sessions }) => {
+        if (cancelled) return;
+        setConversations(sessions);
+        if (sessions[0]) void openConversation(sessions[0].id);
+        else setLoadingHistory(false);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setHistoryError("O histórico não está disponível agora.");
+          setLoadingHistory(false);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   function addAttachments(files: File[]) {
     const { accepted, errors } = validateAttachments(
@@ -186,6 +294,7 @@ export function AssistantChat() {
     event.preventDefault();
     if (
       request.current ||
+      loadingHistory ||
       voice.status !== "idle" ||
       (!draft.trim() && !attachments.length)
     )
@@ -222,6 +331,7 @@ export function AssistantChat() {
         {
           onSession: (id) => {
             sessionId.current = id;
+            setActiveId(id);
           },
           onText: (reply) => updateTurn((turn) => ({ ...turn, reply })),
           onAction: (action) =>
@@ -246,6 +356,7 @@ export function AssistantChat() {
         : messages;
       setDraft("");
       setAttachments([]);
+      void loadConversations().catch(() => {});
     } catch (error) {
       if (!controller.signal.aborted) {
         const message =
@@ -267,205 +378,264 @@ export function AssistantChat() {
 
   return (
     <section
-      className="mx-auto grid w-full max-w-4xl gap-4"
+      className="assistant-shell w-full"
       aria-labelledby="assistant-title"
     >
-      <h1
-        id="assistant-title"
-        className="flex items-center gap-2 text-2xl font-semibold"
-      >
-        <Icon name="bot" size={26} /> Assistente
-      </h1>
-      <div className="panel flex min-h-[22rem] min-w-0 flex-col overflow-hidden">
-        <div
-          ref={transcript}
-          className="flex max-h-[52dvh] min-h-40 flex-1 flex-col gap-4 overflow-y-auto p-3 sm:p-5"
-          role="log"
-          aria-label="Conversa"
+      <aside className="assistant-history" aria-label="Histórico de conversas">
+        <button
+          className="btn btn-secondary w-full"
+          type="button"
+          onClick={newConversation}
+          disabled={sending || loadingHistory}
         >
-          {!turns.length && (
-            <p className="muted">
-              Como posso ajudar com a rotina da Frutalize?
-            </p>
-          )}
-          {turns.map((turn) => (
-            <div key={turn.id} className="grid min-w-0 gap-2">
-              <div className="ml-auto max-w-[90%] rounded-xl border border-line bg-background px-3 py-2">
-                <p className="text-xs font-semibold text-brand">Você</p>
-                {turn.prompt && (
-                  <p className="whitespace-pre-wrap wrap-anywhere">
-                    {turn.prompt}
-                  </p>
-                )}
-                {turn.files.length > 0 && (
-                  <ul className="mt-1 text-sm wrap-anywhere">
-                    {turn.files.map((name, index) => (
-                      <li key={index}>{name}</li>
-                    ))}
-                  </ul>
-                )}
+          Nova conversa
+        </button>
+        <p className="muted mt-5 mb-2 text-xs font-semibold uppercase">
+          Recentes
+        </p>
+        {conversations.map((conversation) => (
+          <button
+            key={conversation.id}
+            type="button"
+            className={`assistant-history-item ${activeId === conversation.id ? "is-active" : ""}`}
+            onClick={() => void openConversation(conversation.id)}
+            disabled={sending || loadingHistory}
+            aria-current={activeId === conversation.id ? "page" : undefined}
+          >
+            {conversation.title}
+          </button>
+        ))}
+      </aside>
+      <div className="assistant-main">
+        <h1
+          id="assistant-title"
+          className="flex items-center gap-2 text-2xl font-semibold"
+        >
+          <Icon name="bot" size={26} /> Assistente
+        </h1>
+        <p className="muted text-sm">
+          Chat com Gemini gratuito: use apenas perguntas gerais. Não inclua
+          dados pessoais, financeiros, de clientes ou da operação. O assistente
+          consulta somente orientações revisadas do Frutalize Cérebro e não
+          acessa dados atuais nem registra ações.
+        </p>
+        <div className="panel assistant-conversation flex min-w-0 flex-col overflow-hidden">
+          <div
+            ref={transcript}
+            className={`assistant-transcript flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto ${!turns.length && !loadingHistory ? "assistant-transcript-empty" : ""}`}
+            role="log"
+            aria-label="Conversa"
+          >
+            {historyError && (
+              <p className="text-sm text-danger" role="alert">
+                {historyError}
+              </p>
+            )}
+            {loadingHistory && (
+              <p className="muted" role="status">
+                Carregando conversa…
+              </p>
+            )}
+            {!turns.length && !loadingHistory && (
+              <div className="assistant-welcome">
+                <Icon name="bot" size={32} />
+                <p>Como posso ajudar você hoje?</p>
               </div>
-              {(turn.reply || turn.actions.length > 0) && (
-                <div className="grid min-w-0 gap-2 rounded-xl border border-line px-3 py-2">
-                  <p className="text-xs font-semibold text-brand">Assistente</p>
-                  {turn.reply && (
+            )}
+            {turns.map((turn) => (
+              <div key={turn.id} className="grid min-w-0 gap-2">
+                <div className="ml-auto max-w-[90%] rounded-xl border border-line bg-background px-3 py-2">
+                  <p className="text-xs font-semibold text-brand">Você</p>
+                  {turn.prompt && (
                     <p className="whitespace-pre-wrap wrap-anywhere">
-                      {turn.reply}
+                      {turn.prompt}
                     </p>
                   )}
-                  {turn.actions.map((action) => (
-                    <ActionCard key={action.key} action={action} />
-                  ))}
+                  {turn.files.length > 0 && (
+                    <ul className="mt-1 text-sm wrap-anywhere">
+                      {turn.files.map((name, index) => (
+                        <li key={index}>{name}</li>
+                      ))}
+                    </ul>
+                  )}
                 </div>
-              )}
-              {turn.error && (
-                <p className="text-sm text-danger" role="alert">
-                  {turn.error}
-                </p>
-              )}
-            </div>
-          ))}
-          {sending && (
-            <p className="muted text-sm" role="status">
-              Assistente respondendo…
-            </p>
-          )}
-        </div>
-        <form
-          onSubmit={send}
-          className="grid gap-2 border-t border-line p-3 sm:p-4"
-        >
-          {attachments.length > 0 && (
-            <ul
-              className="flex flex-wrap gap-2"
-              aria-label="Anexos selecionados"
-            >
-              {attachments.map(({ id, file }) => (
-                <li
-                  key={id}
-                  className="flex max-w-full min-w-0 items-center gap-2 rounded-lg border border-line px-2 text-sm"
-                >
-                  <AttachmentPreview file={file} />
-                  <span className="truncate" title={file.name}>
-                    {file.name}
-                  </span>
-                  <button
-                    type="button"
-                    className="grid size-11 shrink-0 place-items-center"
-                    aria-label={`Remover ${file.name}`}
-                    disabled={fileControlsDisabled}
-                    onClick={() => {
-                      setAttachments((current) =>
-                        current.filter((attachment) => attachment.id !== id),
-                      );
-                      setAttachmentErrors([]);
-                    }}
-                  >
-                    <Icon name="close" size={16} />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-          {attachmentErrors.length > 0 && (
-            <ul className="text-sm text-danger" role="alert">
-              {attachmentErrors.map((error, index) => (
-                <li key={index}>{error}</li>
-              ))}
-            </ul>
-          )}
-          {voice.notice && (
-            <p className="muted text-sm" role="status">
-              {voice.notice}
-            </p>
-          )}
-          {recording && (
-            <p className="flex items-center gap-2 text-sm font-medium text-danger">
-              <span
-                aria-hidden="true"
-                className="size-2 rounded-full bg-current motion-safe:animate-pulse"
-              />
-              Gravando{" "}
-              <span className="tabular-nums">
-                {formatDuration(voice.seconds)}
-              </span>
-            </p>
-          )}
-          <label className="sr-only" htmlFor="assistant-message">
-            Mensagem
-          </label>
-          <textarea
-            id="assistant-message"
-            rows={2}
-            value={draft}
-            maxLength={8000}
-            readOnly={sending}
-            onChange={(event) => setDraft(event.target.value)}
-            placeholder="Escreva sua mensagem"
-            className="min-w-0 resize-y rounded-lg border border-line bg-background p-3"
-          />
-          <div className="flex items-center gap-2">
-            <input
-              ref={fileInput}
-              type="file"
-              multiple
-              hidden
-              accept="image/*,audio/*,.pdf,.txt,.csv,.doc,.docx,.xls,.xlsx"
-              onChange={(event) => {
-                addAttachments(Array.from(event.currentTarget.files ?? []));
-                event.currentTarget.value = "";
-              }}
-            />
-            <button
-              className="btn btn-secondary"
-              type="button"
-              title="Anexar arquivos"
-              aria-label="Anexar arquivos (até 5 de 10 MB)"
-              disabled={fileControlsDisabled}
-              onClick={() => fileInput.current?.click()}
-            >
-              <Icon name="paperclip" size={19} />
-            </button>
-            <button
-              className="btn btn-secondary"
-              type="button"
-              title={recording ? "Parar gravação" : "Gravar áudio"}
-              aria-label={recording ? "Parar gravação" : "Gravar áudio"}
-              disabled={
-                sending ||
-                voice.status === "starting" ||
-                voice.status === "stopping"
-              }
-              onClick={recording ? voice.stop : () => void voice.start()}
-            >
-              <Icon name={recording ? "stop" : "mic"} size={19} />
-            </button>
-            {voice.status === "starting" && (
-              <span className="muted text-xs" role="status">
-                Abrindo microfone…
-              </span>
+                {(turn.reply || turn.actions.length > 0) && (
+                  <div className="grid min-w-0 gap-2 rounded-xl border border-line px-3 py-2">
+                    <p className="text-xs font-semibold text-brand">
+                      Assistente
+                    </p>
+                    {turn.reply && (
+                      <p className="whitespace-pre-wrap wrap-anywhere">
+                        {turn.reply}
+                      </p>
+                    )}
+                    {turn.actions.map((action) => (
+                      <ActionCard key={action.key} action={action} />
+                    ))}
+                  </div>
+                )}
+                {turn.error && (
+                  <p className="text-sm text-danger" role="alert">
+                    {turn.error}
+                  </p>
+                )}
+              </div>
+            ))}
+            {sending && (
+              <p className="muted text-sm" role="status">
+                Assistente respondendo…
+              </p>
             )}
-            {voice.status === "stopping" && (
-              <span className="muted text-xs" role="status">
-                Finalizando áudio…
-              </span>
-            )}
-            <button
-              className="btn btn-primary ml-auto"
-              type="submit"
-              disabled={
-                fileControlsDisabled || (!draft.trim() && !attachments.length)
-              }
-            >
-              <Icon name="send" size={18} /> Enviar
-            </button>
           </div>
-          {attachments.length > 0 && (
-            <p className="muted text-xs">
-              O assistente recebe apenas nome, tipo e tamanho dos anexos.
-            </p>
-          )}
-        </form>
+          <form
+            onSubmit={send}
+            className="assistant-composer"
+          >
+            {attachments.length > 0 && (
+              <ul
+                className="flex flex-wrap gap-2"
+                aria-label="Anexos selecionados"
+              >
+                {attachments.map(({ id, file }) => (
+                  <li
+                    key={id}
+                    className="flex max-w-full min-w-0 items-center gap-2 rounded-lg border border-line px-2 text-sm"
+                  >
+                    <AttachmentPreview file={file} />
+                    <span className="truncate" title={file.name}>
+                      {file.name}
+                    </span>
+                    <button
+                      type="button"
+                      className="grid size-11 shrink-0 place-items-center"
+                      aria-label={`Remover ${file.name}`}
+                      disabled={fileControlsDisabled}
+                      onClick={() => {
+                        setAttachments((current) =>
+                          current.filter((attachment) => attachment.id !== id),
+                        );
+                        setAttachmentErrors([]);
+                      }}
+                    >
+                      <Icon name="close" size={16} />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {attachmentErrors.length > 0 && (
+              <ul className="text-sm text-danger" role="alert">
+                {attachmentErrors.map((error, index) => (
+                  <li key={index}>{error}</li>
+                ))}
+              </ul>
+            )}
+            {voice.notice && (
+              <p className="muted text-sm" role="status">
+                {voice.notice}
+              </p>
+            )}
+            {recording && (
+              <p className="flex items-center gap-2 text-sm font-medium text-danger">
+                <span
+                  aria-hidden="true"
+                  className="size-2 rounded-full bg-current motion-safe:animate-pulse"
+                />
+                Gravando{" "}
+                <span className="tabular-nums">
+                  {formatDuration(voice.seconds)}
+                </span>
+              </p>
+            )}
+            <label className="sr-only" htmlFor="assistant-message">
+              Mensagem
+            </label>
+            <textarea
+              id="assistant-message"
+              rows={1}
+              value={draft}
+              maxLength={8000}
+              readOnly={sending}
+              onChange={(event) => setDraft(event.target.value)}
+              onKeyDown={(event) => {
+                if (
+                  event.key === "Enter" &&
+                  !event.shiftKey &&
+                  !event.nativeEvent.isComposing
+                ) {
+                  event.preventDefault();
+                  event.currentTarget.form?.requestSubmit();
+                }
+              }}
+              placeholder="Pergunte algo sobre a Frutalize"
+              className="assistant-input"
+            />
+            <div className="assistant-composer-actions">
+              <input
+                ref={fileInput}
+                type="file"
+                multiple
+                hidden
+                accept="image/*,audio/*,.pdf,.txt,.csv,.doc,.docx,.xls,.xlsx"
+                onChange={(event) => {
+                  addAttachments(Array.from(event.currentTarget.files ?? []));
+                  event.currentTarget.value = "";
+                }}
+              />
+              <button
+                className="assistant-icon-button"
+                type="button"
+                title="Anexar arquivos"
+                aria-label="Anexar arquivos (até 5 de 10 MB)"
+                disabled={fileControlsDisabled}
+                onClick={() => fileInput.current?.click()}
+              >
+                <Icon name="paperclip" size={19} />
+              </button>
+              <button
+                className="assistant-icon-button"
+                type="button"
+                title={recording ? "Parar gravação" : "Gravar áudio"}
+                aria-label={recording ? "Parar gravação" : "Gravar áudio"}
+                disabled={
+                  sending ||
+                  voice.status === "starting" ||
+                  voice.status === "stopping"
+                }
+                onClick={recording ? voice.stop : () => void voice.start()}
+              >
+                <Icon name={recording ? "stop" : "mic"} size={19} />
+              </button>
+              {voice.status === "starting" && (
+                <span className="muted text-xs" role="status">
+                  Abrindo microfone…
+                </span>
+              )}
+              {voice.status === "stopping" && (
+                <span className="muted text-xs" role="status">
+                  Finalizando áudio…
+                </span>
+              )}
+              <button
+                className="assistant-send ml-auto"
+                type="submit"
+                aria-label="Enviar mensagem"
+                disabled={
+                  loadingHistory ||
+                  fileControlsDisabled ||
+                  (!draft.trim() && !attachments.length)
+                }
+              >
+                <Icon name="arrowUp" size={20} />
+              </button>
+            </div>
+            {attachments.length > 0 && (
+              <p className="muted text-xs">
+                O assistente recebe apenas nome, tipo e tamanho dos anexos.
+              </p>
+            )}
+          </form>
+        </div>
       </div>
     </section>
   );

@@ -21,15 +21,15 @@ import { allowedToolNames } from "../src/lib/agent/tools/tool-access";
 test("provider and flags come from env with safe defaults", () => {
   assert.deepEqual(agentFlags({}), {
     enabled: true,
-    writeEnabled: true,
-    requireConfirmation: false,
+    writeEnabled: false,
+    requireConfirmation: true,
   });
   assert.equal(
-    agentFlags({ AGENT_REQUIRE_CONFIRMATION: "true" }).requireConfirmation,
+    agentFlags({ AGENT_REQUIRE_CONFIRMATION: "false" }).requireConfirmation,
     true,
   );
   assert.equal(
-    agentFlags({ AGENT_WRITE_ENABLED: "false" }).writeEnabled,
+    agentFlags({ AGENT_WRITE_ENABLED: "true" }).writeEnabled,
     false,
   );
   const gemini = resolveProvider({ GOOGLE_GENERATIVE_AI_API_KEY: "x" });
@@ -73,26 +73,20 @@ test("the agent has no invented name and the prompt forbids PIN and invented num
     assert.ok(readKnowledge(id).rules.length > 0);
 });
 
-test("tools are filtered by role and write flag", () => {
+test("free tier never exposes operational data or writes", () => {
   const admin = allowedToolNames("admin", { writeEnabled: true });
-  assert.ok(admin.includes("receber_mercadoria"));
-  assert.ok(admin.includes("consultar_saldos_estoque"));
+  assert.ok(admin.includes("consultar_cerebro"));
+  assert.ok(admin.includes("ler_conhecimento"));
+  assert.ok(!admin.includes("receber_mercadoria"));
+  assert.ok(!admin.includes("consultar_saldos_estoque"));
   const collaborator = allowedToolNames("collaborator", { writeEnabled: true });
   assert.ok(!collaborator.includes("receber_mercadoria"));
   assert.ok(!collaborator.includes("consultar_saldos_estoque"));
-  assert.ok(collaborator.includes("preparar_fruta"));
+  assert.ok(!collaborator.includes("preparar_fruta"));
   assert.ok(collaborator.includes("ler_skill"));
+  assert.ok(!collaborator.includes("consultar_cerebro"));
   const readOnly = allowedToolNames("admin", { writeEnabled: false });
-  assert.ok(
-    !readOnly.some((name) =>
-      [
-        "receber_mercadoria",
-        "movimentar_estoque",
-        "salvar_catalogo",
-        "preparar_fruta",
-      ].includes(name),
-    ),
-  );
+  assert.deepEqual(readOnly, admin);
 });
 
 test("schemas match receive_delivery and never accept a PIN", () => {

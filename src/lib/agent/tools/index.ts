@@ -2,6 +2,7 @@ import { tool, type ToolSet } from "ai";
 import { z } from "zod";
 import type { AgentContext } from "../context";
 import { knowledgeTopicIds, readKnowledge } from "../knowledge";
+import { searchPrivateBrain } from "../knowledge/private-brain";
 import { agentSkillIds, readSkill } from "../skills";
 import {
   buscarFornecedoresECatalogo,
@@ -41,6 +42,21 @@ export function buildAgentTools(
         "Lê regras e conhecimento de domínio da Frutalize sob demanda.",
       inputSchema: z.object({ topico: z.enum(knowledgeTopicIds) }),
       execute: async ({ topico }) => readKnowledge(topico),
+    }),
+    consultar_cerebro: tool({
+      description:
+        "Busca somente documentos gerais revisados do Frutalize Cérebro. Não acessa pessoas, finanças, empresa nem decisões privadas; cite o caminho da fonte.",
+      inputSchema: z.object({ consulta: z.string().min(2).max(200) }),
+      execute: async ({ consulta }) => {
+        try {
+          return await searchPrivateBrain(consulta);
+        } catch (error) {
+          return {
+            error:
+              error instanceof Error ? error.message : "Cérebro indisponível.",
+          };
+        }
+      },
     }),
     ler_skill: tool({
       description:
@@ -110,7 +126,12 @@ export function buildAgentTools(
       execute: (input) => prepararFruta(ctx, mode, input),
     }),
   };
-  const allowed = new Set(allowedToolNames(ctx.member.role, options));
+  // O Gemini no nível gratuito recebe apenas conteúdo geral revisado.
+  // Dados operacionais do Supabase e comandos de escrita ficam fora do modelo.
+  const safeTools = new Set(["ler_conhecimento", "ler_skill", "consultar_cerebro"]);
+  const allowed = new Set(
+    allowedToolNames(ctx.member.role, options).filter((name) => safeTools.has(name)),
+  );
   return Object.fromEntries(
     Object.entries(all).filter(([name]) => allowed.has(name)),
   );

@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getAccess } from "@/lib/auth";
-import { adminHistoryClient } from "@/lib/agent/admin-history";
 import { isUuid } from "@/lib/inventory/validation";
 
 export const instant = false;
@@ -17,9 +16,7 @@ export default async function TeamConversation({
   if (access.status !== "ready") return null;
   const { id } = await params;
   if (!isUuid(id)) notFound();
-  const admin = adminHistoryClient();
-  if (!admin)
-    return <p role="alert">Histórico da equipe indisponível neste ambiente.</p>;
+  const admin = access.supabase;
   const { data: session } = await admin
     .from("agent_sessions")
     .select("id,user_id")

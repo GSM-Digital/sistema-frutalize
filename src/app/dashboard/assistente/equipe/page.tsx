@@ -1,15 +1,12 @@
 import Link from "next/link";
 import { getAccess } from "@/lib/auth";
-import { adminHistoryClient } from "@/lib/agent/admin-history";
 
 export const instant = false;
 
 export default async function TeamAssistantHistory() {
   const access = await getAccess();
   if (access.status !== "ready") return null;
-  const admin = adminHistoryClient();
-  if (!admin)
-    return <p role="alert">Histórico da equipe indisponível neste ambiente.</p>;
+  const admin = access.supabase;
 
   const { data: sessions, error } = await admin
     .from("agent_sessions")

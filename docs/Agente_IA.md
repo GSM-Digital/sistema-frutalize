@@ -4,7 +4,7 @@
 
 Cada usuário autenticado tem uma conversa contínua em `/dashboard/assistente`. O banco impõe uma sessão por `user_id` com a migração `20261214233000_agent_single_conversation.sql`. Antes da aplicação, a produção tinha zero sessões; não houve histórico antigo a reunir. O histórico é carregado em páginas de 80 mensagens por `GET /api/agente/conversa`, em ordem cronológica e agrupado por dia na tela. O agente recebe o nome e o papel do usuário diretamente da sessão autenticada, nunca de campos editáveis do navegador. O servidor também carrega as mensagens anteriores diretamente do banco antes de chamar o modelo.
 
-O administrador pode abrir `/dashboard/assistente/equipe` para ler o chat único dos demais usuários. Essa área usa a credencial de serviço exclusivamente no servidor, depois da checagem de perfil administrador. A tela do usuário comum mostra apenas seu próprio chat; não há lista de conversas nem botão de nova conversa.
+O administrador pode abrir `/dashboard/assistente/equipe` para ler o chat único dos demais usuários. A rota confere o perfil administrador no servidor, e a migração `20261214235000_agent_admin_history.sql` concede leitura das sessões e mensagens à conta administradora pela RLS. Não há lista de conversas nem botão de nova conversa na tela do chat. A liberação do dashboard para outros perfis continua para a futura etapa de permissões; até lá, só o administrador usa esta tela.
 
 ## Ferramentas
 
@@ -14,7 +14,7 @@ O administrador pode consultar estoque, recebimentos, produção, inventário f�
 
 ## Configuração
 
-1. Aplicar `20261212200000_agent_conversational_base.sql` e `20261214233000_agent_single_conversation.sql` no Supabase.
+1. Aplicar `20261212200000_agent_conversational_base.sql`, `20261214233000_agent_single_conversation.sql` e `20261214235000_agent_admin_history.sql` no Supabase.
 2. Configurar `GOOGLE_GENERATIVE_AI_API_KEY` somente no servidor da Vercel, nunca com prefixo `NEXT_PUBLIC_`.
 3. Para `consultar_cerebro`, configurar `FRUTALIZE_BRAIN_GITHUB_TOKEN` com permissão de leitura apenas do repositório privado.
 4. Implantar novamente e testar uma pergunta geral, uma consulta operacional e o histórico após recarregar a página.

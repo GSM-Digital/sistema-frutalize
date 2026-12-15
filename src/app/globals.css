@@ -357,23 +357,25 @@ textarea {
   z-index: 70;
   bottom: 0;
   left: calc(100% - 0.25rem);
-  display: grid;
   width: min(20rem, calc(100vw - 5rem));
-  gap: 0.25rem;
   border: 1px solid var(--line);
   border-radius: 0.75rem;
   padding: 0.4rem;
   background: var(--surface);
   box-shadow: 0 12px 30px #1f391f20;
 }
-.sidebar-account-heading {
+.account-menu-content {
+  display: grid;
+  gap: 0.25rem;
+}
+.account-menu-heading {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: 0.25rem;
   border-bottom: 1px solid var(--line);
 }
-.sidebar-account-info {
+.account-menu-info {
   display: grid;
   width: 100%;
   gap: 0.2rem;
@@ -382,24 +384,22 @@ textarea {
   color: light-dark(#748071, var(--dark-muted));
   font-size: 0.75rem;
 }
-.sidebar-account-info > strong,
-.sidebar-account-info > span,
-.mobile-nav-account > strong,
-.mobile-nav-account > span {
+.account-menu-info > strong,
+.account-menu-info > span {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.sidebar-account-info strong {
+.account-menu-info strong {
   color: light-dark(#273b28, var(--dark-text));
   font-size: 0.84rem;
 }
-.sidebar-account-info small {
+.account-menu-info small {
   font-size: 0.7rem;
 }
-.sidebar-account-menu a,
-.sidebar-account-menu form button {
+.account-menu-content > a,
+.account-menu-content > form > button {
   display: block;
   width: 100%;
   border: 0;
@@ -412,16 +412,16 @@ textarea {
   text-align: left;
   cursor: pointer;
 }
-.sidebar-account-menu a:hover,
-.sidebar-account-menu a:focus-visible {
+.account-menu-content > a:hover,
+.account-menu-content > a:focus-visible {
   background: light-dark(#edf5e8, var(--dark-raised));
 }
-.sidebar-account-menu form button {
+.account-menu-content > form > button {
   color: light-dark(#a33029, var(--dark-danger-text));
   font-weight: 700;
 }
-.sidebar-account-menu form button:hover,
-.sidebar-account-menu form button:focus-visible {
+.account-menu-content > form > button:hover,
+.account-menu-content > form > button:focus-visible {
   background: light-dark(#fff2f0, var(--dark-danger-bg));
 }
 .stock-alerts {

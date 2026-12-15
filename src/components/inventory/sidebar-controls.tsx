@@ -1,20 +1,12 @@
 "use client";
 
-import { Icon } from "./icon";
 import { useOverlayFocus } from "@/components/use-overlay-focus";
-import { ReportTrigger } from "@/components/support/report-dialog";
-import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { ThemeToggle } from "@/components/theme-toggle";
-import { logout } from "@/app/dashboard/actions";
+import { AccountMenu, type AccountMenuProfile } from "./account-menu";
 
 const storageKey = "frutalize-sidebar-collapsed";
 
-export function SidebarControls({
-  account,
-}: {
-  account: { name: string; email: string; role: string };
-}) {
+export function SidebarControls({ account }: { account: AccountMenuProfile }) {
   const [collapsed, setCollapsed] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const controls = useRef<HTMLDivElement>(null);
@@ -124,37 +116,7 @@ export function SidebarControls({
           role="group"
           aria-label="Opções da conta"
         >
-          <div className="sidebar-account-heading">
-            <div
-              className="sidebar-account-info"
-              aria-label="Usuário conectado"
-            >
-              <strong title={account.name}>{account.name}</strong>
-              <span title={account.email}>{account.email}</span>
-              <small>
-                {account.role === "admin"
-                  ? "Administrador"
-                  : account.role === "manager"
-                    ? "Gestor"
-                    : "Colaborador"}
-              </small>
-            </div>
-            <div className="sidebar-account-actions">
-              <ThemeToggle />
-              <ReportTrigger
-                className="mobile-nav-report"
-                onOpen={() => dismissMenu()}
-              >
-                <Icon name="bug" size={22} />
-              </ReportTrigger>
-            </div>
-          </div>
-          <Link href="/dashboard/conta" onClick={() => dismissMenu()}>
-            Minha conta
-          </Link>
-          <form action={logout}>
-            <button type="submit">Sair</button>
-          </form>
+          <AccountMenu account={account} onClose={() => dismissMenu()} />
         </div>
       )}
     </div>

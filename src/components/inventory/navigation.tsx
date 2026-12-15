@@ -4,19 +4,14 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "./icon";
 import {
-  dashboardAreas,
   dashboardSidebarLinks,
   isNavActive,
   mobileActiveIndex,
   mobileBarItems,
 } from "@/lib/navigation";
-import { logout } from "@/app/dashboard/actions";
+import { AccountMenu, type AccountMenuProfile } from "./account-menu";
 
-export function Navigation({
-  account,
-}: {
-  account: { name: string; email: string; role: string };
-}) {
+export function Navigation({ account }: { account: AccountMenuProfile }) {
   const pathname = usePathname();
   const [openPath, setOpenPath] = useState<string | null>(null);
   const menuOpen = openPath === pathname;
@@ -222,7 +217,7 @@ export function Navigation({
               key={item.id}
               ref={moreButton}
               type="button"
-              className={className}
+              className={`${className} mobile-nav-more`}
               aria-expanded={menuOpen}
               aria-controls="mobile-more-sheet"
               onClick={() => {
@@ -336,34 +331,7 @@ export function Navigation({
               Menu
             </p>
           </div>
-          <div className="mobile-nav-account" aria-label="Usuário conectado">
-            <strong title={account.name}>{account.name}</strong>
-            <span title={account.email}>{account.email}</span>
-            <small>
-              {account.role === "admin"
-                ? "Administrador"
-                : account.role === "manager"
-                  ? "Gestor"
-                  : "Colaborador"}
-            </small>
-          </div>
-          {dashboardAreas.map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              aria-current={isActive(item.href) ? "page" : undefined}
-              className={`mobile-nav-panel-link${isActive(item.href) ? " mobile-nav-active" : ""}`}
-              onClick={() => setMenuOpen(false)}
-            >
-              <Icon name={item.icon} />
-              <span>{item.label}</span>
-            </Link>
-          ))}
-          <form action={logout}>
-            <button className="mobile-nav-logout" type="submit">
-              Sair do sistema
-            </button>
-          </form>
+          <AccountMenu account={account} onClose={() => setMenuOpen(false)} />
         </div>
       </div>
     </>

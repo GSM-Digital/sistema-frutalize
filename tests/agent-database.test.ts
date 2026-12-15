@@ -373,6 +373,115 @@ test("agent proposals stay pending, confirm idempotently and audit the agent cha
       ["suppliers", "agent"],
     ],
   );
+
+  await t.test(
+    "rotinas seguem o horário de Brasília e os avisos pertencem ao dono",
+    async () => {
+      await db.query(
+        "update staff_members set onboarding_completed_at=now() where user_id=any($1::uuid[])",
+        [[admin, helper]],
+      );
+      const weeklyNext = await db.query<{ next: string }>(
+        "select private.next_agent_reminder('2027-01-04','09:30','{2,5}','2027-01-04T23:00:00Z')::text as next",
+      );
+      assert.equal(
+        new Date(weeklyNext.rows[0].next).toISOString(),
+        "2027-01-05T12:30:00.000Z",
+      );
+      const [daily, once, paused] = [randomUUID(), randomUUID(), randomUUID()];
+      await user(helper);
+      await db.query(
+        `insert into agent_reminders (id,title,starts_on,local_time,weekdays) values
+        ($1,'Pessoal diário',(now() at time zone 'America/Sao_Paulo')::date + 1,'08:00','{1,2,3,4,5,6,7}'),
+        ($2,'Pessoal avulso',(now() at time zone 'America/Sao_Paulo')::date + 1,'09:30','{}'),
+        ($3,'Pessoal pausado',(now() at time zone 'America/Sao_Paulo')::date + 1,'10:00','{}')`,
+        [daily, once, paused],
+      );
+      await db.query("update agent_reminders set status='paused' where id=$1", [
+        paused,
+      ]);
+      await assert.rejects(
+        () =>
+          db.query(
+            "insert into agent_reminders(title,starts_on,local_time) values ('Antigo', '2000-01-01', '09:30')",
+          ),
+        /horário futuros/,
+      );
+      await assert.rejects(
+        () => db.query("select private.deliver_agent_reminders()"),
+        /permission denied/,
+      );
+      await user(admin);
+      assert.equal(
+        (await db.query("select id from agent_reminders")).rows.length,
+        0,
+      );
+      assert.equal(
+        (
+          await db.query(
+            "delete from agent_reminders where id=$1 returning id",
+            [daily],
+          )
+        ).rows.length,
+        0,
+      );
+
+      await db.exec("reset role");
+      const delivered = (
+        await db.query<{ at: string }>(
+          "select next_run_at::text as at from agent_reminders where id=$1",
+          [once],
+        )
+      ).rows[0].at;
+      const run = () =>
+        db.query<{ count: number }>(
+          "select private.deliver_agent_reminders($1) as count",
+          [delivered],
+        );
+      assert.equal((await run()).rows[0].count, 2);
+      assert.equal((await run()).rows[0].count, 0);
+
+      await user(admin);
+      assert.equal(
+        (await db.query("select id from agent_reminder_deliveries")).rows
+          .length,
+        0,
+      );
+      await user(helper);
+      const deliveries = await db.query<{ title: string }>(
+        "select title from agent_reminder_deliveries order by scheduled_for",
+      );
+      assert.deepEqual(
+        deliveries.rows.map(({ title }) => title),
+        ["Pessoal diário", "Pessoal avulso"],
+      );
+      const reminders = await db.query<{
+        id: string;
+        status: string;
+        next_run_at: Date | null;
+      }>("select id,status,next_run_at from agent_reminders");
+      assert.equal(
+        reminders.rows.find(({ id }) => id === once)?.status,
+        "completed",
+      );
+      assert.equal(
+        reminders.rows.find(({ id }) => id === paused)?.next_run_at,
+        null,
+      );
+      assert.ok(
+        Number(reminders.rows.find(({ id }) => id === daily)?.next_run_at) >
+          Date.parse(delivered),
+      );
+      assert.equal(
+        (
+          await db.query(
+            "update agent_reminder_deliveries set read_at=now() returning id",
+          )
+        ).rows.length,
+        2,
+      );
+    },
+  );
 });
 
 test("synthetic demo seed applies twice without real data", async (t) => {

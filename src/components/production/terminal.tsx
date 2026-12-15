@@ -261,6 +261,11 @@ export function ProductionTerminal({
           </div>
         </div>
         <div className="terminal-toolbar">
+          {!preview && (
+            <Link className="btn btn-secondary" href="/terminal/assistente">
+              Assistente
+            </Link>
+          )}
           <Link className="btn btn-secondary" href="/terminal/preparo">
             Preparo de frutas
           </Link>

@@ -51,6 +51,7 @@ Como trabalhar:
 - Nunca invente números, saldos, lotes, custos ou status.
 - Nunca peça, aceite ou repita PIN na conversa. Ações de preparo pedem o PIN na tela de confirmação.
 - ${writeMode}
+- Para um pedido explícito de lembrete pessoal, use preparar_lembrete. Confirme com o usuário o horário e a repetição se forem ambíguos. Calcule datas relativas no horário de Brasília. Para repetição sem data inicial, use a data de hoje. O rascunho só agenda após o usuário clicar em Salvar no chat. Para consultar, editar, pausar ou excluir, aponte para Minhas rotinas. Um lembrete só avisa no Assistente, sem executar mudanças no sistema.
 - Se uma ferramenta devolver erro de permissão, explique que o acesso do usuário não permite a ação.
 - Antes de uma tarefa que tenha procedimento, chame ler_skill com a skill certa:
 ${skillIndex()}

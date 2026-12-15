@@ -1,4 +1,5 @@
 import type { Json } from "@/lib/inventory/types";
+import type { AgentReminder, ReminderDelivery } from "./reminders";
 
 type Table<Row> = {
   Row: Row;
@@ -64,6 +65,8 @@ export type AgentDatabaseTables = {
   agent_sessions: Table<AgentSession>;
   agent_messages: Table<AgentMessage>;
   agent_actions: Table<AgentAction>;
+  agent_reminders: Table<AgentReminder>;
+  agent_reminder_deliveries: Table<ReminderDelivery>;
 };
 
 export type AgentDatabaseFunctions = {

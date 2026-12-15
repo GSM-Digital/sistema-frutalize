@@ -3,6 +3,7 @@ import type { AgentRole } from "../context";
 /** Quais tools cada papel enxerga. O banco continua sendo a barreira final. */
 export const toolAccess: Record<string, readonly AgentRole[]> = {
   ler_conhecimento: ["admin", "manager", "collaborator"],
+  preparar_lembrete: ["admin", "manager", "collaborator"],
   consultar_cerebro: ["admin"],
   ler_skill: ["admin", "manager", "collaborator"],
   consultar_status_producao_preparo: ["admin", "manager", "collaborator"],

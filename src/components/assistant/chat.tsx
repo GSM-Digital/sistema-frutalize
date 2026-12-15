@@ -10,6 +10,7 @@ import {
   type FormEvent,
 } from "react";
 import { Icon } from "@/components/inventory/icon";
+import type { ReminderDraft } from "@/lib/agent/reminders";
 import {
   buildUserMessage,
   cancelAction,
@@ -27,6 +28,7 @@ import {
   validateAttachments,
 } from "@/lib/attachments";
 import { formatDuration } from "@/lib/voice";
+import { PersonalReminders, type ReminderPanel } from "./personal-reminders";
 import { useVoice } from "./use-voice";
 
 type Attachment = { id: string; file: File };
@@ -50,6 +52,7 @@ type Turn = {
   files: string[];
   reply: string;
   actions: AgentAction[];
+  reminders?: { key: string; id: string; draft: ReminderDraft }[];
   error?: string;
 };
 
@@ -310,7 +313,13 @@ function AttachmentPreview({ file }: { file: File }) {
   return <Icon name={kind === "audio" ? "mic" : "file"} size={18} />;
 }
 
-export function AssistantChat({ isAdmin }: { isAdmin: boolean }) {
+export function AssistantChat({
+  isAdmin,
+  inTerminal = false,
+}: {
+  isAdmin: boolean;
+  inTerminal?: boolean;
+}) {
   const [draft, setDraft] = useState("");
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [attachmentErrors, setAttachmentErrors] = useState<string[]>([]);
@@ -324,6 +333,7 @@ export function AssistantChat({ isAdmin }: { isAdmin: boolean }) {
   const fileInput = useRef<HTMLInputElement>(null);
   const messageInput = useRef<HTMLTextAreaElement>(null);
   const transcript = useRef<HTMLDivElement>(null);
+  const reminderPanel = useRef<ReminderPanel>(null);
   const request = useRef<AbortController | null>(null);
   const sessionId = useRef<string | null>(null);
   const history = useRef<AgentWireMessage[]>([]);
@@ -559,6 +569,18 @@ export function AssistantChat({ isAdmin }: { isAdmin: boolean }) {
                 action,
               ],
             })),
+          onReminder: (key, draft) => {
+            const id = crypto.randomUUID();
+            updateTurn((turn) => ({
+              ...turn,
+              reminders: [
+                ...(turn.reminders ?? []).filter(
+                  (reminder) => reminder.key !== key,
+                ),
+                { key, id, draft },
+              ],
+            }));
+          },
         },
       );
       history.current = result.text
@@ -612,7 +634,9 @@ export function AssistantChat({ isAdmin }: { isAdmin: boolean }) {
     ({ file }) => !isAnalysisImage(resolveType(file)),
   );
   const latestTurn = turns.at(-1);
-  const awaitingReply = recoveringReply || (sending && !latestTurn?.reply);
+  const awaitingReply =
+    recoveringReply ||
+    (sending && !latestTurn?.reply && !latestTurn?.reminders?.length);
   const unanswered =
     !loadingHistory &&
     !sending &&
@@ -620,6 +644,7 @@ export function AssistantChat({ isAdmin }: { isAdmin: boolean }) {
     latestTurn?.prompt &&
     !latestTurn.reply &&
     !latestTurn.actions.length &&
+    !latestTurn.reminders?.length &&
     !latestTurn.error;
 
   return (
@@ -635,14 +660,22 @@ export function AssistantChat({ isAdmin }: { isAdmin: boolean }) {
           >
             <Icon name="bot" size={26} /> Assistente
           </h1>
-          {isAdmin && (
-            <Link
-              href="/dashboard/assistente/equipe"
-              className="text-link text-sm"
-            >
-              Histórico da equipe
-            </Link>
-          )}
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            {inTerminal && (
+              <Link href="/terminal" className="text-link text-sm">
+                Voltar ao terminal
+              </Link>
+            )}
+            <PersonalReminders ref={reminderPanel} />
+            {isAdmin && (
+              <Link
+                href="/dashboard/assistente/equipe"
+                className="text-link text-sm"
+              >
+                Histórico da equipe
+              </Link>
+            )}
+          </div>
         </div>
         <div className="panel assistant-conversation">
           <div
@@ -714,7 +747,9 @@ export function AssistantChat({ isAdmin }: { isAdmin: boolean }) {
                       </p>
                     </div>
                   )}
-                  {(turn.reply || turn.actions.length > 0) && (
+                  {(turn.reply ||
+                    turn.actions.length > 0 ||
+                    Boolean(turn.reminders?.length)) && (
                     <div className="assistant-reply">
                       <p className="flex items-center gap-2 text-xs font-semibold text-brand">
                         <span className="assistant-reply-icon">
@@ -739,6 +774,18 @@ export function AssistantChat({ isAdmin }: { isAdmin: boolean }) {
                           <ActionCard key={action.key} action={action} />
                         ),
                       )}
+                      {turn.reminders?.map(({ key, id, draft: reminder }) => (
+                        <button
+                          key={key}
+                          type="button"
+                          className="btn btn-secondary justify-self-start"
+                          onClick={() =>
+                            reminderPanel.current?.review(id, reminder)
+                          }
+                        >
+                          Revisar lembrete
+                        </button>
+                      ))}
                     </div>
                   )}
                   {turn.error && (

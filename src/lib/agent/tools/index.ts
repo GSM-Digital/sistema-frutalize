@@ -7,6 +7,7 @@ import {
   searchPrivateBrain,
 } from "../knowledge/private-brain";
 import { agentSkillIds, readSkill } from "../skills";
+import { reminderDraft } from "../reminders";
 import {
   getSystemRepository,
   proposeRepositoryChange,
@@ -47,6 +48,12 @@ export function buildAgentTools(
     ? "Cria uma proposta pendente; o usuário confirma no cartão da tela."
     : "Executa direto no sistema (modo livre), com auditoria. Confirme os dados com o usuário antes se houver dúvida.";
   const all: ToolSet = {
+    preparar_lembrete: tool({
+      description:
+        "Monta um lembrete pessoal para revisão no chat. Informe startsOn em AAAA-MM-DD, localTime em HH:mm (horário de Brasília) e weekdays: [] para uma vez, [1,2,3,4,5,6,7] para todos os dias ou apenas os dias escolhidos (1=segunda, 7=domingo).",
+      inputSchema: reminderDraft,
+      execute: async (draft) => ({ reminder_draft: draft }),
+    }),
     ler_conhecimento: tool({
       description:
         "Lê regras e conhecimento de domínio da Frutalize sob demanda.",

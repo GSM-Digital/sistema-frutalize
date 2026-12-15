@@ -133,6 +133,7 @@ export async function POST(request: Request) {
       today: new Intl.DateTimeFormat("pt-BR", {
         timeZone: "America/Sao_Paulo",
         dateStyle: "full",
+        timeStyle: "short",
       }).format(new Date()),
     }),
     messages: modelMessages,

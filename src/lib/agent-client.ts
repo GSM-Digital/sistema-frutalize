@@ -5,6 +5,7 @@
 // e são resolvidas em POST /api/agente/acoes/[id]/{confirmar,cancelar}.
 // Anexos que não são imagens entram no texto como metadados.
 import { formatBytes, resolveType, type FileLike } from "./attachments";
+import { reminderDraft, type ReminderDraft } from "./agent/reminders";
 
 export const UNAVAILABLE_MESSAGE =
   "O assistente ainda não está disponível neste ambiente.";
@@ -117,6 +118,7 @@ type Handlers = {
   onSession?: (sessionId: string) => void;
   onText?: (fullText: string) => void;
   onAction?: (action: AgentAction) => void;
+  onReminder?: (key: string, draft: ReminderDraft) => void;
 };
 
 function toAction(toolCallId: string, output: unknown): AgentAction | null {
@@ -187,7 +189,17 @@ export function applyStreamEvent(
     state.text += event.delta;
     handlers.onText?.(state.text);
   } else if (event.type === "tool-output-available") {
-    const action = toAction(String(event.toolCallId ?? ""), event.output);
+    const key = String(event.toolCallId ?? "");
+    const output = event.output as { reminder_draft?: unknown } | undefined;
+    if (output?.reminder_draft) {
+      const parsed = reminderDraft.safeParse(output.reminder_draft);
+      if (parsed.success) {
+        state.hasAction = true;
+        handlers.onReminder?.(key, parsed.data);
+      }
+      return;
+    }
+    const action = toAction(key, event.output);
     if (action) {
       state.hasAction = true;
       handlers.onAction?.(action);

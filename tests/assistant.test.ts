@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  applyStreamEvent,
   buildUserMessage,
   cancelAction,
   confirmAction,
@@ -18,6 +19,30 @@ import {
 import { readAgentInput } from "../src/lib/agent/message-input";
 import { mobileActiveIndex, mobileBarItems } from "../src/lib/navigation";
 import { dictationMediaType, transcribeDictation } from "../src/lib/voice";
+
+test("recebe um rascunho revisável do Assistente e rejeita horários inválidos", () => {
+  const draft = {
+    title: "Conferir agenda",
+    startsOn: "2027-01-05",
+    localTime: "09:30",
+    weekdays: [2, 4],
+  };
+  const state = { text: "", hasAction: false };
+  const drafts: unknown[] = [];
+  for (const localTime of ["27:30", "09:30"]) {
+    applyStreamEvent(
+      JSON.stringify({
+        type: "tool-output-available",
+        toolCallId: "reminder",
+        output: { reminder_draft: { ...draft, localTime } },
+      }),
+      state,
+      { onReminder: (key, prepared) => drafts.push([key, prepared]) },
+    );
+  }
+  assert.deepEqual(drafts, [["reminder", draft]]);
+  assert.equal(state.hasAction, true);
+});
 
 test("exibe os três atalhos em ordem para o papel liberado pelo dashboard", () => {
   const items = mobileBarItems("admin");

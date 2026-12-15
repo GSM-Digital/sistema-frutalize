@@ -3,6 +3,23 @@
   height: calc(100dvh - 2 * clamp(1.25rem, 3vw, 3rem));
   min-height: 34rem;
 }
+.assistant-terminal {
+  padding: 1rem;
+}
+.assistant-reminder-dialog {
+  position: fixed;
+  inset: 0;
+  width: min(calc(100% - 1.5rem), 33rem);
+  max-height: calc(100dvh - 1.5rem);
+  margin: auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  color: var(--foreground);
+  background: var(--surface);
+}
+.assistant-reminder-dialog::backdrop {
+  background: #121b15aa;
+}
 .assistant-main {
   display: grid;
   height: 100%;
@@ -154,6 +171,9 @@
   .assistant-shell {
     height: auto;
     min-height: 0;
+  }
+  .assistant-terminal .assistant-shell {
+    height: calc(100dvh - 2rem);
   }
   #assistant-title {
     font-size: 1.25rem;

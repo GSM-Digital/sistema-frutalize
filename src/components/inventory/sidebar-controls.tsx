@@ -1,9 +1,11 @@
 "use client";
 
+import { Icon } from "./icon";
 import { useOverlayFocus } from "@/components/use-overlay-focus";
+import { ReportTrigger } from "@/components/support/report-dialog";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { dashboardAreas } from "@/lib/navigation";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { logout } from "@/app/dashboard/actions";
 
 const storageKey = "frutalize-sidebar-collapsed";
@@ -80,6 +82,14 @@ export function SidebarControls({
           dismissMenu(true);
         }
       }}
+      onBlur={(event) => {
+        // Safari pode deixar relatedTarget vazio ao clicar em um link do menu.
+        if (
+          event.relatedTarget &&
+          !event.currentTarget.contains(event.relatedTarget)
+        )
+          dismissMenu();
+      }}
       onMouseEnter={startHover}
       onMouseLeave={endHover}
     >
@@ -104,16 +114,16 @@ export function SidebarControls({
         onFocus={(event) => {
           if (event.currentTarget.matches(":focus-visible")) setMenuOpen(true);
         }}
-        onBlur={(event) => {
-          if (!event.currentTarget.parentElement?.contains(event.relatedTarget))
-            setMenuOpen(false);
-        }}
       >
         <span aria-hidden="true">☰</span>
         <span className="sidebar-toggle-label">Menu</span>
       </button>
       {menuOpen && (
-        <div className="sidebar-account-menu" role="group" aria-label="Menu">
+        <div
+          className="sidebar-account-menu"
+          role="group"
+          aria-label="Opções da conta"
+        >
           <div className="sidebar-account-heading">
             <div
               className="sidebar-account-info"
@@ -129,16 +139,19 @@ export function SidebarControls({
                     : "Colaborador"}
               </small>
             </div>
+            <div className="sidebar-account-actions">
+              <ThemeToggle />
+              <ReportTrigger
+                className="mobile-nav-report"
+                onOpen={() => dismissMenu()}
+              >
+                <Icon name="bug" size={22} />
+              </ReportTrigger>
+            </div>
           </div>
-          {dashboardAreas.map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              onClick={() => setMenuOpen(false)}
-            >
-              {item.label}
-            </Link>
-          ))}
+          <Link href="/dashboard/conta" onClick={() => dismissMenu()}>
+            Minha conta
+          </Link>
           <form action={logout}>
             <button type="submit">Sair</button>
           </form>

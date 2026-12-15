@@ -14,6 +14,7 @@ import { dateTime, quantity } from "@/lib/inventory/format";
 import type { Json } from "@/lib/inventory/types";
 import {
   productionElapsedSeconds,
+  productionInputSummary,
   type ProductionCommand,
   type TerminalRun,
   type TerminalSnapshot,
@@ -347,38 +348,69 @@ export function ProductionTerminal({
             </div>
           </div>
           <div className="terminal-order-grid">
-            {activeRuns.map((item) => (
-              <button
-                key={item.id}
-                className="terminal-order-card"
-                onClick={() => setRunId(item.id)}
-                disabled={disabled}
-              >
-                <span
-                  className="terminal-order-status"
-                  data-status={item.operational_status}
-                >
-                  {states[item.operational_status] ?? item.operational_status}
-                </span>
-                <h2>{item.code}</h2>
-                <p>
-                  {item.procedure?.name ?? "Procedimento ainda não vinculado"}
-                </p>
-                <dl>
-                  <div>
-                    <dt>Responsável</dt>
-                    <dd>{item.operator_name ?? "Aguardando identificação"}</dd>
-                  </div>
-                  <div>
-                    <dt>Instrução</dt>
-                    <dd>
-                      {item.phase}.{item.step}
-                    </dd>
-                  </div>
-                </dl>
-                <span className="terminal-order-open">Abrir ordem</span>
-              </button>
-            ))}
+            {activeRuns.map((item) => {
+              const inputs = productionInputSummary(item.inputs);
+              return (
+                <article key={item.id} className="terminal-order-card">
+                  <span
+                    className="terminal-order-status"
+                    data-status={item.operational_status}
+                  >
+                    {states[item.operational_status] ?? item.operational_status}
+                  </span>
+                  {inputs.length > 0 ? (
+                    <ul
+                      className="terminal-order-inputs"
+                      aria-label="Itens enviados à produção"
+                    >
+                      {inputs.map(({ name, amount }) => (
+                        <li key={name}>
+                          <strong className="terminal-order-product">
+                            {name}
+                          </strong>
+                          <span className="terminal-order-quantity">
+                            {amount}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="terminal-order-inputs">
+                      Sem itens vinculados
+                    </p>
+                  )}
+                  <p className="terminal-order-reference">Ordem {item.code}</p>
+                  <p className="terminal-order-procedure">
+                    {item.procedure?.name ?? "Procedimento ainda não vinculado"}
+                  </p>
+                  <dl>
+                    <div>
+                      <dt>Responsável</dt>
+                      <dd>
+                        {item.operator_name ?? "Aguardando identificação"}
+                      </dd>
+                    </div>
+                    {item.procedure && (
+                      <div>
+                        <dt>Instrução</dt>
+                        <dd>
+                          {item.phase}.{item.step}
+                        </dd>
+                      </div>
+                    )}
+                  </dl>
+                  <button
+                    type="button"
+                    className="terminal-order-open"
+                    aria-label={`Abrir ordem ${item.code}${inputs.length ? ` de ${inputs.map(({ name }) => name).join(", ")}` : ""}`}
+                    onClick={() => setRunId(item.id)}
+                    disabled={disabled}
+                  >
+                    Abrir ordem
+                  </button>
+                </article>
+              );
+            })}
           </div>
           {activeRuns.length === 0 && (
             <div className="terminal-empty">

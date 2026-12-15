@@ -1,4 +1,5 @@
 import type { Json } from "@/lib/inventory/types";
+import { quantityInWords } from "@/lib/inventory/format";
 
 export type ProcedureStep = {
   phase: number;
@@ -188,4 +189,19 @@ export function productionElapsedSeconds(run: TerminalRun, serverTime: number) {
       (end - Date.parse(run.started_at)) / 1000 - Number(run.paused_seconds),
     ),
   );
+}
+
+export function productionInputSummary(inputs: TerminalRun["inputs"]) {
+  const products = new Map<string, Map<string, number>>();
+  for (const { product_name, quantity, unit } of inputs) {
+    const amounts = products.get(product_name) ?? new Map<string, number>();
+    amounts.set(unit, (amounts.get(unit) ?? 0) + Number(quantity));
+    products.set(product_name, amounts);
+  }
+  return Array.from(products, ([name, amounts]) => ({
+    name,
+    amount: Array.from(amounts, ([unit, value]) =>
+      quantityInWords(Number(value.toFixed(3)), unit),
+    ).join(" · "),
+  }));
 }

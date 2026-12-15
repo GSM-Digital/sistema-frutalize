@@ -10,7 +10,7 @@ import {
   registerLotOperation,
   saveCatalog,
 } from "@/app/dashboard/inventory-actions";
-import { money } from "@/lib/inventory/format";
+import { money, quantityInWords } from "@/lib/inventory/format";
 import { addDays } from "@/lib/inventory/validation";
 import {
   externalDestinations,
@@ -403,20 +403,10 @@ function blankReceiptItem(key: string): ReceiptDraft {
 
 type ReceiptStep = "delivery" | "items" | "review";
 
-const receiptUnitNames: Record<Unit, readonly [string, string]> = {
-  kg: ["quilo", "quilos"],
-  g: ["grama", "gramas"],
-  l: ["litro", "litros"],
-  un: ["unidade", "unidades"],
-  pct: ["pacote", "pacotes"],
-  cx: ["caixa", "caixas"],
-};
-
 function receiptQuantityLabel(raw: string, unit: Unit) {
   const value = Number(raw.trim().replace(",", "."));
   if (!raw.trim() || !Number.isFinite(value)) return "Quantidade não informada";
-  const [singular, plural] = receiptUnitNames[unit];
-  return `${new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 3 }).format(value)} ${value === 1 ? singular : plural}`;
+  return quantityInWords(value, unit);
 }
 
 function validReceiptAmount(raw: string, decimals: number, allowZero = false) {

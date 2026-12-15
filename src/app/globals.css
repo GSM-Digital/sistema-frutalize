@@ -2814,6 +2814,7 @@ tbody tr:hover {
   gap: 1rem;
 }
 .terminal-order-card {
+  position: relative;
   display: flex;
   min-width: 0;
   min-height: 300px;
@@ -2828,7 +2829,7 @@ tbody tr:hover {
   box-shadow: 0 10px 35px rgba(38, 71, 39, 0.04);
 }
 .terminal-order-card:hover,
-.terminal-order-card:focus-visible {
+.terminal-order-card:focus-within {
   border-color: #91ae8a;
   box-shadow: 0 14px 42px rgba(38, 71, 39, 0.1);
   transform: translateY(-2px);
@@ -2842,24 +2843,41 @@ tbody tr:hover {
   font-size: 0.72rem;
   font-weight: 750;
 }
-.terminal-order-card h2 {
-  margin-top: 1.2rem;
+.terminal-order-inputs {
+  display: grid;
+  gap: 0.65rem;
+  margin-top: 1rem;
+}
+.terminal-order-inputs li {
+  display: grid;
+  gap: 0.2rem;
+}
+.terminal-order-product {
   font-size: clamp(1.45rem, 2vw, 2rem);
   line-height: 1.1;
   letter-spacing: -0.035em;
   overflow-wrap: anywhere;
 }
 .terminal-order-quantity {
-  margin-top: 0.45rem;
-  color: #42513f;
-  font-size: 1.05rem;
+  color: #236b3c;
+  font-size: 1.125rem;
   font-weight: 700;
+}
+.terminal-order-reference,
+.terminal-order-procedure {
+  color: #52644f;
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+.terminal-order-reference {
+  margin-top: 0.85rem;
+  font-weight: 650;
 }
 .terminal-order-card dl {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.75rem;
-  margin-top: 1.5rem;
+  margin-block: 1rem;
 }
 .terminal-order-responsible {
   grid-column: 1 / -1;
@@ -2892,6 +2910,11 @@ tbody tr:hover {
   color: #fff;
   font-size: 0.95rem;
   font-weight: 750;
+}
+.terminal-order-open::after {
+  position: absolute;
+  inset: 0;
+  content: "";
 }
 .terminal-empty {
   display: grid;

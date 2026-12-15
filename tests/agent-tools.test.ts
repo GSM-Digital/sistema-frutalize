@@ -144,7 +144,8 @@ test("the agent knows the authenticated user and forbids PIN and invented number
     privateBrainAvailable: false,
     today: "hoje",
   });
-  assert.match(prompt, /Seu nome é Assistente da Frutalize/);
+  assert.match(prompt, /Seu nome é Liza/);
+  assert.match(prompt, /Sou a Liza, assistente da Frutalize/);
   assert.match(prompt, /Frutalize Cérebro no GitHub ainda não está conectado/);
   assert.match(prompt, /Você conversa com Usuário/);
   assert.match(prompt, /Nunca peça, aceite ou repita PIN/);

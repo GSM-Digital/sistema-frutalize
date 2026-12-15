@@ -6,7 +6,7 @@ const api = "https://api.github.com/repos/GSM-Digital/frutalize-cerebro";
 // Conteúdo revisado e fixado por SHA. Uma alteração futura no
 // cofre privado só entra após nova revisão e atualização destes identificadores.
 const approvedSources = [
-  { path: "AGENTS.md", sha: "bbd898d0ff9ed8cf03a6f88859aff5224ecd3498" },
+  { path: "AGENTS.md", sha: "8c240411015903a08a99168f9d9818b3ac30a8b6" },
   {
     path: "documentacao/areas/estoque/MAPA.md",
     sha: "ec4bfb46fba8463be8ca6b873cd04089dc46b8bc",
@@ -17,7 +17,7 @@ const approvedSources = [
   },
   {
     path: "documentacao/integracoes/agente-sistema.md",
-    sha: "ab56bfc870c4c387bbdd8d8d01f59a68756794af",
+    sha: "817b7f8457b9cb6e50978980ea5a59b6823f085f",
   },
 ];
 

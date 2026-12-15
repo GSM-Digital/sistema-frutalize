@@ -317,9 +317,11 @@ function AttachmentPreview({ file }: { file: File }) {
 export function AssistantChat({
   isAdmin,
   inTerminal = false,
+  name,
 }: {
   isAdmin: boolean;
   inTerminal?: boolean;
+  name: string;
 }) {
   const [draft, setDraft] = useState("");
   const [attachments, setAttachments] = useState<Attachment[]>([]);
@@ -659,7 +661,7 @@ export function AssistantChat({
             id="assistant-title"
             className="flex items-center gap-2 text-2xl font-semibold"
           >
-            <Icon name="bot" size={26} /> Assistente
+            <Icon name="bot" size={26} /> {name}
           </h1>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             {inTerminal && (
@@ -756,7 +758,7 @@ export function AssistantChat({
                         <span className="assistant-reply-icon">
                           <Icon name="bot" size={16} />
                         </span>
-                        Assistente
+                        {name}
                       </p>
                       {turn.reply && <ReplyMarkdown text={turn.reply} />}
                       {turn.replyAt && (
@@ -804,7 +806,7 @@ export function AssistantChat({
                   </span>
                   {recoveringReply
                     ? "Buscando a resposta no histórico…"
-                    : "Assistente preparando a resposta…"}
+                    : `${name} está preparando a resposta…`}
                 </span>
               </p>
             )}

@@ -1,6 +1,8 @@
-# Assistente da Frutalize
+# Liza, assistente da Frutalize
 
 ## Conversa e identidade
+
+O nome exibido no chat e usado na apresentação da assistente vem de `AGENT_NAME`. O padrão é **Liza**, conforme a decisão de 15/12/2026 registrada no Frutalize Cérebro.
 
 Cada usuário autenticado tem uma conversa contínua em `/dashboard/assistente`. O banco impõe uma sessão por `user_id` com a migração `20261214233000_agent_single_conversation.sql`. Antes da aplicação, a produção tinha zero sessões; não houve histórico antigo a reunir. O histórico é carregado em páginas de 80 mensagens por `GET /api/agente/conversa`, em ordem cronológica e agrupado por dia na tela. O agente recebe o nome e o papel do usuário diretamente da sessão autenticada, nunca de campos editáveis do navegador. O servidor também carrega as mensagens anteriores diretamente do banco antes de chamar o modelo.
 

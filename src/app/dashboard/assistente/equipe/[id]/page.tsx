@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ReplyMarkdown } from "@/components/assistant/reply-markdown";
+import { agentName } from "@/lib/agent/system-prompt";
 import { getAccess } from "@/lib/auth";
 import { isUuid } from "@/lib/inventory/validation";
 
@@ -44,6 +45,7 @@ export default async function TeamConversation({
   if (error) return <p role="alert">Não foi possível carregar as mensagens.</p>;
   const hasMore = data.length > 80;
   const messages = data.slice(0, 80).reverse();
+  const name = agentName();
   const older = hasMore
     ? `/dashboard/assistente/equipe/${id}?before=${encodeURIComponent(messages[0].created_at)}`
     : null;
@@ -99,7 +101,7 @@ export default async function TeamConversation({
                 <p className="text-xs font-semibold text-brand">
                   {message.role === "user"
                     ? (member?.display_name ?? "Usuário")
-                    : "Assistente"}
+                    : name}
                 </p>
                 {message.role === "assistant" ? (
                   <div className="mt-1">

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AssistantChat } from "@/components/assistant/chat";
+import { agentName } from "@/lib/agent/system-prompt";
 import { getProductionAccess } from "@/lib/auth";
 
 export const instant = false;
@@ -14,7 +15,7 @@ export default async function TerminalAssistant() {
 
   return (
     <main className="assistant-terminal">
-      <AssistantChat isAdmin={false} inTerminal />
+      <AssistantChat isAdmin={false} inTerminal name={agentName()} />
     </main>
   );
 }

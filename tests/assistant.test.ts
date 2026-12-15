@@ -143,12 +143,13 @@ test("recebe um rascunho revisável do Assistente e rejeita horários inválidos
   assert.equal(state.hasAction, true);
 });
 
-test("Início oferece somente os cartões Receber mercadoria e Assistente", () => {
+test("Início oferece somente Receber mercadoria, Assistente e Estoque", () => {
   assert.deepEqual(
     dashboardAreas.map(({ label, href }) => [label, href]),
     [
       ["Receber mercadoria", "/dashboard/recebimentos/novo"],
       ["Assistente", "/dashboard/assistente"],
+      ["Estoque", "/dashboard/lotes"],
     ],
   );
 });
@@ -156,7 +157,7 @@ test("Início oferece somente os cartões Receber mercadoria e Assistente", () =
 test("o menu lateral oferece Início antes das áreas e o destaca somente na home", () => {
   assert.deepEqual(
     dashboardSidebarLinks.map(({ label }) => label),
-    ["Início", "Receber mercadoria", "Assistente"],
+    ["Início", "Receber mercadoria", "Assistente", "Estoque"],
   );
   const home = dashboardSidebarLinks[0];
   assert.equal(home.icon, "overview");

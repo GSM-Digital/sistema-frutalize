@@ -13,6 +13,13 @@ export const dashboardAreas = [
     icon: "bot",
     description: "Pergunte à Liza sobre a Frutalize e organize seus lembretes.",
   },
+  {
+    href: "/dashboard/lotes",
+    label: "Estoque",
+    shortLabel: "Estoque",
+    icon: "inventory",
+    description: "Consulte saldos, lotes, validades e locais de armazenamento.",
+  },
 ] as const;
 
 export const dashboardSidebarLinks = [

@@ -22,7 +22,11 @@ import {
 } from "../src/lib/agent/message-input";
 import { personalProfileReply } from "../src/lib/agent/personal-profile";
 import { replyWithReadableLabels } from "../src/lib/agent/reply-labels";
-import { mobileActiveIndex, mobileBarItems } from "../src/lib/navigation";
+import {
+  dashboardAreas,
+  mobileActiveIndex,
+  mobileBarItems,
+} from "../src/lib/navigation";
 import { dictationMediaType, transcribeDictation } from "../src/lib/voice";
 
 test("responde consultas do próprio cadastro com os dados disponíveis", () => {
@@ -135,6 +139,16 @@ test("recebe um rascunho revisável do Assistente e rejeita horários inválidos
   }
   assert.deepEqual(drafts, [["reminder", draft]]);
   assert.equal(state.hasAction, true);
+});
+
+test("Início e Menu oferecem somente Receber mercadoria e Assistente", () => {
+  assert.deepEqual(
+    dashboardAreas.map(({ label, href }) => [label, href]),
+    [
+      ["Receber mercadoria", "/dashboard/recebimentos/novo"],
+      ["Assistente", "/dashboard/assistente"],
+    ],
+  );
 });
 
 test("exibe os três atalhos em ordem para o papel liberado pelo dashboard", () => {

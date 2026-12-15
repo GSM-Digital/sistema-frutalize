@@ -187,10 +187,7 @@ export default async function LotPage({
         <div className="panel-inset">
           {needsPreparation && (
             <p className="notice mb-4">
-              Esta fruta passa pelo preparo antes da despolpa.{" "}
-              <Link className="text-link" href="/terminal/preparo">
-                Abrir terminal de preparo
-              </Link>
+              Esta fruta passa pelo preparo antes da despolpa.
             </p>
           )}
           <MovementForm

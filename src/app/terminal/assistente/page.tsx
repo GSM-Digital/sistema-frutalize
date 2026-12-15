@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AssistantChat } from "@/components/assistant/chat";
 import { agentName } from "@/lib/agent/system-prompt";
@@ -8,10 +7,10 @@ export const instant = false;
 
 export default async function TerminalAssistant() {
   const access = await getProductionAccess();
-  if (access.status !== "ready") redirect("/terminal");
+  if (access.status !== "ready") redirect("/portal");
   if (access.member.role === "admin") redirect("/dashboard/assistente");
   if (!["collaborator", "manager"].includes(access.member.role))
-    return <Link href="/terminal">Voltar ao terminal</Link>;
+    redirect("/portal");
 
   return (
     <main className="assistant-terminal">

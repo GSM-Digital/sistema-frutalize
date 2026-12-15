@@ -77,7 +77,6 @@ export default async function VisualizarPage({
               />
             </div>
             <Navigation
-              stockAlerts={{ expiring: 2, expired: 3 }}
               account={{
                 name: "Administrador Frutalize",
                 email: "admin@frutalize.example",

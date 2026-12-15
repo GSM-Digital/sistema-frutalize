@@ -38,11 +38,6 @@ export default async function DashboardLayout({
         </section>
       </main>
     );
-  const { data: overview } = await access.supabase.rpc("inventory_overview");
-  const stockAlerts = {
-    expiring: Number(overview?.[0]?.expiring_count ?? 0),
-    expired: Number(overview?.[0]?.expired_count ?? 0),
-  };
   return (
     <DashboardShell>
       <StaffPresence />
@@ -74,7 +69,6 @@ export default async function DashboardLayout({
           />
         </Link>
         <Navigation
-          stockAlerts={stockAlerts}
           account={{
             name: access.member.display_name,
             email: access.user.email ?? "",

@@ -1,3 +1,20 @@
+export const dashboardAreas = [
+  {
+    href: "/dashboard/recebimentos/novo",
+    label: "Receber mercadoria",
+    shortLabel: "Receber",
+    icon: "receive",
+    description: "Registre a entrada de frutas, embalagens e outros materiais.",
+  },
+  {
+    href: "/dashboard/assistente",
+    label: "Assistente",
+    shortLabel: "Assistente",
+    icon: "bot",
+    description: "Pergunte à Liza sobre a Frutalize e organize seus lembretes.",
+  },
+] as const;
+
 // Itens do menu inferior mobile. Lógica pura para ser testada sem React.
 export type MobileBarItem = {
   id: "home" | "menu" | "assistant";
@@ -12,9 +29,9 @@ const mobileBar: MobileBarItem[] = [
   { id: "menu", label: "Menu", icon: "overview" },
   {
     id: "assistant",
-    label: "Assistente",
-    icon: "bot",
-    href: "/dashboard/assistente",
+    label: dashboardAreas[1].label,
+    icon: dashboardAreas[1].icon,
+    href: dashboardAreas[1].href,
   },
 ];
 

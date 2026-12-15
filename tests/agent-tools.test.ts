@@ -77,6 +77,28 @@ test("a sobrecarga inicial usa o Gemini de reserva até o fim do turno", async (
   );
 });
 
+test("usa o Gemini de reserva quando a primeira conexão demora", async () => {
+  const primary = new MockLanguageModelV4({
+    doStream: ({ abortSignal }) =>
+      new Promise((_, reject) => {
+        abortSignal?.addEventListener(
+          "abort",
+          () => reject(abortSignal.reason),
+          { once: true },
+        );
+      }),
+  });
+  const fallback = new MockLanguageModelV4({
+    doStream: async () => ({
+      stream: new ReadableStream({ start: (controller) => controller.close() }),
+    }),
+  });
+  const model = withGeminiFallback(primary, fallback, 5);
+  await model.doStream({ prompt: [] });
+  assert.equal(primary.doStreamCalls[0].abortSignal?.aborted, true);
+  assert.equal(fallback.doStreamCalls[0].abortSignal?.aborted, undefined);
+});
+
 test("provider and flags come from env with safe defaults", () => {
   assert.deepEqual(agentFlags({}), {
     enabled: true,

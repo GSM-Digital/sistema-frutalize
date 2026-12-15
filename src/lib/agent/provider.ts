@@ -21,6 +21,7 @@ export const defaultModels: Record<AgentProvider, string> = {
 };
 
 const geminiFallbackModel = "gemini-3.5-flash-lite";
+const geminiFirstRequestMs = 10_000;
 const temporaryModelErrors = new Set([429, 502, 503, 504]);
 
 export function modelErrorStatus(error: unknown) {
@@ -42,6 +43,7 @@ type StreamModel = Extract<LanguageModel, { specificationVersion: "v4" }>;
 export function withGeminiFallback(
   primary: StreamModel,
   fallback: StreamModel,
+  firstRequestMs = geminiFirstRequestMs,
 ) {
   let selected = primary;
   let acceptedStream = false;
@@ -50,27 +52,37 @@ export function withGeminiFallback(
     middleware: {
       specificationVersion: "v4",
       async wrapStream({ params }) {
+        // Keep the model fixed after it has accepted any step in this turn.
+        if (acceptedStream || selected === fallback)
+          return selected.doStream(params);
+
+        const deadline = new AbortController();
+        const timer = setTimeout(() => deadline.abort(), firstRequestMs);
         try {
-          const response = await selected.doStream(params);
+          const response = await primary.doStream({
+            ...params,
+            abortSignal: params.abortSignal
+              ? AbortSignal.any([params.abortSignal, deadline.signal])
+              : deadline.signal,
+          });
           acceptedStream = true;
           return response;
         } catch (error) {
           const status = modelErrorStatus(error);
-          // Keep the model fixed after it has accepted any step in this turn.
           if (
-            acceptedStream ||
-            selected === fallback ||
             params.abortSignal?.aborted ||
-            !status ||
-            !temporaryModelErrors.has(status)
+            (!deadline.signal.aborted &&
+              (!status || !temporaryModelErrors.has(status)))
           )
             throw error;
           selected = fallback;
-          console.warn("[assistant] using Gemini fallback", { status });
-          const response = await fallback.doStream(params);
-          acceptedStream = true;
-          return response;
+          console.warn("[assistant] using Gemini fallback", {
+            reason: deadline.signal.aborted ? "timeout" : status,
+          });
+        } finally {
+          clearTimeout(timer);
         }
+        return fallback.doStream(params);
       },
     },
   });

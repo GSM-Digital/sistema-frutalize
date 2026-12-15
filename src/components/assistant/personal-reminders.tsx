@@ -131,7 +131,7 @@ function ReminderEditor({
           })}
         </fieldset>
       )}
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid gap-2 sm:grid-cols-2">
         <label className="field grid min-w-0 gap-1 text-sm font-medium">
           {repeat === "once" ? "Data" : "A partir de"}
           <input

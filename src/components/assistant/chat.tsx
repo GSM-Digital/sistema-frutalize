@@ -214,10 +214,8 @@ function AttachmentPreview({ file }: { file: File }) {
 }
 
 export function AssistantChat({
-  userName,
   isAdmin,
 }: {
-  userName: string;
   isAdmin: boolean;
 }) {
   const [draft, setDraft] = useState("");
@@ -433,11 +431,6 @@ export function AssistantChat({
             </Link>
           )}
         </div>
-        <p className="muted text-sm">
-          Conversa de {userName}. O assistente usa seu acesso ao sistema;
-          mensagens e dados consultados podem ser enviados ao Gemini. Alterações
-          exigem confirmação na tela.
-        </p>
         <div className="panel assistant-conversation flex min-w-0 flex-col overflow-hidden">
           <div
             ref={transcript}

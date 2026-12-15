@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ReplyMarkdown } from "@/components/assistant/reply-markdown";
 import { getAccess } from "@/lib/auth";
 import { isUuid } from "@/lib/inventory/validation";
 
@@ -93,14 +94,22 @@ export default async function TeamConversation({
                 <p className="assistant-day-divider">{currentDay}</p>
               )}
               <div
-                className={`panel max-w-[90%] p-3 ${message.role === "user" ? "ml-auto" : "mr-auto"}`}
+                className={`panel min-w-0 max-w-[90%] p-3 ${message.role === "user" ? "ml-auto" : "mr-auto"}`}
               >
                 <p className="text-xs font-semibold text-brand">
                   {message.role === "user"
                     ? (member?.display_name ?? "Usuário")
                     : "Assistente"}
                 </p>
-                <p className="mt-1 whitespace-pre-wrap wrap-anywhere">{text}</p>
+                {message.role === "assistant" ? (
+                  <div className="mt-1">
+                    <ReplyMarkdown text={text} />
+                  </div>
+                ) : (
+                  <p className="mt-1 whitespace-pre-wrap wrap-anywhere">
+                    {text}
+                  </p>
+                )}
                 <p className="muted mt-2 text-right text-xs">
                   {time.format(new Date(message.created_at))}
                 </p>

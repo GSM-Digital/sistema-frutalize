@@ -29,6 +29,7 @@ import {
 } from "@/lib/attachments";
 import { formatDuration } from "@/lib/voice";
 import { PersonalReminders, type ReminderPanel } from "./personal-reminders";
+import { ReplyMarkdown } from "./reply-markdown";
 import { useVoice } from "./use-voice";
 
 type Attachment = { id: string; file: File };
@@ -757,11 +758,7 @@ export function AssistantChat({
                         </span>
                         Assistente
                       </p>
-                      {turn.reply && (
-                        <p className="whitespace-pre-wrap wrap-anywhere">
-                          {turn.reply}
-                        </p>
-                      )}
+                      {turn.reply && <ReplyMarkdown text={turn.reply} />}
                       {turn.replyAt && (
                         <p className="muted text-xs">
                           {timeFormatter.format(new Date(turn.replyAt))}

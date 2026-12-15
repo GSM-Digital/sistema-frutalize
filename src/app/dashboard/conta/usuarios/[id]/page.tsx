@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { EditForm } from "@/components/edit-form";
+import { SecretInput } from "@/components/secret-input";
 import { SubmitButton } from "@/components/submit-button";
 import { getAdminUsers, getOnboardingDetails, roleName } from "../../users";
 import type { SearchParams } from "@/lib/inventory/types";
@@ -193,28 +194,24 @@ export default async function UserAccountPage({
         </p>
         <form action={saveMemberPassword} className="account-password-form">
           <input type="hidden" name="user_id" value={user.id} />
-          <label>
-            Nova senha de acesso
-            <input
-              name="password"
-              type="password"
-              autoComplete="new-password"
-              minLength={8}
-              maxLength={128}
-              required
-            />
-          </label>
-          <label>
-            Confirme a nova senha
-            <input
-              name="confirmation"
-              type="password"
-              autoComplete="new-password"
-              minLength={8}
-              maxLength={128}
-              required
-            />
-          </label>
+          <SecretInput
+            label="Nova senha de acesso"
+            visibilityLabel="nova senha de acesso"
+            name="password"
+            autoComplete="new-password"
+            minLength={8}
+            maxLength={128}
+            required
+          />
+          <SecretInput
+            label="Confirme a nova senha"
+            visibilityLabel="confirmação da nova senha"
+            name="confirmation"
+            autoComplete="new-password"
+            minLength={8}
+            maxLength={128}
+            required
+          />
           <p className="muted">
             Mínimo de 8 caracteres, com maiúscula, minúscula, número e símbolo.
           </p>
@@ -225,32 +222,28 @@ export default async function UserAccountPage({
           className="account-password-form account-section-divider"
         >
           <input type="hidden" name="user_id" value={user.id} />
-          <label>
-            Novo PIN operacional
-            <input
-              name="pin"
-              type="password"
-              inputMode="numeric"
-              pattern="[0-9]{4}"
-              minLength={4}
-              maxLength={4}
-              autoComplete="new-password"
-              required
-            />
-          </label>
-          <label>
-            Confirme o PIN
-            <input
-              name="confirmation"
-              type="password"
-              inputMode="numeric"
-              pattern="[0-9]{4}"
-              minLength={4}
-              maxLength={4}
-              autoComplete="new-password"
-              required
-            />
-          </label>
+          <SecretInput
+            label="Novo PIN operacional"
+            visibilityLabel="novo PIN operacional"
+            name="pin"
+            inputMode="numeric"
+            pattern="[0-9]{4}"
+            minLength={4}
+            maxLength={4}
+            autoComplete="new-password"
+            required
+          />
+          <SecretInput
+            label="Confirme o PIN"
+            visibilityLabel="confirmação do PIN"
+            name="confirmation"
+            inputMode="numeric"
+            pattern="[0-9]{4}"
+            minLength={4}
+            maxLength={4}
+            autoComplete="new-password"
+            required
+          />
           <SubmitButton>Redefinir PIN de quatro dígitos</SubmitButton>
         </form>
       </section>

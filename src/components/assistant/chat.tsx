@@ -343,6 +343,8 @@ export function AssistantChat({
         actions: [],
       },
     ]);
+    setDraft("");
+    setAttachments([]);
     setAttachmentErrors([]);
     setSending(true);
 
@@ -380,8 +382,6 @@ export function AssistantChat({
             },
           ]
         : messages;
-      setDraft("");
-      setAttachments([]);
       updateTurn((turn) => ({ ...turn, replyAt: new Date().toISOString() }));
     } catch (error) {
       if (!controller.signal.aborted) {

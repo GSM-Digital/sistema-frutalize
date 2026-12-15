@@ -21,4 +21,4 @@ O administrador pode consultar estoque, recebimentos, produção, inventário f�
 
 O projeto Google Cloud `Frutalize Assistente` foi criado sem faturamento. Em 14/12/2026, o AI Studio informou que o nível gratuito da API Gemini não está disponível para esse projeto. Não habilitar faturamento sem autorização específica.
 
-Nenhuma chave deve ser colocada no Git ou no chat. O conteúdo dos anexos não é transmitido; apenas nome, tipo e tamanho. O microfone usa transcrição do navegador para preencher o campo de texto.
+Nenhuma chave deve ser colocada no Git ou no chat. Dos arquivos anexados pelo clipe, o Assistente recebe apenas nome, tipo e tamanho. O botão de ditado envia a gravação temporária ao Gemini para transcrição. O sistema coloca o texto no campo de mensagem para revisão e descarta o áudio sem anexá-lo ou salvá-lo na conversa.

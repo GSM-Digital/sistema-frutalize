@@ -1,16 +1,16 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  audioExtension,
-  getSpeechRecognition,
+  MAX_DICTATION_BYTES,
+  MAX_DICTATION_SECONDS,
   microphoneErrorMessage,
   pickRecorderMime,
-  speechErrorMessage,
+  transcribeDictation,
 } from "@/lib/voice";
 
 type Recording = {
+  controller: AbortController;
   stream?: MediaStream;
   recorder?: MediaRecorder;
-  speech?: InstanceType<NonNullable<ReturnType<typeof getSpeechRecognition>>>;
   timer?: ReturnType<typeof setInterval>;
 };
 
@@ -19,13 +19,10 @@ function release(recording: Recording) {
   recording.stream?.getTracks().forEach((track) => track.stop());
 }
 
-export function useVoice(
-  onAudio: (file: File) => void,
-  onTranscript: (text: string) => void,
-) {
+export function useVoice(onTranscript: (text: string) => void) {
   const active = useRef<Recording | null>(null);
   const [status, setStatus] = useState<
-    "idle" | "starting" | "recording" | "stopping"
+    "idle" | "starting" | "recording" | "transcribing"
   >("idle");
   const [seconds, setSeconds] = useState(0);
   const [notice, setNotice] = useState("");
@@ -35,12 +32,21 @@ export function useVoice(
       const recording = active.current;
       active.current = null;
       if (!recording) return;
-      recording.speech?.abort();
+      recording.controller.abort();
       if (recording.recorder?.state === "recording") recording.recorder.stop();
       release(recording);
+      setStatus("idle");
     },
     [],
   );
+
+  function stop() {
+    const recording = active.current;
+    if (recording?.recorder?.state !== "recording") return;
+    clearInterval(recording.timer);
+    setStatus("transcribing");
+    recording.recorder.stop();
+  }
 
   async function start() {
     if (active.current) return;
@@ -48,27 +54,22 @@ export function useVoice(
       !navigator.mediaDevices?.getUserMedia ||
       typeof MediaRecorder === "undefined"
     ) {
-      setNotice(
-        "Este navegador não oferece gravação de áudio. Você pode escolher um arquivo de áudio.",
-      );
+      setNotice("O ditado não está disponível neste navegador.");
       return;
     }
 
-    const recording: Recording = {};
+    const recording: Recording = { controller: new AbortController() };
     active.current = recording;
     setStatus("starting");
     setNotice("");
     setSeconds(0);
 
-    function fail(error: unknown) {
+    function finish(message?: string) {
       release(recording);
       if (active.current !== recording) return;
       active.current = null;
-      recording.speech?.abort();
       setStatus("idle");
-      setNotice(
-        microphoneErrorMessage(error instanceof Error ? error.name : undefined),
-      );
+      if (message) setNotice(message);
     }
 
     try {
@@ -82,94 +83,69 @@ export function useVoice(
       const mimeType = pickRecorderMime((mime) =>
         MediaRecorder.isTypeSupported(mime),
       );
-      const recorder = new MediaRecorder(
-        recording.stream,
-        mimeType ? { mimeType } : undefined,
-      );
+      const recorder = new MediaRecorder(recording.stream, {
+        ...(mimeType ? { mimeType } : {}),
+        audioBitsPerSecond: 64_000,
+      });
       recording.recorder = recorder;
       const chunks: Blob[] = [];
-      let audioReady = false;
-      function finish() {
-        if (!audioReady || recording.speech || active.current !== recording)
-          return;
-        active.current = null;
-        setStatus("idle");
-      }
+      let bytes = 0;
       recorder.ondataavailable = ({ data }) => {
-        if (data.size) chunks.push(data);
+        if (!data.size || active.current !== recording) return;
+        chunks.push(data);
+        bytes += data.size;
+        if (bytes > MAX_DICTATION_BYTES) stop();
       };
-      recorder.onerror = (event) =>
-        fail("error" in event ? event.error : undefined);
-      recorder.onstop = () => {
+      recorder.onerror = () =>
+        finish("Não foi possível gravar o ditado. Tente novamente.");
+      recorder.onstop = async () => {
         release(recording);
         if (active.current !== recording) return;
-        const type = recorder.mimeType || chunks[0]?.type || "audio/webm";
-        if (chunks.length) {
-          onAudio(
-            new File(chunks, `gravacao-${Date.now()}.${audioExtension(type)}`, {
-              type,
-            }),
-          );
-        } else {
-          setNotice("A gravação ficou vazia. Tente novamente.");
+        if (!bytes) {
+          finish("A gravação ficou vazia. Tente novamente.");
+          return;
         }
-        audioReady = true;
-        finish();
+        if (bytes > MAX_DICTATION_BYTES) {
+          finish(
+            "O ditado ficou grande demais. Tente gravar um trecho mais curto.",
+          );
+          return;
+        }
+        setStatus("transcribing");
+        const audio = new Blob(chunks, {
+          type: recorder.mimeType || chunks[0]?.type || mimeType,
+        });
+        try {
+          const text = await transcribeDictation(
+            audio,
+            recording.controller.signal,
+          );
+          if (active.current !== recording) return;
+          if (text) onTranscript(text);
+          finish(
+            text ? undefined : "Não consegui ouvir uma fala. Tente novamente.",
+          );
+        } catch (error) {
+          finish(
+            error instanceof Error && error.name !== "TypeError"
+              ? error.message
+              : "Sem conexão para transcrever o ditado. Tente novamente.",
+          );
+        }
       };
-      recorder.start();
+      recorder.start(1_000);
       setStatus("recording");
       const startedAt = Date.now();
-      recording.timer = setInterval(
-        () => setSeconds((Date.now() - startedAt) / 1000),
-        250,
-      );
-
-      const Recognition = getSpeechRecognition();
-      if (!Recognition) {
-        setNotice(
-          "Este navegador não oferece transcrição de voz. Você pode anexar o áudio gravado.",
-        );
-        return;
-      }
-      try {
-        const speech = new Recognition();
-        speech.lang = "pt-BR";
-        speech.continuous = true;
-        speech.onresult = ({ resultIndex, results }) => {
-          if (active.current !== recording) return;
-          const text = Array.from(results)
-            .slice(resultIndex)
-            .filter((result) => result.isFinal)
-            .map((result) => result[0].transcript.trim())
-            .filter(Boolean)
-            .join(" ");
-          if (text) onTranscript(text);
-        };
-        speech.onerror = ({ error }) => {
-          if (active.current === recording && error !== "aborted")
-            setNotice(speechErrorMessage(error));
-        };
-        speech.onend = () => {
-          recording.speech = undefined;
-          finish();
-        };
-        speech.start();
-        recording.speech = speech;
-      } catch {
-        setNotice(speechErrorMessage(undefined));
-      }
+      recording.timer = setInterval(() => {
+        const elapsed = (Date.now() - startedAt) / 1_000;
+        setSeconds(elapsed);
+        if (elapsed >= MAX_DICTATION_SECONDS) stop();
+      }, 250);
     } catch (error) {
-      fail(error);
+      finish(
+        microphoneErrorMessage(error instanceof Error ? error.name : undefined),
+      );
     }
-  }
-
-  function stop() {
-    const recording = active.current;
-    if (recording?.recorder?.state !== "recording") return;
-    setStatus("stopping");
-    recording.recorder.stop();
-    recording.speech?.stop();
-    release(recording);
   }
 
   return { status, seconds, notice, start, stop };

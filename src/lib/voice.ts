@@ -1,4 +1,6 @@
-// Helpers puros da gravação de áudio.
+export const MAX_DICTATION_BYTES = 2 * 1024 * 1024;
+export const MAX_DICTATION_SECONDS = 120;
+
 export function formatDuration(totalSeconds: number) {
   const seconds = Math.max(0, Math.floor(totalSeconds));
   return `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
@@ -14,10 +16,18 @@ export function pickRecorderMime(isSupported: (mime: string) => boolean) {
   return preferredMimes.find(isSupported) ?? "";
 }
 
-export function audioExtension(mime: string) {
-  if (mime.includes("mp4")) return "m4a";
-  if (mime.includes("ogg")) return "ogg";
-  return "webm";
+export function dictationMediaType(contentType: string) {
+  switch (contentType.split(";")[0].trim().toLowerCase()) {
+    case "audio/webm":
+      return "audio/webm";
+    case "audio/ogg":
+      return "audio/ogg";
+    case "audio/mp4":
+    case "audio/m4a":
+      return "audio/m4a";
+    default:
+      return null;
+  }
 }
 
 export function microphoneErrorMessage(name: string | undefined) {
@@ -35,42 +45,23 @@ export function microphoneErrorMessage(name: string | undefined) {
   }
 }
 
-export function speechErrorMessage(code: string | undefined) {
-  switch (code) {
-    case "not-allowed":
-    case "service-not-allowed":
-      return "Permissão para reconhecimento de voz negada.";
-    case "no-speech":
-      return "Não ouvi nada. O áudio gravado continua disponível para anexar.";
-    case "audio-capture":
-      return "Nenhum microfone encontrado neste aparelho.";
-    case "network":
-      return "Sem conexão para transcrever a fala. O áudio gravado continua disponível para anexar.";
-    default:
-      return "Não foi possível transcrever a fala. Você pode digitar ou anexar o áudio.";
-  }
-}
-
-type SpeechRecognition = {
-  lang: string;
-  continuous: boolean;
-  onresult:
-    | ((event: {
-        resultIndex: number;
-        results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }>;
-      }) => void)
-    | null;
-  onerror: ((event: { error: string }) => void) | null;
-  onend: (() => void) | null;
-  start(): void;
-  stop(): void;
-  abort(): void;
-};
-
-export function getSpeechRecognition() {
-  const browser = window as Window & {
-    SpeechRecognition?: new () => SpeechRecognition;
-    webkitSpeechRecognition?: new () => SpeechRecognition;
-  };
-  return browser.SpeechRecognition ?? browser.webkitSpeechRecognition;
+export async function transcribeDictation(
+  audio: Blob,
+  signal: AbortSignal,
+  fetchAudio: typeof fetch = fetch,
+) {
+  const response = await fetchAudio("/api/agente/ditado", {
+    method: "POST",
+    headers: { "Content-Type": audio.type },
+    body: audio,
+    signal,
+  });
+  const result = await response.json().catch(() => null);
+  if (!response.ok || typeof result?.text !== "string")
+    throw new Error(
+      typeof result?.error === "string"
+        ? result.error
+        : "Não foi possível transcrever o ditado. Tente novamente.",
+    );
+  return result.text.trim();
 }

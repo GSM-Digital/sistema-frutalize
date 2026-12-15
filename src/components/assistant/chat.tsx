@@ -343,12 +343,10 @@ export function AssistantChat({ isAdmin }: { isAdmin: boolean }) {
     setAttachmentErrors(errors);
   }
 
-  const voice = useVoice(
-    (file) => addAttachments([file]),
-    (text) =>
-      setDraft((previous) =>
-        [previous.trimEnd(), text].filter(Boolean).join(" ").slice(0, 8000),
-      ),
+  const voice = useVoice((text) =>
+    setDraft((previous) =>
+      [previous.trimEnd(), text].filter(Boolean).join(" ").slice(0, 8000),
+    ),
   );
 
   useEffect(() => () => request.current?.abort(), []);
@@ -762,12 +760,12 @@ export function AssistantChat({ isAdmin }: { isAdmin: boolean }) {
               <button
                 className="assistant-icon-button"
                 type="button"
-                title={recording ? "Parar gravação" : "Gravar áudio"}
-                aria-label={recording ? "Parar gravação" : "Gravar áudio"}
+                title={recording ? "Concluir ditado" : "Ditar mensagem"}
+                aria-label={recording ? "Concluir ditado" : "Ditar mensagem"}
                 disabled={
                   sending ||
                   voice.status === "starting" ||
-                  voice.status === "stopping"
+                  voice.status === "transcribing"
                 }
                 onClick={recording ? voice.stop : () => void voice.start()}
               >
@@ -778,9 +776,9 @@ export function AssistantChat({ isAdmin }: { isAdmin: boolean }) {
                   Abrindo microfone…
                 </span>
               )}
-              {voice.status === "stopping" && (
+              {voice.status === "transcribing" && (
                 <span className="muted text-xs" role="status">
-                  Finalizando áudio…
+                  Transcrevendo ditado…
                 </span>
               )}
               <button

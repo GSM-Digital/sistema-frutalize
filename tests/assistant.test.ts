@@ -14,6 +14,7 @@ import {
   validateAttachments,
 } from "../src/lib/attachments";
 import { mobileActiveIndex, mobileBarItems } from "../src/lib/navigation";
+import { dictationMediaType, transcribeDictation } from "../src/lib/voice";
 
 test("exibe os três atalhos em ordem para o papel liberado pelo dashboard", () => {
   const items = mobileBarItems("admin");
@@ -206,6 +207,24 @@ test("sinaliza resposta vazia e aceita uma proposta sem texto", async () => {
     async () => stream(`data: ${JSON.stringify(event)}\n\n`),
   );
   assert.deepEqual(seen, ["proposal"]);
+});
+
+test("envia apenas o áudio do ditado e devolve texto para o campo da mensagem", async () => {
+  assert.equal(dictationMediaType("audio/mp4;codecs=mp4a.40.2"), "audio/m4a");
+  assert.equal(dictationMediaType("audio/webm;codecs=opus"), "audio/webm");
+  assert.equal(dictationMediaType("text/plain"), null);
+
+  const audio = new Blob([Uint8Array.of(1, 2, 3)], { type: "audio/webm" });
+  const { signal } = new AbortController();
+  const text = await transcribeDictation(audio, signal, async (url, init) => {
+    assert.equal(url, "/api/agente/ditado");
+    assert.equal(init?.method, "POST");
+    assert.equal(new Headers(init?.headers).get("Content-Type"), "audio/webm");
+    assert.equal(init?.body, audio);
+    assert.equal(init?.signal, signal);
+    return Response.json({ text: "  Conferir o estoque amanhã. " });
+  });
+  assert.equal(text, "Conferir o estoque amanhã.");
 });
 
 test("confirma com PIN fora da conversa, preserva proposta pendente em 422 e cancela", async () => {

@@ -288,7 +288,7 @@ export function PersonalReminders({ ref }: { ref: Ref<ReminderPanel> }) {
           onClick={() => show(true)}
         >
           <span className="max-w-44 truncate" role="status">
-            Lembrete · {latest.title}
+            {latest.birthday_on ? "Aniversário" : "Lembrete"} · {latest.title}
           </span>
         </button>
       )}

@@ -36,7 +36,7 @@ type Attachment = { id: string; file: File };
 type StoredMessage = {
   id: string;
   role: "user" | "assistant" | "tool";
-  content: { text?: string };
+  content: { text?: string; standalone?: boolean };
   created_at: string;
 };
 type ConversationPage = {
@@ -88,7 +88,7 @@ function restoreMessages(messages: StoredMessage[]) {
       });
     } else if (message.role === "assistant") {
       const last = turns.at(-1);
-      if (last && !last.reply) {
+      if (last && !last.reply && !message.content?.standalone) {
         last.reply = text;
         last.replyAt = message.created_at;
       } else {

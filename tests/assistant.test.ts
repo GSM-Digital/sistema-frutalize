@@ -20,9 +20,59 @@ import {
   prepareModelHistory,
   readAgentInput,
 } from "../src/lib/agent/message-input";
+import { personalProfileReply } from "../src/lib/agent/personal-profile";
 import { replyWithReadableLabels } from "../src/lib/agent/reply-labels";
 import { mobileActiveIndex, mobileBarItems } from "../src/lib/navigation";
 import { dictationMediaType, transcribeDictation } from "../src/lib/voice";
+
+test("responde consultas do próprio cadastro com os dados disponíveis", () => {
+  const profile = { phone: "(00) 90000-0000", birth_date: "2000-02-29" };
+  assert.equal(
+    personalProfileReply("Que dia é meu aniversário?", profile),
+    "Seu aniversário é em **29 de fevereiro**.",
+  );
+  assert.match(
+    personalProfileReply(
+      "Qual é o meu telefone e a minha data de nascimento?",
+      profile,
+    ) ?? "",
+    /90000-0000[\s\S]+29\/02\/2000/,
+  );
+  assert.equal(
+    personalProfileReply("Qual é o telefone da Ana?", profile),
+    null,
+  );
+  assert.equal(
+    personalProfileReply("Me lembre de atualizar meu telefone", profile),
+    null,
+  );
+  assert.equal(
+    personalProfileReply("Qual é a minha data de nascimento?", {}),
+    "Sua data de nascimento ainda não está no cadastro.",
+  );
+});
+
+test("mantém consultas pessoais e avisos de aniversário fora do histórico do modelo", () => {
+  const recent = [
+    {
+      role: "user",
+      content: { text: "Qual é meu telefone?", localOnly: true },
+    },
+    {
+      role: "assistant",
+      content: { text: "(00) 90000-0000", localOnly: true },
+    },
+    {
+      role: "assistant",
+      content: { text: "Feliz aniversário!", localOnly: true },
+    },
+  ];
+  const latest = "Como funciona a produção?";
+  assert.deepEqual(prepareModelHistory(recent, latest), {
+    history: [],
+    text: latest,
+  });
+});
 
 test("exibe nomes e validade em português nas respostas já salvas", () => {
   const id = "219c0032-a0aa-4cc3-86a4-0789475f6c93";

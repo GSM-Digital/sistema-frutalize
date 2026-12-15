@@ -1,4 +1,5 @@
 import {
+  createUIMessageStream,
   createUIMessageStreamResponse,
   isStepCount,
   streamText,
@@ -24,6 +25,7 @@ import {
   modelErrorMessage,
   modelErrorStatus,
 } from "@/lib/agent/provider";
+import { personalProfileReply } from "@/lib/agent/personal-profile";
 import { ensureSession, saveMessage } from "@/lib/agent/sessions";
 import { agentName, buildSystemPrompt } from "@/lib/agent/system-prompt";
 import { buildAgentTools } from "@/lib/agent/tools";
@@ -62,6 +64,32 @@ export async function POST(request: Request) {
       { error: error.message },
       { status: error.status, headers: noStore },
     );
+  }
+
+  const profileReply = input.images.length
+    ? null
+    : personalProfileReply(input.text, access.ownProfile);
+  if (profileReply) {
+    const sessionId = await ensureSession(access.ctx);
+    await saveMessage(access.ctx, sessionId, "user", {
+      text: input.text,
+      localOnly: true,
+    });
+    await saveMessage(access.ctx, sessionId, "assistant", {
+      text: profileReply,
+      localOnly: true,
+    });
+    const id = crypto.randomUUID();
+    return createUIMessageStreamResponse({
+      stream: createUIMessageStream({
+        execute({ writer }) {
+          writer.write({ type: "text-start", id });
+          writer.write({ type: "text-delta", id, delta: profileReply });
+          writer.write({ type: "text-end", id });
+        },
+      }),
+      headers: { ...noStore, "X-Agent-Session": sessionId },
+    });
   }
 
   let agent;

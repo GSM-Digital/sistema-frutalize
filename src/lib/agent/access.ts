@@ -7,7 +7,11 @@ import type { AgentContext, AgentRole } from "./context";
  * Sem redirect: rotas de API devolvem 401/403. Nunca usa service_role.
  */
 export async function getAgentContext(): Promise<
-  | { status: "ready"; ctx: Omit<AgentContext, "sessionId"> }
+  | {
+      status: "ready";
+      ctx: Omit<AgentContext, "sessionId">;
+      ownProfile: { phone: unknown; birth_date: unknown };
+    }
   | { status: "unauthenticated" | "forbidden" | "configuration" }
 > {
   if (!isSupabaseConfigured()) return { status: "configuration" };
@@ -23,6 +27,10 @@ export async function getAgentContext(): Promise<
     return { status: "forbidden" };
   return {
     status: "ready",
+    ownProfile: {
+      phone: data.user.user_metadata.phone,
+      birth_date: data.user.user_metadata.birth_date,
+    },
     ctx: {
       supabase,
       user: { id: data.user.id },

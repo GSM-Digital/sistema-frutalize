@@ -18,7 +18,9 @@ export function prepareModelHistory(
       if (role !== "user" && role !== "assistant") return [];
       const text =
         content && typeof content === "object" && !Array.isArray(content)
-          ? content.text
+          ? content.localOnly === true
+            ? null
+            : content.text
           : null;
       return typeof text === "string" && text.trim()
         ? [{ role, content: text }]

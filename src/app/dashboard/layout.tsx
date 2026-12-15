@@ -5,6 +5,7 @@ import { getAccess } from "@/lib/auth";
 import { DashboardShell } from "@/components/inventory/dashboard-shell";
 import { Navigation } from "@/components/inventory/navigation";
 import { SidebarControls } from "@/components/inventory/sidebar-controls";
+import { StaffPresence } from "@/components/staff-presence";
 import { logout } from "./actions";
 
 export const instant = false;
@@ -44,6 +45,7 @@ export default async function DashboardLayout({
   };
   return (
     <DashboardShell>
+      <StaffPresence />
       <a href="#conteudo" className="skip-link">
         Ir para o conteúdo
       </a>

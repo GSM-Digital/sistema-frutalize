@@ -1,3 +1,4 @@
+import { StaffPresence } from "@/components/staff-presence";
 import { ReportTrigger } from "@/components/support/report-dialog";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -85,6 +86,7 @@ export async function ManagementPage({
     >
       {surface === "standalone" && (
         <header className="flex flex-wrap items-center justify-between gap-4">
+          <StaffPresence />
           <Link className="text-xl font-bold text-brand" href="/gestao">
             Frutalize
           </Link>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   inviteMember,
@@ -941,10 +942,9 @@ export function SnapshotTables({
             (!only || only.includes(list)) && snapshot[list] !== undefined,
         )
         .map(([list, definition]) => {
+          const canViewMember = list === "members" && snapshot.role === "admin";
           const canRemove =
-            list === "members" &&
-            snapshot.role === "admin" &&
-            Array.isArray(snapshot.pending_removals);
+            canViewMember && Array.isArray(snapshot.pending_removals);
           const entries = rows(snapshot, list);
           if (canRemove)
             entries.push(
@@ -967,7 +967,7 @@ export function SnapshotTables({
                         <th key={key}>{title}</th>
                       ))}
                       {list === "attachments" && <th>Documento</th>}
-                      {canRemove && <th>Ações</th>}
+                      {canViewMember && <th>Ações</th>}
                     </tr>
                   </thead>
                   <tbody>
@@ -988,25 +988,41 @@ export function SnapshotTables({
                             </a>
                           </td>
                         )}
-                        {canRemove && (
+                        {canViewMember && (
                           <td>
-                            <button
-                              className="btn border border-danger-line bg-danger-bg text-danger"
-                              type="button"
-                              aria-haspopup="dialog"
-                              onClick={() => {
-                                setRemovalMessage("");
-                                setRemoving(row);
-                              }}
-                            >
-                              {row.pendingRemoval
-                                ? "Concluir exclusão"
-                                : "Excluir"}
-                              <span className="sr-only">
-                                {" "}
-                                {String(row.display_name)}
-                              </span>
-                            </button>
+                            <div className="flex flex-wrap items-center gap-2">
+                              {!row.pendingRemoval && (
+                                <Link
+                                  className="btn btn-secondary"
+                                  href={`/dashboard/conta/usuarios/${identifier(row)}`}
+                                >
+                                  Ver cadastro
+                                  <span className="sr-only">
+                                    {" "}
+                                    de {String(row.display_name)}
+                                  </span>
+                                </Link>
+                              )}
+                              {canRemove && (
+                                <button
+                                  className="btn border border-danger-line bg-danger-bg text-danger"
+                                  type="button"
+                                  aria-haspopup="dialog"
+                                  onClick={() => {
+                                    setRemovalMessage("");
+                                    setRemoving(row);
+                                  }}
+                                >
+                                  {row.pendingRemoval
+                                    ? "Concluir exclusão"
+                                    : "Excluir"}
+                                  <span className="sr-only">
+                                    {" "}
+                                    {String(row.display_name)}
+                                  </span>
+                                </button>
+                              )}
+                            </div>
                           </td>
                         )}
                       </tr>
@@ -1016,7 +1032,7 @@ export function SnapshotTables({
                         <td
                           colSpan={
                             definition.columns.length +
-                            Number(list === "attachments" || canRemove)
+                            Number(list === "attachments" || canViewMember)
                           }
                           className="muted py-6"
                         >

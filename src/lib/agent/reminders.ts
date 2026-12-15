@@ -27,6 +27,7 @@ export type ReminderDelivery = {
   id: string;
   user_id: string;
   reminder_id: string | null;
+  birthday_on: string | null;
   title: string;
   scheduled_for: string;
   read_at: string | null;
@@ -34,7 +35,8 @@ export type ReminderDelivery = {
 
 export const reminderFields =
   "id,title,starts_on,local_time,weekdays,status,next_run_at" as const;
-export const deliveryFields = "id,title,scheduled_for,read_at" as const;
+export const deliveryFields =
+  "id,title,scheduled_for,read_at,birthday_on" as const;
 
 export type ReminderOverview = {
   reminders: Omit<AgentReminder, "user_id" | "created_at">[];

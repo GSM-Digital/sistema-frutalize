@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import { EditForm } from "@/components/edit-form";
 import { SubmitButton } from "@/components/submit-button";
 import { getAdminUsers, getOnboardingDetails, roleName } from "../../users";
+import type { SearchParams } from "@/lib/inventory/types";
+import { StaffActivity } from "./staff-activity";
 import { shortDate } from "@/lib/inventory/format";
 import {
   saveMemberEmail,
@@ -20,26 +22,27 @@ export default async function UserAccountPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ erro?: string; ok?: string }>;
+  searchParams: Promise<SearchParams>;
 }) {
   const { id } = await params;
   const user = (await getAdminUsers()).find((item) => item.id === id);
   if (!user) notFound();
   const onboarding = await getOnboardingDetails(id);
-  const { erro, ok } = await searchParams;
+  const search = await searchParams;
+  const { erro, ok } = search;
 
   return (
     <div className="account-page layout-stack">
-      <Link className="text-link" href="/dashboard/conta">
-        ← Voltar para minha conta
+      <Link className="text-link" href="/dashboard/gestao/staff">
+        ← Voltar para equipe e acessos
       </Link>
       <h1>{user.display_name}</h1>
-      {erro && (
+      {typeof erro === "string" && erro && (
         <p className="notice" role="alert">
           {erro.slice(0, 240)}
         </p>
       )}
-      {ok && (
+      {typeof ok === "string" && ok && (
         <p className="account-success" role="status">
           {ok.slice(0, 240)}
         </p>
@@ -93,14 +96,17 @@ export default async function UserAccountPage({
               <dd>{onboarding.department}</dd>
             </div>
           )}
-          {onboarding?.birthDate && (
-            <div>
-              <dt>Data de nascimento</dt>
-              <dd>{shortDate(onboarding.birthDate)}</dd>
-            </div>
-          )}
+          <div>
+            <dt>Data de nascimento</dt>
+            <dd>
+              {onboarding?.birthDate
+                ? shortDate(onboarding.birthDate)
+                : "Não informada"}
+            </dd>
+          </div>
         </dl>
       </section>
+      <StaffActivity userId={user.id} search={search} />
       <section className="panel panel-inset account-panel">
         <h2>Editar cadastro</h2>
         <EditForm

@@ -304,6 +304,14 @@ export type Database = {
     };
     Functions: OperationsDatabaseFunctions &
       AgentDatabaseFunctions & {
+        record_staff_presence: {
+          Args: Record<string, never>;
+          Returns: undefined;
+        };
+        admin_staff_activity: {
+          Args: { p_user_id: string; p_offset?: number };
+          Returns: Json;
+        };
         admin_staff_directory: { Args: Record<string, never>; Returns: Json };
         remove_staff_access: {
           Args: { p_user_id: string; p_first_name: string };

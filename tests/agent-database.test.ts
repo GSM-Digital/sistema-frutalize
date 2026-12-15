@@ -15,7 +15,11 @@ test("agent proposals stay pending, confirm idempotently and audit the agent cha
   const db = new PGlite();
   t.after(() => db.close());
   await db.exec(`create role anon; create role authenticated; create role service_role; create schema auth; create schema extensions;
-    create table auth.users(id uuid primary key);
+    create table auth.users(
+      id uuid primary key,
+      raw_user_meta_data jsonb not null default '{}'::jsonb,
+      last_sign_in_at timestamptz
+    );
     create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
     create function extensions.gen_salt(text,integer default 6) returns text language sql volatile as $$ select 'test'||md5(random()::text) $$;
     create function extensions.crypt(value text,salt text) returns text language sql immutable as $$ select split_part(salt,'$',1)||'$'||md5(value||split_part(salt,'$',1)) $$;
@@ -480,6 +484,68 @@ test("agent proposals stay pending, confirm idempotently and audit the agent cha
         ).rows.length,
         2,
       );
+    },
+  );
+
+  await t.test(
+    "avisos de aniversário são únicos e a atividade é exclusiva de administradores",
+    async () => {
+      await db.exec("reset role");
+      await db.query(
+        "update staff_members set onboarding_completed_at=now() where user_id in ($1,$2)",
+        [admin, helper],
+      );
+      await db.query(
+        "update auth.users set raw_user_meta_data=$2, last_sign_in_at='2026-02-27T14:00:00Z' where id=$1",
+        [helper, { birth_date: "2000-02-29" }],
+      );
+      const runBirthday = async (date: string) =>
+        (
+          await db.query<{ count: number }>(
+            "select private.deliver_staff_birthdays($1) as count",
+            [date],
+          )
+        ).rows[0].count;
+      assert.equal(await runBirthday("2026-02-28T10:59:00Z"), 0);
+      assert.equal(await runBirthday("2026-02-28T11:00:00Z"), 2);
+      assert.equal(await runBirthday("2026-02-28T12:00:00Z"), 0);
+      assert.equal(await runBirthday("2026-03-01T11:00:00Z"), 0);
+
+      const ownDelivery =
+        "select title from agent_reminder_deliveries where birthday_on is not null";
+      await user(helper);
+      assert.deepEqual((await db.query(ownDelivery)).rows, [
+        { title: "Feliz aniversário, Colaborador Agente!" },
+      ]);
+      const greetings = await db.query<{
+        content: { text: string; localOnly: boolean };
+      }>(
+        "select content from agent_messages where user_id=$1 and content->>'standalone'='true'",
+        [helper],
+      );
+      assert.equal(greetings.rows.length, 1);
+      assert.equal(greetings.rows[0].content.localOnly, true);
+      assert.match(
+        greetings.rows[0].content.text,
+        /^Feliz aniversário, Colaborador Agente!/,
+      );
+      await db.query("select record_staff_presence()");
+      await assert.rejects(
+        () => db.query("select admin_staff_activity($1)", [admin]),
+        { code: "42501" },
+      );
+
+      await user(admin);
+      assert.deepEqual((await db.query(ownDelivery)).rows, [
+        { title: "Hoje é aniversário de Colaborador Agente." },
+      ]);
+      const activity = (
+        await db.query<{
+          activity: { last_used_at: string; events: unknown[] };
+        }>("select admin_staff_activity($1) as activity", [helper])
+      ).rows[0].activity;
+      assert.ok(Date.now() - Date.parse(activity.last_used_at) < 60_000);
+      assert.ok(Array.isArray(activity.events));
     },
   );
 });

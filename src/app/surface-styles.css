@@ -106,13 +106,33 @@
 .assistant-send:disabled {
   opacity: 0.5;
 }
-@media (max-width: 767px) {
+@media (max-width: 1023px) {
+  .app-shell:has(.assistant-shell) {
+    display: flex;
+    height: 100dvh;
+    min-height: 0;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .app-shell:has(.assistant-shell) .sidebar {
+    flex: none;
+  }
+  .app-shell:has(.assistant-shell) .app-body {
+    display: flex;
+    min-height: 0;
+    flex: 1;
+  }
+  .app-shell:has(.assistant-shell) .app-content {
+    display: flex;
+    min-height: 0;
+    flex: 1;
+    flex-direction: column;
+    padding-bottom: 0;
+  }
   .assistant-shell {
-    height: calc(
-      100dvh - 68px - 4.4rem - 2.5rem - env(safe-area-inset-top) -
-        env(safe-area-inset-bottom)
-    );
-    min-height: 26rem;
+    height: auto;
+    min-height: 0;
+    flex: 1;
   }
   .assistant-conversation {
     height: 100%;

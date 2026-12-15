@@ -65,7 +65,10 @@ grant execute on function private.remove_staff_access(uuid), public.remove_staff
 do $$
 declare
   v_command text := pg_get_functiondef('private.operations_command(uuid,text,text,jsonb)'::regprocedure);
-  v_snapshot text := pg_get_functiondef('private.operations_snapshot(text)'::regprocedure);
+  v_snapshot text := replace(
+    pg_get_functiondef('private.operations_snapshot(text)'::regprocedure),
+    chr(13) || chr(10), chr(10)
+  );
   v_directory text := pg_get_functiondef('public.admin_staff_directory()'::regprocedure);
   v_command_anchor text := 'select * into v_staff from public.staff_members where user_id = v_id for update;';
   v_snapshot_anchor text := $anchor$into v_rows from public.staff_members where v_role='admin' or role<>'admin';

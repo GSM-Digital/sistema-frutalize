@@ -24,7 +24,12 @@ test("operations: migration replay, atomic business rules and authorization", as
       "",
     );
     try {
-      await db.exec(sql);
+      // The production snapshot was installed with CRLF line endings.
+      await db.exec(
+        file === "20261028110000_operations_management.sql"
+          ? sql.replaceAll("\n", "\r\n")
+          : sql,
+      );
     } catch (error) {
       throw new Error(`Migration ${file}: ${String(error)}`, { cause: error });
     }

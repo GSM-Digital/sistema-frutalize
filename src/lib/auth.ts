@@ -1,11 +1,14 @@
 import { cache } from "react";
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 
 // React cache deduplicates only within this request, never between users.
 export const getProductionAccess = cache(async () => {
   if (!isSupabaseConfigured()) return { status: "configuration" as const };
+  // Supabase valida a sessão com o horário da requisição.
+  await connection();
   const supabase = await createClient();
   const { data, error } = await supabase.auth.getUser();
   if (error || !data.user) redirect("/login?retorno=/terminal");

@@ -205,7 +205,9 @@ export function applyStreamEvent(
       handlers.onAction?.(action);
     }
   } else if (event.type === "error") {
-    throw new AgentRequestError(friendlyError(500), 500);
+    const message =
+      typeof event.errorText === "string" ? event.errorText : undefined;
+    throw new AgentRequestError(friendlyError(500, message), 500);
   }
 }
 

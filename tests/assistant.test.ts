@@ -284,6 +284,20 @@ test("traduz falhas HTTP, de conexão e interrupção do stream", async () => {
       { messages: [] },
       {},
       async () =>
+        new Response(
+          'data: {"type":"error","errorText":"O serviço de IA está temporariamente indisponível."}\n\n',
+          {
+            headers: { "Content-Type": "text/event-stream" },
+          },
+        ),
+    ),
+    { message: "O serviço de IA está temporariamente indisponível." },
+  );
+  await assert.rejects(
+    sendAgentMessage(
+      { messages: [] },
+      {},
+      async () =>
         new Response('data: {"type":"text-delta","delta":"Oi"}\n\n', {
           headers: { "Content-Type": "text/event-stream" },
         }),

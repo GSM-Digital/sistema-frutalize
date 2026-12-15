@@ -17,6 +17,8 @@ import {
   AgentConfigurationError,
   createAgentModel,
   defaultModels,
+  modelErrorMessage,
+  modelErrorStatus,
 } from "@/lib/agent/provider";
 import { ensureSession, saveMessage } from "@/lib/agent/sessions";
 import { agentName, buildSystemPrompt } from "@/lib/agent/system-prompt";
@@ -139,6 +141,14 @@ export async function POST(request: Request) {
     messages: modelMessages,
     tools,
     stopWhen: isStepCount(AGENT_MAX_STEPS),
+    onError: ({ error }) => {
+      console.error("[assistant] stream failed", {
+        provider: agent.provider,
+        model: agent.modelId,
+        status: modelErrorStatus(error),
+        name: error instanceof Error ? error.name : "Unknown",
+      });
+    },
     onEnd: async ({ text }) => {
       if (text.trim())
         await saveMessage(ctx, sessionId, "assistant", { text } as Json);
@@ -146,7 +156,10 @@ export async function POST(request: Request) {
   });
 
   return createUIMessageStreamResponse({
-    stream: toUIMessageStream({ stream: result.stream }),
+    stream: toUIMessageStream({
+      stream: result.stream,
+      onError: modelErrorMessage,
+    }),
     headers: { ...noStore, "X-Agent-Session": sessionId },
   });
 }

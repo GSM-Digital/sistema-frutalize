@@ -1,9 +1,16 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { APICallError, RetryError } from "ai";
+import { MockLanguageModelV4 } from "ai/test";
 import { agentFlags } from "../src/lib/agent/config";
 import { knowledgeTopicIds, readKnowledge } from "../src/lib/agent/knowledge";
 import { agentSkillIds, readSkill } from "../src/lib/agent/skills";
-import { defaultModels, resolveProvider } from "../src/lib/agent/provider";
+import {
+  defaultModels,
+  modelErrorMessage,
+  resolveProvider,
+  withGeminiFallback,
+} from "../src/lib/agent/provider";
 import {
   DEFAULT_AGENT_NAME,
   agentName,
@@ -17,6 +24,58 @@ import {
   toDeliveryPayload,
 } from "../src/lib/agent/tools/schemas";
 import { allowedToolNames } from "../src/lib/agent/tools/tool-access";
+
+test("a sobrecarga inicial usa o Gemini de reserva até o fim do turno", async () => {
+  const overload = new APICallError({
+    message: "High demand",
+    url: "https://example.com",
+    requestBodyValues: {},
+    statusCode: 503,
+  });
+  const primary = new MockLanguageModelV4({
+    doStream: async () => {
+      throw overload;
+    },
+  });
+  const fallback = new MockLanguageModelV4({
+    doStream: async () => ({
+      stream: new ReadableStream({ start: (controller) => controller.close() }),
+    }),
+  });
+  const model = withGeminiFallback(primary, fallback);
+  await model.doStream({ prompt: [] });
+  await model.doStream({ prompt: [] });
+  assert.equal(primary.doStreamCalls.length, 1);
+  assert.equal(fallback.doStreamCalls.length, 2);
+
+  const started = new MockLanguageModelV4({
+    doStream: async () => {
+      if (started.doStreamCalls.length > 1) throw overload;
+      return {
+        stream: new ReadableStream({
+          start: (controller) => controller.close(),
+        }),
+      };
+    },
+  });
+  const existingTurn = withGeminiFallback(started, fallback);
+  await existingTurn.doStream({ prompt: [] });
+  await assert.rejects(
+    async () => existingTurn.doStream({ prompt: [] }),
+    overload,
+  );
+  assert.equal(fallback.doStreamCalls.length, 2);
+  assert.match(
+    modelErrorMessage(
+      new RetryError({
+        message: "Retries failed",
+        reason: "maxRetriesExceeded",
+        errors: [overload],
+      }),
+    ),
+    /temporariamente indisponível/,
+  );
+});
 
 test("provider and flags come from env with safe defaults", () => {
   assert.deepEqual(agentFlags({}), {

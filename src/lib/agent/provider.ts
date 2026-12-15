@@ -2,7 +2,12 @@ import { createAnthropic } from "@ai-sdk/anthropic";
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { createGroq } from "@ai-sdk/groq";
 import { createOpenAI } from "@ai-sdk/openai";
-import type { LanguageModel } from "ai";
+import {
+  APICallError,
+  RetryError,
+  wrapLanguageModel,
+  type LanguageModel,
+} from "ai";
 
 export const providers = ["gemini", "claude", "openai", "groq"] as const;
 export type AgentProvider = (typeof providers)[number];
@@ -14,6 +19,62 @@ export const defaultModels: Record<AgentProvider, string> = {
   openai: "gpt-5.4-mini",
   groq: "openai/gpt-oss-120b",
 };
+
+const geminiFallbackModel = "gemini-3.5-flash-lite";
+const temporaryModelErrors = new Set([429, 502, 503, 504]);
+
+export function modelErrorStatus(error: unknown) {
+  const cause = RetryError.isInstance(error) ? error.lastError : error;
+  return APICallError.isInstance(cause) ? cause.statusCode : undefined;
+}
+
+export function modelErrorMessage(error: unknown) {
+  const status = modelErrorStatus(error);
+  if (status === 429)
+    return "O serviço atingiu um limite de uso. Aguarde um pouco e tente de novo.";
+  if (status && temporaryModelErrors.has(status))
+    return "O serviço de IA está temporariamente indisponível. Tente novamente em instantes.";
+  return "Não foi possível concluir a resposta do assistente. Tente novamente.";
+}
+
+type StreamModel = Extract<LanguageModel, { specificationVersion: "v4" }>;
+
+export function withGeminiFallback(
+  primary: StreamModel,
+  fallback: StreamModel,
+) {
+  let selected = primary;
+  let acceptedStream = false;
+  return wrapLanguageModel({
+    model: primary,
+    middleware: {
+      specificationVersion: "v4",
+      async wrapStream({ params }) {
+        try {
+          const response = await selected.doStream(params);
+          acceptedStream = true;
+          return response;
+        } catch (error) {
+          const status = modelErrorStatus(error);
+          // Keep the model fixed after it has accepted any step in this turn.
+          if (
+            acceptedStream ||
+            selected === fallback ||
+            params.abortSignal?.aborted ||
+            !status ||
+            !temporaryModelErrors.has(status)
+          )
+            throw error;
+          selected = fallback;
+          console.warn("[assistant] using Gemini fallback", { status });
+          const response = await fallback.doStream(params);
+          acceptedStream = true;
+          return response;
+        }
+      },
+    },
+  });
+}
 
 const keyNames: Record<AgentProvider, string> = {
   gemini: "GOOGLE_GENERATIVE_AI_API_KEY",
@@ -46,13 +107,20 @@ export function createAgentModel(
   const { provider, modelId, keyName, apiKey } = resolveProvider(env);
   if (!apiKey)
     throw new AgentConfigurationError(`Configure ${keyName} no servidor.`);
+  if (provider === "gemini") {
+    const google = createGoogleGenerativeAI({ apiKey });
+    const primary = google(modelId);
+    const model =
+      modelId === defaultModels.gemini
+        ? withGeminiFallback(primary, google(geminiFallbackModel))
+        : primary;
+    return { model, provider, modelId };
+  }
   const model =
-    provider === "gemini"
-      ? createGoogleGenerativeAI({ apiKey })(modelId)
-      : provider === "claude"
-        ? createAnthropic({ apiKey })(modelId)
-        : provider === "openai"
-          ? createOpenAI({ apiKey })(modelId)
-          : createGroq({ apiKey })(modelId);
+    provider === "claude"
+      ? createAnthropic({ apiKey })(modelId)
+      : provider === "openai"
+        ? createOpenAI({ apiKey })(modelId)
+        : createGroq({ apiKey })(modelId);
   return { model, provider, modelId };
 }

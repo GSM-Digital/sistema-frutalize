@@ -29,7 +29,7 @@ export default async function FirstAccess({
   if (member?.active && !member.onboarding_completed_at) {
     const name = agentName();
     return (
-      <OnboardingShell name={name}>
+      <OnboardingShell name={name} guided>
         <OnboardingWizard
           name={name}
           invitedName={member.display_name}

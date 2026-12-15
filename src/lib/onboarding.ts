@@ -4,6 +4,20 @@ import { businessDate } from "./inventory/validation";
 export const invitePath = "/primeiro-acesso/convite";
 export const inviteToken = z.string().regex(/^[a-z0-9_-]{32,160}$/i);
 
+export const onboardingPasswordHelp =
+  "Use pelo menos 8 caracteres, com maiúscula, minúscula, número e símbolo.";
+
+export function validOnboardingPassword(password: string) {
+  return (
+    password.length >= 8 &&
+    password.length <= 128 &&
+    /[a-z]/.test(password) &&
+    /[A-Z]/.test(password) &&
+    /\d/.test(password) &&
+    /[^A-Za-z0-9]/.test(password)
+  );
+}
+
 export const onboardingQuestions = [
   {
     field: "first_name",

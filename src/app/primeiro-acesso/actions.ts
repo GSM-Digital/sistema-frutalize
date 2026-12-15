@@ -5,6 +5,7 @@ import {
   invitePath,
   inviteToken,
   onboardingProfileFromForm,
+  validOnboardingPassword,
 } from "@/lib/onboarding";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -16,12 +17,7 @@ function checkedPassword(form: FormData) {
   if (
     typeof password === "string" &&
     password === form.get("confirmation") &&
-    password.length >= 8 &&
-    password.length <= 128 &&
-    /[a-z]/.test(password) &&
-    /[A-Z]/.test(password) &&
-    /\d/.test(password) &&
-    /[^A-Za-z0-9]/.test(password)
+    validOnboardingPassword(password)
   )
     return password;
   return null;

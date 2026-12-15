@@ -4,6 +4,7 @@ import {
   defaultOnboardingProfile,
   inviteToken,
   onboardingProfileFromForm,
+  validOnboardingPassword,
   validateOnboardingAnswer,
 } from "../src/lib/onboarding";
 
@@ -28,6 +29,19 @@ test("o cadastro aceita dados pessoais e ignora a função, o setor e o perfil d
     phone: "(62) 99999-1234",
     birth_date: "1996-02-29",
   });
+});
+
+test("usa a mesma regra de senha na etapa guiada e no servidor", () => {
+  assert.equal(validOnboardingPassword("Exemplo1!"), true);
+  for (const password of [
+    "exemplo1!",
+    "EXEMPLO1!",
+    "Exemplo!!",
+    "Exemplo12",
+    "Ax1!",
+    "Exemplo1!".repeat(15),
+  ])
+    assert.equal(validOnboardingPassword(password), false);
 });
 
 test("exige nome, sobrenome, telefone válido e data de nascimento válida", () => {

@@ -5,12 +5,18 @@ import type { ReactNode } from "react";
 export function OnboardingShell({
   name,
   children,
+  guided = false,
 }: {
   name: string;
   children: ReactNode;
+  guided?: boolean;
 }) {
   return (
-    <main className="onboarding-shell">
+    <main
+      className={
+        guided ? "onboarding-shell onboarding-shell-guided" : "onboarding-shell"
+      }
+    >
       <header className="onboarding-header">
         <Image
           src="/frutalize-logo.svg"

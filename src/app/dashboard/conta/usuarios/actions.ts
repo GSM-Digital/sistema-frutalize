@@ -5,6 +5,11 @@ import { redirect } from "next/navigation";
 import { createClient as createAdminClient } from "@supabase/supabase-js";
 import { requireStaff } from "@/lib/auth";
 import { isUuid } from "@/lib/inventory/validation";
+import {
+  credentialMismatch,
+  credentialsMatch,
+} from "@/lib/credential-confirmation";
+import { validOnboardingPassword } from "@/lib/onboarding";
 import { getAdminUsers } from "../users";
 
 const path = (id: string) => `/dashboard/conta/usuarios/${id}`;
@@ -156,16 +161,9 @@ export async function saveMemberPhone(form: FormData) {
 export async function saveMemberPassword(form: FormData) {
   const id = await target(form);
   const password = form.get("password");
-  if (
-    typeof password !== "string" ||
-    password !== form.get("confirmation") ||
-    password.length < 8 ||
-    password.length > 128 ||
-    !/[a-z]/.test(password) ||
-    !/[A-Z]/.test(password) ||
-    !/\d/.test(password) ||
-    !/[^A-Za-z0-9]/.test(password)
-  )
+  if (!credentialsMatch(password, form.get("confirmation")))
+    return fail(id, credentialMismatch.password);
+  if (!validOnboardingPassword(password))
     return fail(
       id,
       "Use 8 caracteres ou mais, com maiúscula, minúscula, número e símbolo.",
@@ -187,12 +185,10 @@ export async function saveMemberPassword(form: FormData) {
 export async function saveMemberPin(form: FormData) {
   const id = await target(form);
   const pin = form.get("pin");
-  if (
-    typeof pin !== "string" ||
-    !/^\d{4}$/.test(pin) ||
-    pin !== form.get("confirmation")
-  )
-    return fail(id, "Informe e confirme um PIN de quatro números.");
+  if (!credentialsMatch(pin, form.get("confirmation")))
+    return fail(id, credentialMismatch.pin);
+  if (!/^\d{4}$/.test(pin))
+    return fail(id, "Informe um PIN de quatro números.");
   const { supabase } = await requireStaff();
   const { error } = await supabase.rpc("admin_set_production_pin", {
     p_user_id: id,

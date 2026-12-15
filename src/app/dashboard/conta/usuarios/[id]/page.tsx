@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { EditForm } from "@/components/edit-form";
-import { SecretInput } from "@/components/secret-input";
+import { ConfirmedSecretForm } from "@/components/confirmed-secret-form";
 import { SubmitButton } from "@/components/submit-button";
 import { getAdminUsers, getOnboardingDetails, roleName } from "../../users";
 import type { SearchParams } from "@/lib/inventory/types";
@@ -192,60 +192,27 @@ export default async function UserAccountPage({
           As senhas atuais não são exibidas. Defina novas credenciais quando
           necessário.
         </p>
-        <form action={saveMemberPassword} className="account-password-form">
-          <input type="hidden" name="user_id" value={user.id} />
-          <SecretInput
-            label="Nova senha de acesso"
-            visibilityLabel="nova senha de acesso"
-            name="password"
-            autoComplete="new-password"
-            minLength={8}
-            maxLength={128}
-            required
-          />
-          <SecretInput
-            label="Confirme a nova senha"
-            visibilityLabel="confirmação da nova senha"
-            name="confirmation"
-            autoComplete="new-password"
-            minLength={8}
-            maxLength={128}
-            required
-          />
-          <p className="muted">
-            Mínimo de 8 caracteres, com maiúscula, minúscula, número e símbolo.
-          </p>
-          <SubmitButton>Redefinir senha de acesso</SubmitButton>
-        </form>
-        <form
-          action={saveMemberPin}
-          className="account-password-form account-section-divider"
+        <ConfirmedSecretForm
+          kind="password"
+          action={saveMemberPassword}
+          saveLabel="Redefinir senha de acesso"
+          help={
+            <p className="muted">
+              Mínimo de 8 caracteres, com maiúscula, minúscula, número e
+              símbolo.
+            </p>
+          }
         >
           <input type="hidden" name="user_id" value={user.id} />
-          <SecretInput
-            label="Novo PIN operacional"
-            visibilityLabel="novo PIN operacional"
-            name="pin"
-            inputMode="numeric"
-            pattern="[0-9]{4}"
-            minLength={4}
-            maxLength={4}
-            autoComplete="new-password"
-            required
-          />
-          <SecretInput
-            label="Confirme o PIN"
-            visibilityLabel="confirmação do PIN"
-            name="confirmation"
-            inputMode="numeric"
-            pattern="[0-9]{4}"
-            minLength={4}
-            maxLength={4}
-            autoComplete="new-password"
-            required
-          />
-          <SubmitButton>Redefinir PIN de quatro dígitos</SubmitButton>
-        </form>
+        </ConfirmedSecretForm>
+        <ConfirmedSecretForm
+          kind="pin"
+          action={saveMemberPin}
+          className="account-password-form account-section-divider"
+          saveLabel="Redefinir PIN de quatro dígitos"
+        >
+          <input type="hidden" name="user_id" value={user.id} />
+        </ConfirmedSecretForm>
       </section>
     </div>
   );

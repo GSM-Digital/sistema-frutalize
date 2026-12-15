@@ -1,5 +1,6 @@
 import { getAccess } from "@/lib/auth";
 import Link from "next/link";
+import { ConfirmedSecretForm } from "@/components/confirmed-secret-form";
 import { EditForm } from "@/components/edit-form";
 import { getAdminUsers, roleName } from "./users";
 import {
@@ -198,10 +199,9 @@ export default async function AccountPage({
                   {erro.slice(0, 200)}
                 </p>
               )}
-              <EditForm
-                initialValues={{ password: "" }}
+              <ConfirmedSecretForm
+                kind="password"
                 action={changePassword}
-                className="account-password-form"
                 saveLabel="Salvar nova senha"
               >
                 <label>
@@ -213,29 +213,7 @@ export default async function AccountPage({
                     required
                   />
                 </label>
-                <label>
-                  Nova senha
-                  <input
-                    type="password"
-                    name="password"
-                    autoComplete="new-password"
-                    minLength={8}
-                    maxLength={128}
-                    required
-                  />
-                </label>
-                <label>
-                  Repita a nova senha
-                  <input
-                    type="password"
-                    name="confirmation"
-                    autoComplete="new-password"
-                    minLength={8}
-                    maxLength={128}
-                    required
-                  />
-                </label>
-              </EditForm>
+              </ConfirmedSecretForm>
               <form
                 action={resetAccountPassword}
                 className="account-recovery-form"

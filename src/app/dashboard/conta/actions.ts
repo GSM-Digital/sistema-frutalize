@@ -1,6 +1,11 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import {
+  credentialMismatch,
+  credentialsMatch,
+} from "@/lib/credential-confirmation";
+import { validOnboardingPassword } from "@/lib/onboarding";
 import { requireStaff } from "@/lib/auth";
 
 const accountPath = "/dashboard/conta";
@@ -70,21 +75,14 @@ export async function changePassword(form: FormData) {
   const access = await requireStaff();
   const current = form.get("current_password");
   const password = form.get("password");
+  if (!credentialsMatch(password, form.get("confirmation")))
+    return accountError(credentialMismatch.password);
   if (
     typeof current !== "string" ||
     !current ||
-    typeof password !== "string" ||
-    password !== form.get("confirmation") ||
-    password.length < 8 ||
-    password.length > 128 ||
-    !/[a-z]/.test(password) ||
-    !/[A-Z]/.test(password) ||
-    !/\d/.test(password) ||
-    !/[^A-Za-z0-9]/.test(password)
+    !validOnboardingPassword(password)
   )
-    redirect(
-      "/dashboard/conta?erro=Confira+os+campos+e+os+requisitos+da+senha.",
-    );
+    return accountError("Confira os campos e os requisitos da senha.");
 
   const { error } = await access.supabase.auth.updateUser({
     current_password: current,

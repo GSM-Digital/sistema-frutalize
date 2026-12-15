@@ -27,7 +27,10 @@ export async function GET(
   return new NextResponse(file, {
     headers: {
       "Content-Type": String(attachment.mime_type),
-      "Content-Disposition": 'attachment; filename="documento-frutalize"',
+      "Content-Disposition":
+        typeof attachment.lot_id === "string"
+          ? 'attachment; filename="foto-da-conferencia.jpg"'
+          : 'attachment; filename="documento-frutalize"',
       "Cache-Control": "private, no-store",
       "X-Content-Type-Options": "nosniff",
     },

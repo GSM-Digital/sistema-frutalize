@@ -1,6 +1,7 @@
 "use client";
 import { useOverlayFocus } from "@/components/use-overlay-focus";
 import { EditForm } from "@/components/edit-form";
+import { ReceiptPhoto } from "./receipt-photo";
 import { useActionState, useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -382,6 +383,8 @@ type ReceiptDraft = {
   net_weight_kg: string;
   total_cost: string;
   inspection_notes: string;
+  inspection_photo_id: string;
+  photoUploading: boolean;
 };
 function blankReceiptItem(key: string): ReceiptDraft {
   return {
@@ -398,6 +401,8 @@ function blankReceiptItem(key: string): ReceiptDraft {
     net_weight_kg: "",
     total_cost: "",
     inspection_notes: "",
+    inspection_photo_id: "",
+    photoUploading: false,
   };
 }
 
@@ -608,6 +613,8 @@ export function ReceiptForm({
       validReceiptAmount(item.total_cost, 2, true) &&
       (!item.net_weight_kg || validReceiptAmount(item.net_weight_kg, 6)) &&
       item.inspection_notes.trim().length >= 3 &&
+      Boolean(item.inspection_photo_id) &&
+      !item.photoUploading &&
       (!item.manufactured_on ||
         (item.manufactured_on <= today &&
           item.manufactured_on <= receivedAt.slice(0, 10))) &&
@@ -1234,6 +1241,25 @@ export function ReceiptForm({
                             </div>
                           </details>
                           <div className="field receipt-notes">
+                            <ReceiptPhoto
+                              key={operationId}
+                              requestId={operationId}
+                              photoId={item.inspection_photo_id}
+                              uploading={item.photoUploading}
+                              onChange={(photoId, uploading) =>
+                                setItems((current) =>
+                                  current.map((draft) =>
+                                    draft.key === item.key
+                                      ? {
+                                          ...draft,
+                                          inspection_photo_id: photoId,
+                                          photoUploading: uploading,
+                                        }
+                                      : draft,
+                                  ),
+                                )
+                              }
+                            />
                             <label htmlFor={`${item.key}-inspection`}>
                               Conferência de qualidade *
                             </label>
@@ -1241,6 +1267,7 @@ export function ReceiptForm({
                               id={`${item.key}-inspection`}
                               rows={3}
                               maxLength={1000}
+                              placeholder="Descreva brevemente."
                               required
                               value={item.inspection_notes}
                               onChange={(event) =>

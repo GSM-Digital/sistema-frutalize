@@ -312,10 +312,14 @@ export function deliveryInput(data: FormData) {
   if (!Array.isArray(rawItems) || rawItems.length < 1 || rawItems.length > 50)
     throw new ValidationError("Informe de 1 a 50 itens por recebimento.");
 
-  const items = rawItems.map((rawItem) => {
+  const items = rawItems.map((rawItem, index) => {
     if (!rawItem || typeof rawItem !== "object" || Array.isArray(rawItem))
       throw new ValidationError("Confira os itens deste recebimento.");
     const item = rawItem as Record<string, unknown>;
+    if (!isUuid(item.inspection_photo_id))
+      throw new ValidationError(
+        `Adicione uma foto de conferência ao item ${index + 1}.`,
+      );
     const manufactured_on = objectDate(item, "manufactured_on", true);
     const expires_on = objectDate(item, "expires_on", true);
     if (
@@ -366,6 +370,7 @@ export function deliveryInput(data: FormData) {
       quantity,
       net_weight_kg: objectDecimal(item, "net_weight_kg", 6, false, true),
       total_cost: objectDecimal(item, "total_cost", 2, true)!,
+      inspection_photo_id: item.inspection_photo_id,
       inspection_notes: objectText(
         item,
         "inspection_notes",

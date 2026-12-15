@@ -14,7 +14,18 @@ test("operations: migration replay, atomic business rules and authorization", as
     create function extensions.gen_salt(text,integer default 6) returns text language sql volatile as $$ select 'test'||md5(random()::text) $$;
     create function extensions.crypt(value text,salt text) returns text language sql immutable as $$ select split_part(salt,'$',1)||'$'||md5(value||split_part(salt,'$',1)) $$;
     grant usage on schema public,auth to anon,authenticated;
-    grant execute on function auth.uid() to anon,authenticated;`);
+    grant execute on function auth.uid() to anon,authenticated;
+    create schema storage;
+    create table storage.buckets(
+      id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]
+    );
+    create table storage.objects(
+      bucket_id text, name text, owner_id text default auth.uid()::text,
+      metadata jsonb, created_at timestamptz default now(), unique(bucket_id,name)
+    );
+    alter table storage.objects enable row level security;
+    grant usage on schema storage to authenticated;
+    grant insert, select, delete on storage.objects to authenticated;`);
   const migrations = new URL("../supabase/migrations/", import.meta.url);
   for (const file of (await readdir(migrations))
     .filter((file) => file.endsWith(".sql"))
@@ -201,6 +212,101 @@ test("operations: migration replay, atomic business rules and authorization", as
   ]);
 
   await t.test(
+    "receiving photos are required per item, private and committed with their lots",
+    async () => {
+      const request = randomUUID();
+      const firstPhoto = randomUUID();
+      const secondPhoto = randomUUID();
+      const baseItem = {
+        variant_id: variant,
+        location_id: location,
+        quantity: 1,
+        unit: "un",
+        total_cost: 5,
+        expires_on: tomorrow,
+        expiry_source: "supplier",
+        inspection_notes: "Inspeção sintética",
+      };
+      const first = { ...baseItem, inspection_photo_id: firstPhoto };
+      const second = { ...baseItem, inspection_photo_id: secondPhoto };
+      const receive = (items: (typeof baseItem | typeof first)[]) =>
+        scalar<string>("select receive_delivery_with_photos($1,$2)", [
+          request,
+          JSON.stringify({
+            supplier_id: supplier,
+            reference: "NF-FOTOS",
+            received_at: new Date(Date.now() - 60000).toISOString(),
+            items,
+          }),
+        ]);
+      const stage = (name: string) =>
+        db.query(
+          'insert into storage.objects(bucket_id,name,metadata) values (\'frutalize-receipts\',$1,\'{"mimetype":"image/jpeg","size":128}\')',
+          [name],
+        );
+      const photoPath = (photo: string, actor = admin) =>
+        `quality/${actor}/${request}/${photo}.jpg`;
+
+      await assert.rejects(
+        receive([first, baseItem]),
+        /foto de conferência ao item 2/,
+      );
+      await assert.rejects(receive([first, first]), /foto separadamente/);
+      await assert.rejects(
+        stage(photoPath(firstPhoto, approver)),
+        /row-level security/,
+      );
+      await stage(photoPath(firstPhoto));
+      await assert.rejects(
+        receive([first, second]),
+        /foto de conferência do item 2/,
+      );
+      assert.equal(
+        await scalar<number>(
+          "select count(*)::int from receipts where request_id=$1",
+          [request],
+        ),
+        0,
+      );
+      await stage(photoPath(secondPhoto));
+      const registered = await receive([first, second]);
+      assert.equal(await receive([first, second]), registered);
+      await assert.rejects(receive([second, first]), /já foi registrado/);
+      await assert.rejects(receive([first]), /já foi registrado/);
+      const { rows: linked } = await db.query<{
+        lot_id: string;
+        photo: string;
+      }>(
+        `select m.lot_id, receipt_quality_photo(m.lot_id) as photo
+         from generate_series(1,2) as item(position)
+         join stock_movements m
+           on m.request_id = md5($1::text || ':' || item.position::text)::uuid
+         order by item.position`,
+        [request],
+      );
+      assert.deepEqual(
+        linked.map(({ photo }) => photo),
+        [firstPhoto, secondPhoto],
+      );
+      assert.equal(
+        await scalar("select receipt_quality_photo($1)", [lot]),
+        null,
+      );
+      await user(collaborator);
+      await assert.rejects(
+        stage(photoPath(randomUUID(), collaborator)),
+        /row-level security/,
+      );
+      await assert.rejects(receive([first, second]), /Acesso não autorizado/);
+      assert.equal(
+        await scalar("select receipt_quality_photo($1)", [linked[0].lot_id]),
+        null,
+      );
+      await user(admin);
+    },
+  );
+
+  await t.test(
     "idempotent command retries cannot change intent or actor",
     async () => {
       const id = randomUUID();
@@ -351,7 +457,7 @@ test("operations: migration replay, atomic business rules and authorization", as
           mime_type: "application/pdf",
           size_bytes: 10,
         }),
-        /Storage privado não disponível/,
+        /Arquivo ausente/,
       );
     },
   );

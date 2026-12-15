@@ -63,6 +63,10 @@ export default async function LotPage({
           .maybeSingle()
       : null;
   if (receiptAudit?.error) return <DataNotice />;
+  const { data: qualityPhotoId } =
+    lot.origin === "supplier" && lot.receipt_id
+      ? await access.supabase.rpc("receipt_quality_photo", { p_lot_id: id })
+      : { data: null };
   const receivedBy = receiptAudit?.data?.actor_name?.trim() || "Não informado";
   const preparationData = preparation.data as unknown as PreparationSnapshot;
   const needsPreparation =
@@ -178,6 +182,14 @@ export default async function LotPage({
           <p className="muted mt-2 text-sm whitespace-pre-wrap leading-6">
             {lot.inspection_notes}
           </p>
+          {qualityPhotoId && (
+            <a
+              className="text-link mt-3 inline-block"
+              href={`/dashboard/gestao/documento/${qualityPhotoId}`}
+            >
+              Baixar foto da conferência
+            </a>
+          )}
         </div>
       </Panel>
       <Panel

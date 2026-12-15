@@ -1,5 +1,6 @@
+import { notFound } from "next/navigation";
 import { FilterForm } from "@/components/filter-form";
-import { getAccess } from "@/lib/auth";
+import { getAdminAccess } from "@/lib/auth";
 import { dateTime } from "@/lib/inventory/format";
 import { listParams } from "@/lib/inventory/validation";
 import { PageHeading, Pagination } from "@/components/inventory/ui";
@@ -27,8 +28,8 @@ export default async function SupportPage({
     erro?: string;
   }>;
 }) {
-  const access = await getAccess();
-  if (access.status !== "ready") return null;
+  const access = await getAdminAccess();
+  if (access.status !== "ready") notFound();
   const params = await searchParams;
   const status =
     params.status === "all"

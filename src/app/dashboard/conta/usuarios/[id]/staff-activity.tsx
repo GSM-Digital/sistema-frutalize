@@ -4,7 +4,7 @@ import {
   MovementsTable,
   Pagination,
 } from "@/components/inventory/ui";
-import { requireStaff } from "@/lib/auth";
+import { requireAdmin } from "@/lib/auth";
 import { dateTime } from "@/lib/inventory/format";
 import type { SearchParams } from "@/lib/inventory/types";
 import { listParams } from "@/lib/inventory/validation";
@@ -75,7 +75,7 @@ export async function StaffActivity({
   userId: string;
   search: SearchParams;
 }) {
-  const { supabase } = await requireStaff();
+  const { supabase } = await requireAdmin();
   const showMovements = search.atividade === "movimentacoes";
   const { page, from, to } = listParams(search);
   const path = `/dashboard/conta/usuarios/${userId}`;

@@ -2,12 +2,12 @@
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { requireStaff } from "@/lib/auth";
+import { requireAdmin } from "@/lib/auth";
 import { isUuid } from "@/lib/inventory/validation";
 import { reportStatuses, type SupportReport } from "@/lib/support/types";
 
 export async function changeReportStatus(form: FormData) {
-  const { supabase } = await requireStaff();
+  const { supabase } = await requireAdmin();
   const id = form.get("id");
   const status = String(form.get("status")) as SupportReport["status"];
   const currentStatus = String(

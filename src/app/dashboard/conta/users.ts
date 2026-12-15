@@ -1,4 +1,4 @@
-import { requireStaff } from "@/lib/auth";
+import { requireAdmin } from "@/lib/auth";
 import { onboardingBirthDate } from "@/lib/onboarding";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -21,7 +21,7 @@ export const roleName = (role: AdminUser["role"]) =>
       : "Colaborador";
 
 export async function getAdminUsers(): Promise<AdminUser[]> {
-  const { supabase } = await requireStaff();
+  const { supabase } = await requireAdmin();
   const { data, error } = await supabase.rpc("admin_staff_directory");
   if (error || !Array.isArray(data))
     throw new Error("Não foi possível consultar os usuários.");
@@ -29,7 +29,7 @@ export async function getAdminUsers(): Promise<AdminUser[]> {
 }
 
 export async function getOnboardingDetails(id: string) {
-  const { supabase } = await requireStaff();
+  const { supabase } = await requireAdmin();
   const { data: member } = await supabase
     .from("staff_members")
     .select("onboarding_completed_at, job_title, department")

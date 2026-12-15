@@ -18,6 +18,7 @@ type NavItem = {
   icon: IconName;
   href?: string;
   planned?: boolean;
+  adminOnly?: boolean;
 };
 
 const sections: { label?: string; mobileOnly?: boolean; items: NavItem[] }[] = [
@@ -125,7 +126,12 @@ const sections: { label?: string; mobileOnly?: boolean; items: NavItem[] }[] = [
         label: "Apontamentos",
         icon: "history",
       },
-      { href: "/dashboard/suporte", label: "Suporte", icon: "bug" },
+      {
+        href: "/dashboard/suporte",
+        label: "Suporte",
+        icon: "bug",
+        adminOnly: true,
+      },
     ],
   },
 ];
@@ -311,12 +317,18 @@ export function Navigation({
   }
   const isActive = (href: string) =>
     href === "/dashboard" ? pathname === href : pathname.startsWith(href);
+  const visibleSections = sections.map((section) => ({
+    ...section,
+    items: section.items.filter(
+      (item) => !item.adminOnly || account.role === "admin",
+    ),
+  }));
   const mobileItems = mobileBarItems(account.role);
   const activeIndex = mobileActiveIndex(mobileItems, pathname, menuOpen);
   return (
     <>
       <nav className="main-nav" aria-label="Menu principal">
-        {sections
+        {visibleSections
           .filter((section) => !section.mobileOnly)
           .map((section, sectionIndex) => (
             <section
@@ -536,7 +548,7 @@ export function Navigation({
               </ReportTrigger>
             </div>
           </div>
-          {sections.map((section, index) => (
+          {visibleSections.map((section, index) => (
             <section key={section.label ?? index}>
               {section.label && <h2>{section.label}</h2>}
               {section.label === "Controle" && (

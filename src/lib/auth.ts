@@ -1,6 +1,7 @@
 import { cache } from "react";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { canAccessDashboard } from "@/lib/staff-access";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 
 // React cache deduplicates only within this request, never between users.
@@ -23,9 +24,24 @@ export const getProductionAccess = cache(async () => {
 export const getAccess = cache(async () => {
   const access = await getProductionAccess();
   if (access.status !== "ready") return access;
-  if (access.member.role !== "admin") return { status: "forbidden" as const };
+  if (!canAccessDashboard(access.member.role))
+    return { status: "forbidden" as const };
   return access;
 });
+
+export const getAdminAccess = cache(async () => {
+  const access = await getAccess();
+  if (access.status === "ready" && access.member.role !== "admin")
+    return { status: "forbidden" as const };
+  return access;
+});
+
+export async function requireAdmin() {
+  const access = await getAdminAccess();
+  if (access.status !== "ready")
+    throw new Error("Acesso exclusivo de administradores.");
+  return access;
+}
 
 export async function requireProductionStaff() {
   const access = await getProductionAccess();

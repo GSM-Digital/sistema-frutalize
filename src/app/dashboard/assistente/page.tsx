@@ -8,5 +8,10 @@ export default async function AssistantPage() {
   const access = await getAccess();
   if (access.status !== "ready") return null;
 
-  return <AssistantChat isAdmin name={agentName()} />;
+  return (
+    <AssistantChat
+      isAdmin={access.member.role === "admin"}
+      name={agentName()}
+    />
+  );
 }

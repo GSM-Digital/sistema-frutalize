@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient as createAdminClient } from "@supabase/supabase-js";
-import { requireStaff } from "@/lib/auth";
+import { requireAdmin } from "@/lib/auth";
 import { isUuid } from "@/lib/inventory/validation";
 import { getAdminUsers } from "../users";
 
@@ -35,7 +35,7 @@ function authAdmin() {
 }
 
 async function recordAuthChange(id: string, field: string) {
-  const { supabase } = await requireStaff();
+  const { supabase } = await requireAdmin();
   const { error } = await supabase.rpc("admin_record_auth_change", {
     p_user_id: id,
     p_field: field,
@@ -46,7 +46,7 @@ async function recordAuthChange(id: string, field: string) {
 
 export async function saveMemberProfile(form: FormData) {
   const id = await target(form);
-  const { supabase, user } = await requireStaff();
+  const { supabase, user } = await requireAdmin();
   const name = String(form.get("display_name") ?? "").trim();
   const role = String(form.get("role") ?? "");
   if (
@@ -73,13 +73,14 @@ export async function saveMemberProfile(form: FormData) {
         ? "É necessário manter pelo menos um administrador ativo."
         : "Não foi possível salvar o cadastro.",
     );
-  if (id === user.id && role !== "admin") redirect("/gestao");
+  if (id === user.id && role !== "admin")
+    redirect(role === "manager" ? "/dashboard" : "/terminal");
   done(id, "Cadastro atualizado.");
 }
 
 export async function setMemberActive(form: FormData) {
   const id = await target(form);
-  const { supabase, user } = await requireStaff();
+  const { supabase, user } = await requireAdmin();
   const active = form.get("active") === "true";
   const { error } = await supabase.rpc("operations_command", {
     p_command_id: crypto.randomUUID(),
@@ -176,7 +177,7 @@ export async function saveMemberPassword(form: FormData) {
   const { error } = await provider.auth.admin.updateUserById(id, { password });
   if (error) fail(id, "Não foi possível definir a nova senha.");
   await recordAuthChange(id, "password");
-  const access = await requireStaff();
+  const access = await requireAdmin();
   if (access.user.id === id) {
     await access.supabase.auth.signOut();
     redirect("/login");
@@ -193,7 +194,7 @@ export async function saveMemberPin(form: FormData) {
     pin !== form.get("confirmation")
   )
     return fail(id, "Informe e confirme um PIN de quatro números.");
-  const { supabase } = await requireStaff();
+  const { supabase } = await requireAdmin();
   const { error } = await supabase.rpc("admin_set_production_pin", {
     p_user_id: id,
     p_pin: pin,

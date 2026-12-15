@@ -1,7 +1,8 @@
 import Link from "next/link";
 import Image from "next/image";
 import { connection } from "next/server";
-import { getAccess } from "@/lib/auth";
+import { redirect } from "next/navigation";
+import { getAccess, getProductionAccess } from "@/lib/auth";
 import { DashboardShell } from "@/components/inventory/dashboard-shell";
 import { Navigation } from "@/components/inventory/navigation";
 import { SidebarControls } from "@/components/inventory/sidebar-controls";
@@ -16,6 +17,10 @@ export default async function DashboardLayout({
 }) {
   await connection();
   const access = await getAccess();
+  if (access.status === "forbidden") {
+    const terminalAccess = await getProductionAccess();
+    if (terminalAccess.status === "ready") redirect("/terminal");
+  }
   if (access.status !== "ready")
     return (
       <main className="page-inset mx-auto flex min-h-screen max-w-xl items-center">
@@ -27,7 +32,7 @@ export default async function DashboardLayout({
           </h1>
           <p className="muted mt-4 leading-7">
             {access.status === "forbidden"
-              ? "Nesta fase, o estoque está disponível para administradores autorizados. Solicite a liberação ao responsável pelo sistema."
+              ? "Seu vínculo precisa estar ativo. Solicite a liberação ao responsável pelo sistema."
               : "O administrador precisa concluir a preparação do ambiente para liberar o estoque."}
           </p>
           <form action={logout} className="mt-6">

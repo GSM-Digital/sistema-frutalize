@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { getAccess, requireProductionStaff } from "@/lib/auth";
+import { getAdminAccess, getAccess, requireProductionStaff } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { invitePath } from "@/lib/onboarding";
 import { parseOperation } from "@/lib/operations/validation";
@@ -133,7 +133,7 @@ export async function inviteMember(form: FormData): Promise<OperationState> {
 export async function removeStaffMember(
   form: FormData,
 ): Promise<OperationState> {
-  const access = await getAccess();
+  const access = await getAdminAccess();
   if (access.status !== "ready") return { error: "Acesso não autorizado." };
 
   const userId = form.get("user_id");
@@ -195,7 +195,7 @@ async function provisionMember(
   if (
     !["admin", "manager"].includes(member.role) ||
     !["admin", "manager", "collaborator"].includes(role) ||
-    (member.role !== "admin" && role === "admin")
+    (member.role === "manager" && role !== "collaborator")
   )
     return { error: "Papel não permitido." };
   const provider = createAdminClient();
@@ -301,8 +301,9 @@ async function provisionMember(
 }
 
 export async function uploadReceipt(form: FormData): Promise<OperationState> {
-  const { supabase, user, member } = await requireProductionStaff();
-  if (member.role !== "admin") return { error: "Acesso não autorizado." };
+  const access = await getAccess();
+  if (access.status !== "ready") return { error: "Acesso não autorizado." };
+  const { supabase, user, member } = access;
   const file = form.get("file");
   const receipt = form.get("receipt_id");
   const command = form.get("command_id");
@@ -311,7 +312,7 @@ export async function uploadReceipt(form: FormData): Promise<OperationState> {
     !(file instanceof File) ||
     !isUuid(receipt) ||
     !isUuid(command) ||
-    (reason.length > 0 && reason.length < 3) ||
+    ((member.role !== "admin" || reason.length > 0) && reason.length < 3) ||
     reason.length > 240 ||
     file.size < 1 ||
     file.size > 10 * 1024 * 1024

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { EditForm } from "@/components/edit-form";
 import { SubmitButton } from "@/components/submit-button";
+import { getAdminAccess } from "@/lib/auth";
 import { getAdminUsers, getOnboardingDetails, roleName } from "../../users";
 import type { SearchParams } from "@/lib/inventory/types";
 import { StaffActivity } from "./staff-activity";
@@ -24,6 +25,8 @@ export default async function UserAccountPage({
   params: Promise<{ id: string }>;
   searchParams: Promise<SearchParams>;
 }) {
+  const access = await getAdminAccess();
+  if (access.status !== "ready") notFound();
   const { id } = await params;
   const user = (await getAdminUsers()).find((item) => item.id === id);
   if (!user) notFound();

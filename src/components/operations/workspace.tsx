@@ -59,11 +59,13 @@ function Fields({
   snapshot,
   prefix = "",
   onValue,
+  selectedMember,
 }: {
   fields: Field[];
   snapshot: Snapshot;
   prefix?: string;
   onValue?: (name: string, value: string) => void;
+  selectedMember?: Row;
 }) {
   return (
     <>
@@ -100,22 +102,15 @@ function Fields({
                   field.options ??
                   rows(snapshot, field.source!).map((row) => [
                     identifier(row),
-                    label(row),
+                    field.source === "members"
+                      ? String(row.display_name)
+                      : label(row),
                   ])
-                )
-                  .filter(
-                    ([key]) =>
-                      !(
-                        field.name === "role" &&
-                        key === "admin" &&
-                        snapshot.role !== "admin"
-                      ),
-                  )
-                  .map(([key, text]) => (
-                    <option key={key} value={key}>
-                      {text}
-                    </option>
-                  ))}
+                ).map(([key, text]) => (
+                  <option key={key} value={key}>
+                    {text}
+                  </option>
+                ))}
               </select>
             ) : field.type === "checkbox" ? (
               <input
@@ -128,6 +123,8 @@ function Fields({
               />
             ) : (
               <input
+                key={selectedMember ? identifier(selectedMember) : undefined}
+                defaultValue={String(selectedMember?.[field.name] ?? "")}
                 name={`${prefix}${field.name}`}
                 type={field.type === "number" ? "text" : (field.type ?? "text")}
                 inputMode={field.type === "number" ? "decimal" : undefined}
@@ -205,6 +202,7 @@ function CommandForm({
   const [state, setState] = useState<OperationState>({});
   const [pending, setPending] = useState(false);
   const [templateId, setTemplateId] = useState("");
+  const [memberId, setMemberId] = useState("");
   const [uncertain, setUncertain] = useState(false);
   const retryData = useRef<FormData | null>(null);
   const storageKey = `frutalize:${module}:${definition.action}:pending`;
@@ -277,9 +275,21 @@ function CommandForm({
           <Fields
             fields={definition.fields}
             snapshot={snapshot}
-            onValue={(name, value) =>
-              name === "template_id" && setTemplateId(value)
+            selectedMember={
+              definition.action === "edit_collaborator"
+                ? rows(snapshot, "members").find(
+                    (row) => identifier(row) === memberId,
+                  )
+                : undefined
             }
+            onValue={(name, value) => {
+              if (name === "template_id") setTemplateId(value);
+              if (
+                name === "user_id" &&
+                definition.action === "edit_collaborator"
+              )
+                setMemberId(value);
+            }}
           />
           {criteria.map((criterion) => (
             <label key={String(criterion.key)} className="block text-sm">
@@ -415,9 +425,11 @@ function SpecialForm({
                     label: "Perfil de acesso",
                     options: [
                       ["collaborator", "Colaborador"],
-                      ["manager", "Gestor"],
                       ...(snapshot.role === "admin"
-                        ? ([["admin", "Administrador"]] as const)
+                        ? ([
+                            ["manager", "Gestor"],
+                            ["admin", "Administrador"],
+                          ] as const)
                         : []),
                     ],
                   },
@@ -1058,14 +1070,27 @@ export function OperationsWorkspace({
   snapshot: Snapshot;
   documentBasePath?: string;
 }) {
+  const managerStaff = module === "staff" && snapshot.role === "manager";
+  const forms = operationForms[module].filter(({ action }) => {
+    if (module !== "staff") return true;
+    return managerStaff ? action !== "save" : action !== "edit_collaborator";
+  });
+  const formSnapshot = managerStaff
+    ? {
+        ...snapshot,
+        members: rows(snapshot, "members").filter(
+          (row) => row.role === "collaborator",
+        ),
+      }
+    : snapshot;
   return (
     <div className="layout-stack">
       <div className="grid gap-3 lg:grid-cols-2">
-        {operationForms[module].map((definition) => (
+        {forms.map((definition) => (
           <CommandForm
             definition={definition}
             module={module}
-            snapshot={snapshot}
+            snapshot={formSnapshot}
             key={definition.action}
           />
         ))}

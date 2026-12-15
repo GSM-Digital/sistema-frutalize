@@ -3,6 +3,7 @@ import { ReportTrigger } from "@/components/support/report-dialog";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
+import { canAccessDashboard } from "@/lib/staff-access";
 import { getAccess, getProductionAccess } from "@/lib/auth";
 import {
   operationsModules,
@@ -39,12 +40,8 @@ export async function ManagementPage({
         </form>
       </main>
     );
-  const allowed =
-    access.member.role === "admin"
-      ? [...operationsModules]
-      : access.member.role === "manager"
-        ? ["staff", "time"]
-        : ["time"];
+  const canManageOperations = canAccessDashboard(access.member.role);
+  const allowed = canManageOperations ? [...operationsModules] : ["time"];
   const authorized = allowed.includes(selectedModule);
   const { data, error } = authorized
     ? await access.supabase.rpc("operations_snapshot", {
@@ -52,7 +49,7 @@ export async function ManagementPage({
       })
     : { data: null, error: { code: "42501" } };
   const snapshot = data as Snapshot | null;
-  if (snapshot && access.member.role === "admin") {
+  if (snapshot && canManageOperations) {
     const [variants, categories] = await Promise.all([
       access.supabase
         .from("inventory_variants")

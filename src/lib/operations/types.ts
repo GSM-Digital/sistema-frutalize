@@ -72,6 +72,13 @@ export type OperationsPayloads = {
       role: "admin" | "manager" | "collaborator";
       reason: string;
     };
+    edit_collaborator: {
+      user_id: string;
+      display_name: string;
+      job_title?: string;
+      department?: string;
+      reason: string;
+    };
     block: { user_id: string; reason: string };
     reactivate: { user_id: string; reason: string };
   };

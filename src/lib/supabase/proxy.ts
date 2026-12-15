@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { isSupabaseConfigured, supabaseConfig } from "./config";
+import { staffReturnPath } from "@/lib/staff-access";
 import { safeReturnPath } from "@/lib/inventory/validation";
 
 export async function updateSession(request: NextRequest) {
@@ -92,13 +93,7 @@ export async function updateSession(request: NextRequest) {
     url.pathname =
       member?.active && !member.onboarding_completed_at
         ? "/primeiro-acesso"
-        : requested
-          ? safeReturnPath(requested)
-          : member?.active
-            ? member.role === "admin"
-              ? "/dashboard"
-              : "/terminal"
-            : "/portal";
+        : staffReturnPath(safeReturnPath(requested), member);
     url.search = "";
     const redirect = NextResponse.redirect(url);
     response.cookies.getAll().forEach((cookie) => redirect.cookies.set(cookie));

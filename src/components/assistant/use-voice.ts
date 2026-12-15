@@ -12,7 +12,11 @@ type Recording = {
   stream?: MediaStream;
   recorder?: MediaRecorder;
   timer?: ReturnType<typeof setInterval>;
+  deadline?: ReturnType<typeof setTimeout>;
+  audio?: Blob;
 };
+
+const clientTimeoutMs = 32_000;
 
 function release(recording: Recording) {
   clearInterval(recording.timer);
@@ -26,12 +30,15 @@ export function useVoice(onTranscript: (text: string) => void) {
   >("idle");
   const [seconds, setSeconds] = useState(0);
   const [notice, setNotice] = useState("");
+  const [retryAudio, setRetryAudio] = useState<Blob | null>(null);
 
   useEffect(
     () => () => {
       const recording = active.current;
       active.current = null;
+      setRetryAudio(null);
       if (!recording) return;
+      clearTimeout(recording.deadline);
       recording.controller.abort();
       if (recording.recorder?.state === "recording") recording.recorder.stop();
       release(recording);
@@ -40,11 +47,64 @@ export function useVoice(onTranscript: (text: string) => void) {
     [],
   );
 
+  function finish(recording: Recording, message = "", retry = false) {
+    clearTimeout(recording.deadline);
+    release(recording);
+    if (active.current !== recording) return;
+    active.current = null;
+    setStatus("idle");
+    setNotice(message);
+    setRetryAudio(retry ? (recording.audio ?? null) : null);
+  }
+
+  function beginTranscription(recording: Recording) {
+    setStatus("transcribing");
+    if (recording.deadline !== undefined) return;
+    recording.deadline = setTimeout(() => {
+      recording.controller.abort();
+      finish(recording, "A transcrição demorou demais.", true);
+    }, clientTimeoutMs);
+  }
+
+  async function transcribe(recording: Recording, audio: Blob) {
+    recording.audio = audio;
+    setNotice("");
+    setRetryAudio(null);
+    beginTranscription(recording);
+    try {
+      const text = await transcribeDictation(
+        audio,
+        recording.controller.signal,
+      );
+      if (active.current !== recording) return;
+      if (text) onTranscript(text);
+      finish(
+        recording,
+        text ? "" : "Não consegui ouvir uma fala. Grave novamente.",
+      );
+    } catch (error) {
+      finish(
+        recording,
+        error instanceof Error && error.name !== "TypeError"
+          ? error.message
+          : "Sem conexão para transcrever o ditado.",
+        true,
+      );
+    }
+  }
+
+  function retry() {
+    if (active.current || !retryAudio) return;
+    const recording: Recording = { controller: new AbortController() };
+    active.current = recording;
+    void transcribe(recording, retryAudio);
+  }
+
   function stop() {
     const recording = active.current;
     if (recording?.recorder?.state !== "recording") return;
     clearInterval(recording.timer);
-    setStatus("transcribing");
+    beginTranscription(recording);
     recording.recorder.stop();
   }
 
@@ -62,15 +122,8 @@ export function useVoice(onTranscript: (text: string) => void) {
     active.current = recording;
     setStatus("starting");
     setNotice("");
+    setRetryAudio(null);
     setSeconds(0);
-
-    function finish(message?: string) {
-      release(recording);
-      if (active.current !== recording) return;
-      active.current = null;
-      setStatus("idle");
-      if (message) setNotice(message);
-    }
 
     try {
       recording.stream = await navigator.mediaDevices.getUserMedia({
@@ -97,41 +150,25 @@ export function useVoice(onTranscript: (text: string) => void) {
         if (bytes > MAX_DICTATION_BYTES) stop();
       };
       recorder.onerror = () =>
-        finish("Não foi possível gravar o ditado. Tente novamente.");
-      recorder.onstop = async () => {
+        finish(recording, "Não foi possível gravar o ditado. Tente novamente.");
+      recorder.onstop = () => {
         release(recording);
         if (active.current !== recording) return;
         if (!bytes) {
-          finish("A gravação ficou vazia. Tente novamente.");
+          finish(recording, "A gravação ficou vazia. Tente novamente.");
           return;
         }
         if (bytes > MAX_DICTATION_BYTES) {
           finish(
+            recording,
             "O ditado ficou grande demais. Tente gravar um trecho mais curto.",
           );
           return;
         }
-        setStatus("transcribing");
         const audio = new Blob(chunks, {
           type: recorder.mimeType || chunks[0]?.type || mimeType,
         });
-        try {
-          const text = await transcribeDictation(
-            audio,
-            recording.controller.signal,
-          );
-          if (active.current !== recording) return;
-          if (text) onTranscript(text);
-          finish(
-            text ? undefined : "Não consegui ouvir uma fala. Tente novamente.",
-          );
-        } catch (error) {
-          finish(
-            error instanceof Error && error.name !== "TypeError"
-              ? error.message
-              : "Sem conexão para transcrever o ditado. Tente novamente.",
-          );
-        }
+        void transcribe(recording, audio);
       };
       recorder.start(1_000);
       setStatus("recording");
@@ -143,10 +180,19 @@ export function useVoice(onTranscript: (text: string) => void) {
       }, 250);
     } catch (error) {
       finish(
+        recording,
         microphoneErrorMessage(error instanceof Error ? error.name : undefined),
       );
     }
   }
 
-  return { status, seconds, notice, start, stop };
+  return {
+    status,
+    seconds,
+    notice,
+    start,
+    stop,
+    canRetry: !!retryAudio,
+    retry,
+  };
 }

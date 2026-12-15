@@ -498,6 +498,12 @@ export function AssistantChat({ isAdmin }: { isAdmin: boolean }) {
   }, [turns, sending, recoveringReply]);
 
   const recording = voice.status === "recording";
+  const transcribing = voice.status === "transcribing";
+  const voiceLabel = transcribing
+    ? "Transcrevendo ditado"
+    : recording
+      ? "Concluir ditado"
+      : "Ditar mensagem";
   const fileControlsDisabled = sending || voice.status !== "idle";
   const latestTurn = turns.at(-1);
   const awaitingReply = recoveringReply || (sending && !latestTurn?.reply);
@@ -695,9 +701,21 @@ export function AssistantChat({ isAdmin }: { isAdmin: boolean }) {
               </ul>
             )}
             {voice.notice && (
-              <p className="muted text-sm" role="status">
-                {voice.notice}
-              </p>
+              <div className="flex flex-wrap items-center gap-x-2 text-sm">
+                <p className="muted" role="status">
+                  {voice.notice}
+                </p>
+                {voice.canRetry && (
+                  <button
+                    className="text-link"
+                    type="button"
+                    onClick={voice.retry}
+                    disabled={fileControlsDisabled}
+                  >
+                    Tentar de novo
+                  </button>
+                )}
+              </div>
             )}
             {recording && (
               <p className="flex items-center gap-2 text-sm font-medium text-danger">
@@ -760,23 +778,29 @@ export function AssistantChat({ isAdmin }: { isAdmin: boolean }) {
               <button
                 className="assistant-icon-button"
                 type="button"
-                title={recording ? "Concluir ditado" : "Ditar mensagem"}
-                aria-label={recording ? "Concluir ditado" : "Ditar mensagem"}
+                title={voiceLabel}
+                aria-label={voiceLabel}
+                aria-busy={transcribing}
                 disabled={
-                  sending ||
-                  voice.status === "starting" ||
-                  voice.status === "transcribing"
+                  sending || voice.status === "starting" || transcribing
                 }
                 onClick={recording ? voice.stop : () => void voice.start()}
               >
-                <Icon name={recording ? "stop" : "mic"} size={19} />
+                {transcribing ? (
+                  <span
+                    aria-hidden="true"
+                    className="size-[18px] rounded-full border-2 border-brand border-r-transparent motion-safe:animate-spin"
+                  />
+                ) : (
+                  <Icon name={recording ? "stop" : "mic"} size={19} />
+                )}
               </button>
               {voice.status === "starting" && (
                 <span className="muted text-xs" role="status">
                   Abrindo microfone…
                 </span>
               )}
-              {voice.status === "transcribing" && (
+              {transcribing && (
                 <span className="muted text-xs" role="status">
                   Transcrevendo ditado…
                 </span>

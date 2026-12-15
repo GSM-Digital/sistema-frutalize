@@ -131,6 +131,7 @@ export async function POST(request: Request) {
       requireConfirmation: flags.requireConfirmation,
       writeEnabled: flags.writeEnabled,
       privateBrainAvailable: "consultar_cerebro" in tools,
+      repositoryChangesAvailable: "propor_mudanca_codigo" in tools,
       today: new Intl.DateTimeFormat("pt-BR", {
         timeZone: "America/Sao_Paulo",
         dateStyle: "full",

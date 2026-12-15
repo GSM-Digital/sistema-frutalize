@@ -13,6 +13,7 @@ export type AgentCard = {
   title: string;
   lines: { label: string; value: string }[];
   needsPin: boolean;
+  edits?: { path: string; before: string; after: string }[];
 };
 export type AgentAction = {
   key: string;
@@ -20,6 +21,7 @@ export type AgentAction = {
   status: "pending" | "confirmed" | "cancelled" | "failed";
   card: AgentCard;
   error?: string;
+  repositoryProof?: string;
 };
 export type AgentWireMessage = {
   id: string;
@@ -136,9 +138,35 @@ function toAction(toolCallId: string, output: unknown): AgentAction | null {
       title: card.title,
       lines: card.lines,
       needsPin: Boolean(card.needsPin),
+      ...(Array.isArray(card.edits) && { edits: card.edits }),
     },
     error: typeof value.error === "string" ? value.error : undefined,
+    ...(typeof value.repository_proof === "string" && {
+      repositoryProof: value.repository_proof,
+    }),
   };
+}
+
+export async function publishCodeDraft(proof: string) {
+  const response = await fetch("/api/agente/codigo/confirmar", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ proof }),
+  });
+  const result = await response.json().catch(() => null);
+  if (
+    !response.ok ||
+    typeof result?.url !== "string" ||
+    !/^https:\/\/github\.com\/GSM-Digital\/sistema-frutalize\/pull\/\d+$/.test(
+      result.url,
+    )
+  )
+    throw new Error(
+      typeof result?.error === "string"
+        ? result.error
+        : "Não foi possível abrir o pull request.",
+    );
+  return result.url as string;
 }
 
 /** Interpreta um evento (JSON) do stream. Devolve o texto acumulado atualizado. */

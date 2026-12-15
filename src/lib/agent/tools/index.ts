@@ -8,6 +8,13 @@ import {
 } from "../knowledge/private-brain";
 import { agentSkillIds, readSkill } from "../skills";
 import {
+  getSystemRepository,
+  proposeRepositoryChange,
+  repositoryChange,
+  repositoryError,
+  systemRepositoryConfigured,
+} from "../system-repository";
+import {
   buscarFornecedoresECatalogo,
   consultarLotesAVencer,
   consultarSaldosEstoque,
@@ -162,9 +169,71 @@ export function buildAgentTools(
   };
   const allowed = new Set(allowedToolNames(ctx.member.role, options));
   if (!privateBrainConfigured()) allowed.delete("consultar_cerebro");
-  return Object.fromEntries(
+  const available: ToolSet = Object.fromEntries(
     Object.entries(all).filter(([name]) => allowed.has(name)),
   );
+  if (ctx.member.role !== "admin" || !systemRepositoryConfigured())
+    return available;
+
+  available.buscar_arquivos_sistema = tool({
+    description:
+      "Busca caminhos de código, documentação e testes no GitHub do Sistema Frutalize. Use termos do caminho, em inglês quando possível.",
+    inputSchema: z.object({ busca: z.string().max(100) }),
+    execute: async ({ busca }) => {
+      try {
+        return await getSystemRepository().list(busca);
+      } catch (error) {
+        return { error: repositoryError(error) };
+      }
+    },
+  });
+  available.ler_arquivo_sistema = tool({
+    description:
+      "Lê até 120 linhas de um arquivo existente do sistema. Anote o SHA base para propor uma mudança.",
+    inputSchema: z.object({
+      caminho: z.string().max(240),
+      linha: z.number().int().min(1).default(1),
+    }),
+    execute: async ({ caminho, linha }) => {
+      try {
+        return await getSystemRepository().readCurrent(caminho, linha);
+      } catch (error) {
+        return { error: repositoryError(error) };
+      }
+    },
+  });
+  if (options.writeEnabled)
+    available.propor_mudanca_codigo = tool({
+      description:
+        "Prepara uma mudança de código a pedido explícito do administrador. Use o SHA da leitura e trechos exatos e únicos. A proposta só abre um PR público em rascunho após revisão e confirmação na tela.",
+      inputSchema: repositoryChange,
+      toModelOutput: ({ output }) => ({
+        type: "text",
+        value:
+          output.error ?? "Proposta pronta para revisão no cartão do chat.",
+      }),
+      execute: async (input) => {
+        try {
+          const proposal = await proposeRepositoryChange(input, ctx.user.id);
+          return {
+            status: "pending",
+            action_id: proposal.id,
+            repository_proof: proposal.proof,
+            card: {
+              title: input.title,
+              lines: [...new Set(input.edits.map(({ path }) => path))].map(
+                (path) => ({ label: "Arquivo", value: path }),
+              ),
+              needsPin: false,
+              edits: input.edits,
+            },
+          };
+        } catch (error) {
+          return { error: repositoryError(error) };
+        }
+      },
+    });
+  return available;
 }
 
 export { allowedToolNames, toolAccess, writeTools } from "./tool-access";

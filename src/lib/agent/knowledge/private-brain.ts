@@ -3,7 +3,7 @@ type BrainDocument = { path: string; text: string };
 let cached: { expires: number; documents: BrainDocument[] } | null = null;
 
 const api = "https://api.github.com/repos/GSM-Digital/frutalize-cerebro";
-// Conteúdo revisado em 13/12/2026 e fixado por SHA. Uma alteração futura no
+// Conteúdo revisado e fixado por SHA. Uma alteração futura no
 // cofre privado só entra após nova revisão e atualização destes identificadores.
 const approvedSources = [
   { path: "AGENTS.md", sha: "bbd898d0ff9ed8cf03a6f88859aff5224ecd3498" },
@@ -14,6 +14,10 @@ const approvedSources = [
   {
     path: "documentacao/guia-de-uso.md",
     sha: "944e2fbb789d91bc14f0fc473031786b4eb8058b",
+  },
+  {
+    path: "documentacao/integracoes/agente-sistema.md",
+    sha: "ab56bfc870c4c387bbdd8d8d01f59a68756794af",
   },
 ];
 

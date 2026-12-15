@@ -10,7 +10,7 @@ O administrador pode abrir `/dashboard/assistente/equipe` para ler o chat único
 
 O administrador pode consultar estoque, recebimentos, produção, inventário físico, equipe, alertas, financeiro, comercial e apontamentos pelas ferramentas já implementadas. As consultas amplas retornam até 20 registros por coleção e informam o total. Ferramentas de escrita existentes cobrem estoque, recebimento, catálogo e preparo; elas criam uma proposta pendente que o usuário precisa confirmar no cartão da tela. A execução usa a identidade do usuário e as regras RLS do Supabase, com auditoria. Os demais comandos de gestão ainda não têm ferramentas no chat. O controle de outras funções e perfis será ampliado quando elas forem implementadas.
 
-`consultar_cerebro` acessa três documentos revisados do repositório privado `frutalize-cerebro`, fixados por SHA em `src/lib/agent/knowledge/private-brain.ts`. Para acessar o restante do Cérebro será necessário ampliar as fontes revisadas e configurar um token GitHub de leitura do repositório. O conteúdo de ferramentas pode ser enviado ao provedor de IA quando usado. O responsável pela Frutalize autorizou esse envio, inclusive de dados sensíveis, para a integração solicitada.
+`consultar_cerebro` acessa os documentos revisados do repositório privado `frutalize-cerebro`, fixados por SHA em `src/lib/agent/knowledge/private-brain.ts`. O conteúdo das fontes consultadas pode ser enviado ao provedor de IA. O responsável pela Frutalize autorizou esse envio para a integração solicitada.
 
 ## Configuração
 
@@ -18,6 +18,12 @@ O administrador pode consultar estoque, recebimentos, produção, inventário f�
 2. Configurar `GOOGLE_GENERATIVE_AI_API_KEY` somente no servidor da Vercel, nunca com prefixo `NEXT_PUBLIC_`.
 3. Para `consultar_cerebro`, configurar `FRUTALIZE_BRAIN_GITHUB_TOKEN` com permissão de leitura apenas do repositório privado.
 4. Implantar novamente e testar uma pergunta geral, uma consulta operacional e o histórico após recarregar a página.
+
+## Mudanças de código em rascunho
+
+O administrador pode pesquisar e ler arquivos do [repositório do sistema](https://github.com/GSM-Digital/sistema-frutalize) e propor edições precisas em arquivos existentes de `src`, `docs` e `tests`. O cartão mostra os trechos antes e depois. O clique **Abrir PR em rascunho** publica a mudança em uma branch exclusiva, a partir da revisão lida, sem acionar merge. A proposta vale por 30 minutos na conversa aberta. Se a branch `main` avançar, é necessário conferir o código novamente antes de abrir o PR.
+
+Para liberar o fluxo, configure `FRUTALIZE_SYSTEM_GITHUB_TOKEN` na Vercel de produção com permissões **Contents: Read and write** e **Pull requests: Read and write** somente para `GSM-Digital/sistema-frutalize`. Use a credencial de leitura do [Cérebro privado](https://github.com/GSM-Digital/frutalize-cerebro/blob/main/documentacao/integracoes/agente-sistema.md) apenas para a documentação. Como o repositório do sistema é público, confira os trechos propostos antes de publicar.
 
 O projeto Google Cloud `Frutalize Assistente` foi criado sem faturamento. Em 14/12/2026, o AI Studio informou que o nível gratuito da API Gemini não está disponível para esse projeto. Não habilitar faturamento sem autorização específica.
 

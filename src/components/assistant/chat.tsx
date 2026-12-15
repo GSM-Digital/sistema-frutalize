@@ -14,6 +14,7 @@ import {
   buildUserMessage,
   cancelAction,
   confirmAction,
+  publishCodeDraft,
   sendAgentMessage,
   type AgentAction,
   type AgentWireMessage,
@@ -192,6 +193,93 @@ function ActionCard({ action }: { action: AgentAction }) {
             Cancelar
           </button>
         </form>
+      )}
+    </div>
+  );
+}
+
+function CodeDraftCard({ action }: { action: AgentAction }) {
+  const publishing = useRef(false);
+  const [busy, setBusy] = useState(false);
+  const [cancelled, setCancelled] = useState(false);
+  const [error, setError] = useState("");
+  const [url, setUrl] = useState("");
+
+  async function publish() {
+    if (!action.repositoryProof || publishing.current) return;
+    publishing.current = true;
+    setBusy(true);
+    setError("");
+    try {
+      setUrl(await publishCodeDraft(action.repositoryProof));
+    } catch (error) {
+      setError(
+        error instanceof Error
+          ? error.message
+          : "Não foi possível abrir o pull request.",
+      );
+    } finally {
+      publishing.current = false;
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="panel min-w-0 p-3">
+      <h3 className="font-semibold">{action.card.title}</h3>
+      <p className="muted my-2 text-sm">
+        Ao confirmar, a mudança será publicada como pull request em rascunho em
+        um repositório público. Confira os trechos abaixo antes de publicar.
+      </p>
+      {action.card.edits?.map(({ path, before, after }, index) => (
+        <details
+          key={index}
+          className="my-2 rounded-lg border border-line p-2 text-sm"
+        >
+          <summary className="cursor-pointer break-all">{path}</summary>
+          <p className="mt-2 font-semibold">Antes</p>
+          <pre className="whitespace-pre-wrap wrap-anywhere">{before}</pre>
+          <p className="mt-2 font-semibold">Depois</p>
+          <pre className="whitespace-pre-wrap wrap-anywhere">
+            {after || "(trecho removido)"}
+          </pre>
+        </details>
+      ))}
+      {error && (
+        <p className="text-sm text-danger" role="alert">
+          {error}
+        </p>
+      )}
+      {url && (
+        <Link
+          href={url}
+          className="text-link text-sm"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Abrir pull request no GitHub
+        </Link>
+      )}
+      {cancelled && <p className="muted text-sm">Proposta dispensada.</p>}
+      {!url && !cancelled && (
+        <div className="mt-3 flex flex-wrap gap-2">
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={busy}
+            onClick={() => void publish()}
+          >
+            {busy ? "Abrindo rascunho…" : "Abrir PR em rascunho"}
+          </button>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            disabled={busy}
+            onClick={() => setCancelled(true)}
+          >
+            Dispensar
+          </button>
+        </div>
       )}
     </div>
   );
@@ -626,9 +714,13 @@ export function AssistantChat({ isAdmin }: { isAdmin: boolean }) {
                           {timeFormatter.format(new Date(turn.replyAt))}
                         </p>
                       )}
-                      {turn.actions.map((action) => (
-                        <ActionCard key={action.key} action={action} />
-                      ))}
+                      {turn.actions.map((action) =>
+                        action.repositoryProof ? (
+                          <CodeDraftCard key={action.key} action={action} />
+                        ) : (
+                          <ActionCard key={action.key} action={action} />
+                        ),
+                      )}
                     </div>
                   )}
                   {turn.error && (

@@ -1,10 +1,9 @@
 import {
-  convertToModelMessages,
   createUIMessageStreamResponse,
   isStepCount,
   streamText,
   toUIMessageStream,
-  type UIMessage,
+  type ModelMessage,
 } from "ai";
 import { NextResponse } from "next/server";
 import { getAgentContext } from "@/lib/agent/access";
@@ -13,6 +12,7 @@ import {
   AGENT_MAX_STEPS,
   agentFlags,
 } from "@/lib/agent/config";
+import { AgentInputError, readAgentInput } from "@/lib/agent/message-input";
 import {
   AgentConfigurationError,
   createAgentModel,
@@ -26,13 +26,6 @@ import type { Json } from "@/lib/inventory/types";
 export const maxDuration = 60;
 
 const noStore = { "Cache-Control": "private, no-store" };
-
-function textOf(message: UIMessage | undefined) {
-  return (message?.parts ?? [])
-    .map((part) => (part.type === "text" ? part.text : ""))
-    .join("")
-    .trim();
-}
 
 export async function POST(request: Request) {
   const flags = agentFlags();
@@ -54,29 +47,16 @@ export async function POST(request: Request) {
       { status: 403, headers: noStore },
     );
 
-  let body: { messages?: UIMessage[] };
+  let input;
   try {
-    body = await request.json();
-  } catch {
+    input = await readAgentInput(request);
+  } catch (error) {
+    if (!(error instanceof AgentInputError)) throw error;
     return NextResponse.json(
-      { error: "Requisição inválida." },
-      { status: 400, headers: noStore },
+      { error: error.message },
+      { status: error.status, headers: noStore },
     );
   }
-  const messages = Array.isArray(body.messages)
-    ? body.messages.slice(-AGENT_HISTORY_LIMIT)
-    : [];
-  const last = messages.at(-1);
-  if (
-    !last ||
-    last.role !== "user" ||
-    !textOf(last) ||
-    JSON.stringify(messages).length > 200_000
-  )
-    return NextResponse.json(
-      { error: "Mensagem inválida." },
-      { status: 400, headers: noStore },
-    );
 
   let agent;
   try {
@@ -104,18 +84,36 @@ export async function POST(request: Request) {
       { error: "Não foi possível carregar o histórico." },
       { status: 503, headers: noStore },
     );
-  const modelMessages: UIMessage[] = previous.data.reverse().map((message) => ({
-    id: message.id,
-    role: message.role as "user" | "assistant",
-    parts: [
+  const modelMessages: ModelMessage[] = previous.data
+    .reverse()
+    .map((message) => ({
+      role: message.role as "user" | "assistant",
+      content: String((message.content as { text?: string }).text ?? ""),
+    }));
+  const imageParts = await Promise.all(
+    input.images.map(async (file) => ({
+      type: "image" as const,
+      image: new Uint8Array(await file.arrayBuffer()),
+      mediaType: file.type,
+    })),
+  );
+  modelMessages.push({
+    role: "user",
+    content: [
       {
         type: "text",
-        text: String((message.content as { text?: string }).text ?? ""),
+        text:
+          input.text || "Descreva a imagem que enviei e diga como pode ajudar.",
       },
+      ...imageParts,
     ],
-  }));
-  modelMessages.push(last);
-  await saveMessage(ctx, sessionId, "user", { text: textOf(last) });
+  });
+  const imageNote = input.images.length
+    ? `Imagens enviadas: ${input.images.map((file) => file.name.replace(/[\r\n]/g, " ").slice(0, 120)).join(", ")}.`
+    : "";
+  await saveMessage(ctx, sessionId, "user", {
+    text: [input.text, imageNote].filter(Boolean).join("\n\n"),
+  });
 
   const tools = buildAgentTools(ctx, flags);
   const result = streamText({
@@ -137,7 +135,7 @@ export async function POST(request: Request) {
         dateStyle: "full",
       }).format(new Date()),
     }),
-    messages: await convertToModelMessages(modelMessages),
+    messages: modelMessages,
     tools,
     stopWhen: isStepCount(AGENT_MAX_STEPS),
     onEnd: async ({ text }) => {

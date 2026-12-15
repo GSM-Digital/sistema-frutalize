@@ -9,10 +9,13 @@ import {
 } from "../src/lib/agent-client";
 import {
   attachmentKind,
+  clipboardImages,
   MAX_ATTACHMENT_BYTES,
+  MAX_IMAGE_BYTES,
   resolveType,
   validateAttachments,
 } from "../src/lib/attachments";
+import { readAgentInput } from "../src/lib/agent/message-input";
 import { mobileActiveIndex, mobileBarItems } from "../src/lib/navigation";
 import { dictationMediaType, transcribeDictation } from "../src/lib/voice";
 
@@ -139,6 +142,88 @@ test("envia JSON compatível com mensagens de texto e preserva a sessão no stre
     },
     "Produção iniciada",
   ]);
+});
+
+test("encaminha a imagem copiada para a mensagem atual, sem duplicar a seleção", async () => {
+  const image = new File([Uint8Array.of(1, 2, 3)], "print.png", {
+    type: "image/png",
+  });
+  const item = {
+    kind: "file",
+    type: "image/png",
+    getAsFile: () => image,
+  } as DataTransferItem;
+  const files = [image] as unknown as FileList;
+  const empty = [] as unknown as FileList;
+  const items = [item] as unknown as DataTransferItemList;
+  assert.deepEqual(clipboardImages({ files, items }), [image]);
+  assert.deepEqual(clipboardImages({ files: empty, items }), [image]);
+  assert.deepEqual(
+    clipboardImages({
+      files: empty,
+      items: [] as unknown as DataTransferItemList,
+    }),
+    [],
+  );
+
+  await sendAgentMessage(
+    {
+      messages: [
+        buildUserMessage("antiga", "Antes"),
+        buildUserMessage("agora", ""),
+      ],
+      images: [image],
+    },
+    {},
+    async (url, init) => {
+      assert.equal(url, "/api/agente");
+      assert.ok(init?.body instanceof FormData);
+      assert.equal(init?.headers, undefined);
+      const request = new Request("https://example.com/api/agente", {
+        method: "POST",
+        body: init.body,
+      });
+      const parsed = await readAgentInput(request);
+      assert.equal(parsed.text, "");
+      assert.equal(parsed.images.length, 1);
+      assert.equal(parsed.images[0].name, "print.png");
+      assert.equal(parsed.images[0].type, "image/png");
+      assert.deepEqual(
+        new Uint8Array(await parsed.images[0].arrayBuffer()),
+        Uint8Array.of(1, 2, 3),
+      );
+      return new Response(
+        'data: {"type":"text-delta","delta":"Imagem recebida."}\n\ndata: [DONE]\n\n',
+        {
+          headers: { "Content-Type": "text/event-stream" },
+        },
+      );
+    },
+  );
+});
+
+test("valida o tamanho total das imagens e rejeita mídias remotas fornecidas no JSON", async () => {
+  const png = { name: "print.png", type: "image/png", size: MAX_IMAGE_BYTES };
+  assert.equal(
+    validateAttachments([png], [{ ...png, size: 1 }]).accepted.length,
+    0,
+  );
+  const request = new Request("https://example.com/api/agente", {
+    method: "POST",
+    body: JSON.stringify({
+      messages: [
+        {
+          role: "user",
+          id: "1",
+          parts: [
+            { type: "text", text: "Oi" },
+            { type: "file", url: "https://example.com/image.png" },
+          ],
+        },
+      ],
+    }),
+  });
+  await assert.rejects(readAgentInput(request), { status: 400 });
 });
 
 test("traduz falhas HTTP, de conexão e interrupção do stream", async () => {

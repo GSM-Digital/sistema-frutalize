@@ -1,9 +1,9 @@
-// Cliente do endpoint /api/agente (PR #8, ainda fora de main).
-// Contrato: POST { messages: UIMessage[], sessionId? } -> stream SSE do AI SDK
+// Cliente do endpoint /api/agente. Mensagens com imagens usam multipart.
+// O servidor responde com o stream SSE do AI SDK
 // (UI message stream), conversa em X-Agent-Session. Ações que pedem
 // confirmação chegam como saída de tool com { status:"pending", action_id, card }
 // e são resolvidas em POST /api/agente/acoes/[id]/{confirmar,cancelar}.
-// A rota consome apenas texto. Enviamos os metadados dos anexos no texto.
+// Anexos que não são imagens entram no texto como metadados.
 import { formatBytes, resolveType, type FileLike } from "./attachments";
 
 export const UNAVAILABLE_MESSAGE =
@@ -200,21 +200,38 @@ export function applyStreamEvent(
 export async function sendAgentMessage(
   input: {
     messages: AgentWireMessage[];
+    images?: readonly File[];
     sessionId?: string | null;
     signal?: AbortSignal;
   },
   handlers: Handlers = {},
   fetchImpl: typeof fetch = fetch,
 ) {
+  const payload = {
+    messages: input.messages.slice(input.images?.length ? -1 : -20),
+    sessionId: input.sessionId ?? null,
+  };
+  let body: BodyInit = JSON.stringify(payload);
+  let headers: HeadersInit | undefined = { "Content-Type": "application/json" };
+  if (input.images?.length) {
+    const form = new FormData();
+    form.set("conversation", JSON.stringify(payload));
+    for (const image of input.images)
+      form.append(
+        "image",
+        image.slice(0, image.size, resolveType(image)),
+        image.name,
+      );
+    body = form;
+    headers = undefined;
+  }
+
   let response: Response;
   try {
     response = await fetchImpl("/api/agente", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        messages: input.messages.slice(-20),
-        sessionId: input.sessionId ?? null,
-      }),
+      headers,
+      body,
       signal: input.signal,
     });
   } catch (error) {

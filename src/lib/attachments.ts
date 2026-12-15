@@ -1,6 +1,7 @@
 // Validação de anexos do assistente (pura, sem DOM).
 export const MAX_ATTACHMENTS = 5;
 export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
+export const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
 
 const extensionTypes: Record<string, string> = {
   pdf: "application/pdf",
@@ -10,6 +11,7 @@ const extensionTypes: Record<string, string> = {
   webp: "image/webp",
   gif: "image/gif",
   heic: "image/heic",
+  heif: "image/heif",
   txt: "text/plain",
   csv: "text/csv",
   doc: "application/msword",
@@ -24,6 +26,13 @@ const extensionTypes: Record<string, string> = {
 };
 const allowedExact = new Set(Object.values(extensionTypes));
 const allowedPrefixes = ["image/", "audio/"];
+const imageTypes = new Set([
+  "image/png",
+  "image/jpeg",
+  "image/webp",
+  "image/heic",
+  "image/heif",
+]);
 
 export type FileLike = { name: string; type: string; size: number };
 
@@ -41,6 +50,22 @@ export function isAllowedType(type: string) {
     allowedExact.has(type) ||
     allowedPrefixes.some((prefix) => type.startsWith(prefix))
   );
+}
+
+export function isAnalysisImage(type: string) {
+  return imageTypes.has(type);
+}
+
+export function clipboardImages(data: Pick<DataTransfer, "files" | "items">) {
+  const files = Array.from(data.files).filter((file) =>
+    resolveType(file).startsWith("image/"),
+  );
+  if (files.length) return files;
+  return Array.from(data.items).flatMap((item) => {
+    if (item.kind !== "file" || !item.type.startsWith("image/")) return [];
+    const image = item.getAsFile();
+    return image ? [image] : [];
+  });
 }
 
 export function formatBytes(bytes: number) {
@@ -65,22 +90,35 @@ export function validateAttachments<T extends FileLike>(
 ) {
   const accepted: T[] = [];
   const errors: string[] = [];
+  let imageBytes = current.reduce(
+    (sum, file) => sum + (isAnalysisImage(resolveType(file)) ? file.size : 0),
+    0,
+  );
   for (const file of incoming) {
     if (current.length + accepted.length >= MAX_ATTACHMENTS) {
       errors.push(`Limite de ${MAX_ATTACHMENTS} anexos por mensagem.`);
       break;
     }
+    const type = resolveType(file);
+    const image = isAnalysisImage(type);
     if (file.size === 0) {
       errors.push(`"${file.name}" está vazio.`);
+    } else if (type.startsWith("image/") && !image) {
+      errors.push(`"${file.name}": use PNG, JPEG, WebP, HEIC ou HEIF.`);
+    } else if (image && imageBytes + file.size > MAX_IMAGE_BYTES) {
+      errors.push("As imagens podem somar até 4 MB por mensagem.");
     } else if (file.size > MAX_ATTACHMENT_BYTES) {
       errors.push(
         `"${file.name}" tem ${formatBytes(file.size)}; o limite é ${formatBytes(MAX_ATTACHMENT_BYTES)}.`,
       );
-    } else if (!isAllowedType(resolveType(file))) {
+    } else if (!isAllowedType(type)) {
       errors.push(
         `"${file.name}": tipo não aceito. Use PDF, imagem, áudio, texto, CSV, Word ou Excel.`,
       );
-    } else accepted.push(file);
+    } else {
+      accepted.push(file);
+      if (image) imageBytes += file.size;
+    }
   }
   return { accepted, errors };
 }

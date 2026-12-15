@@ -21,6 +21,8 @@ import {
 } from "@/lib/agent-client";
 import {
   attachmentKind,
+  clipboardImages,
+  isAnalysisImage,
   resolveType,
   validateAttachments,
 } from "@/lib/attachments";
@@ -505,8 +507,13 @@ export function AssistantChat({ isAdmin }: { isAdmin: boolean }) {
     request.current = controller;
     followLatest.current = true;
     const files = attachments.map(({ file }) => file);
+    const images = files.filter((file) => isAnalysisImage(resolveType(file)));
     const id = crypto.randomUUID();
-    const user = buildUserMessage(id, draft, files);
+    const user = buildUserMessage(
+      id,
+      draft,
+      files.filter((file) => !isAnalysisImage(resolveType(file))),
+    );
     const messages = [...history.current, user].slice(-20);
     setTurns((previous) => [
       ...previous,
@@ -533,7 +540,12 @@ export function AssistantChat({ isAdmin }: { isAdmin: boolean }) {
 
     try {
       const result = await sendAgentMessage(
-        { messages, sessionId: sessionId.current, signal: controller.signal },
+        {
+          messages,
+          images,
+          sessionId: sessionId.current,
+          signal: controller.signal,
+        },
         {
           onSession: (id) => {
             sessionId.current = id;
@@ -593,6 +605,12 @@ export function AssistantChat({ isAdmin }: { isAdmin: boolean }) {
       ? "Concluir ditado"
       : "Ditar mensagem";
   const fileControlsDisabled = sending || voice.status !== "idle";
+  const hasImages = attachments.some(({ file }) =>
+    isAnalysisImage(resolveType(file)),
+  );
+  const hasOtherFiles = attachments.some(
+    ({ file }) => !isAnalysisImage(resolveType(file)),
+  );
   const latestTurn = turns.at(-1);
   const awaitingReply = recoveringReply || (sending && !latestTurn?.reply);
   const unanswered =
@@ -832,6 +850,13 @@ export function AssistantChat({ isAdmin }: { isAdmin: boolean }) {
               maxLength={8000}
               readOnly={sending}
               onChange={(event) => setDraft(event.target.value)}
+              onPaste={(event) => {
+                const images = clipboardImages(event.clipboardData);
+                if (images.length && !fileControlsDisabled) {
+                  event.preventDefault();
+                  addAttachments(images);
+                }
+              }}
               onKeyDown={(event) => {
                 if (
                   event.key === "Enter" &&
@@ -910,9 +935,15 @@ export function AssistantChat({ isAdmin }: { isAdmin: boolean }) {
                 <Icon name="arrowUp" size={20} />
               </button>
             </div>
-            {attachments.length > 0 && (
+            {hasOtherFiles && (
               <p className="muted text-xs">
-                O assistente recebe apenas nome, tipo e tamanho dos anexos.
+                Dos outros arquivos, o assistente recebe apenas nome, tipo e
+                tamanho.
+              </p>
+            )}
+            {hasImages && (
+              <p className="muted text-xs">
+                As imagens serão analisadas quando você enviar a mensagem.
               </p>
             )}
           </form>

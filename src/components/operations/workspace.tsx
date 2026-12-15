@@ -349,6 +349,15 @@ function SpecialForm({
   const [pending, setPending] = useState(false);
   const [copied, setCopied] = useState(false);
   const command = useRef("");
+  const details = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    if (
+      kind === "invite" &&
+      window.location.hash === "#convidar-pessoa" &&
+      details.current
+    )
+      details.current.open = true;
+  }, [kind]);
   async function send(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const submitter = (event.nativeEvent as SubmitEvent).submitter;
@@ -378,11 +387,21 @@ function SpecialForm({
     }
   }
   return (
-    <details className="panel panel-inset">
+    <details
+      ref={details}
+      className="panel panel-inset"
+      id={kind === "invite" ? "convidar-pessoa" : undefined}
+    >
       <summary className="cursor-pointer font-semibold">
         {kind === "invite" ? "Convidar pessoa" : "Anexar documento privado"}
       </summary>
       <form onSubmit={send} className="mt-4 grid gap-4 sm:grid-cols-2">
+        {kind === "invite" && (
+          <p className="muted text-sm sm:col-span-2">
+            Escolha o perfil agora. A pessoa completa o cadastro, cria a senha e
+            define o PIN ao abrir o convite.
+          </p>
+        )}
         <Fields
           snapshot={snapshot}
           fields={

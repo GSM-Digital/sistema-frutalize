@@ -252,7 +252,15 @@ export default async function AccountPage({
         className="panel panel-inset account-panel"
         aria-labelledby="account-users"
       >
-        <h2 id="account-users">Usuários</h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 id="account-users">Usuários</h2>
+          <Link
+            className="btn btn-primary"
+            href="/dashboard/gestao/staff#convidar-pessoa"
+          >
+            Convidar pessoa
+          </Link>
+        </div>
         <p className="muted">Cadastros e acessos da equipe Frutalize.</p>
         <div className="account-user-list">
           {users.map((member) => (

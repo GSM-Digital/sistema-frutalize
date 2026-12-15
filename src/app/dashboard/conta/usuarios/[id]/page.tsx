@@ -2,7 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { EditForm } from "@/components/edit-form";
 import { SubmitButton } from "@/components/submit-button";
-import { getAdminUsers, roleName } from "../../users";
+import { getAdminUsers, getOnboardingDetails, roleName } from "../../users";
+import { shortDate } from "@/lib/inventory/format";
 import {
   saveMemberEmail,
   saveMemberPassword,
@@ -24,6 +25,7 @@ export default async function UserAccountPage({
   const { id } = await params;
   const user = (await getAdminUsers()).find((item) => item.id === id);
   if (!user) notFound();
+  const onboarding = await getOnboardingDetails(id);
   const { erro, ok } = await searchParams;
 
   return (
@@ -69,6 +71,34 @@ export default async function UserAccountPage({
             <dt>PIN operacional</dt>
             <dd>{user.pin_configured ? "Configurado" : "Não configurado"}</dd>
           </div>
+          {onboarding && (
+            <div>
+              <dt>Primeiro acesso</dt>
+              <dd>
+                {onboarding.completedAt
+                  ? shortDate(onboarding.completedAt)
+                  : "Cadastro pendente"}
+              </dd>
+            </div>
+          )}
+          {onboarding?.jobTitle && (
+            <div>
+              <dt>Função</dt>
+              <dd>{onboarding.jobTitle}</dd>
+            </div>
+          )}
+          {onboarding?.department && (
+            <div>
+              <dt>Setor</dt>
+              <dd>{onboarding.department}</dd>
+            </div>
+          )}
+          {onboarding?.ageAtOnboarding && (
+            <div>
+              <dt>Idade informada no cadastro</dt>
+              <dd>{onboarding.ageAtOnboarding} anos</dd>
+            </div>
+          )}
         </dl>
       </section>
       <section className="panel panel-inset account-panel">

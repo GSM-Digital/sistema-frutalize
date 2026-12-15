@@ -1,8 +1,9 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { createClient as createAdminClient } from "@supabase/supabase-js";
 import { requireProductionStaff } from "@/lib/auth";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { invitePath } from "@/lib/onboarding";
 import { parseOperation } from "@/lib/operations/validation";
 import { isUuid, ValidationError } from "@/lib/inventory/validation";
 import type { Json } from "@/lib/inventory/types";
@@ -38,14 +39,6 @@ function failed(error: unknown): OperationState {
       "A resposta não pôde ser confirmada. Reenvie com os mesmos dados para consultar o resultado sem duplicar a operação.",
     uncertain: true,
   };
-}
-function adminAuth() {
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  if (!key || !url) return null;
-  return createAdminClient(url, key, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
 }
 
 export async function submitOperation(form: FormData): Promise<OperationState> {
@@ -105,7 +98,7 @@ export async function submitOperation(form: FormData): Promise<OperationState> {
     // Database membership is the immediate enforcement boundary; Auth banning
     // additionally blocks new login/refresh when the server secret is configured.
     if (module === "staff" && ["block", "reactivate"].includes(action)) {
-      const provider = adminAuth();
+      const provider = createAdminClient();
       if (provider) {
         const { error: authError } = await provider.auth.admin.updateUserById(
           String(payload.user_id),
@@ -154,7 +147,7 @@ async function provisionMember(
     (member.role !== "admin" && role === "admin")
   )
     return { error: "Papel não permitido." };
-  const provider = adminAuth();
+  const provider = createAdminClient();
   if (!provider)
     return {
       error:
@@ -200,9 +193,8 @@ async function provisionMember(
         error: "Não foi possível criar o link. Confira o e-mail informado.",
       };
     userId = data.user.id;
-    const url = new URL("/auth/confirm", base);
+    const url = new URL(invitePath, base);
     url.searchParams.set("token_hash", data.properties.hashed_token);
-    url.searchParams.set("type", "invite");
     inviteLink = url.toString();
   } else {
     const { data, error } = await provider.auth.admin.inviteUserByEmail(

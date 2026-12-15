@@ -8,11 +8,11 @@ import { LoginForm } from "./login-form";
 export const instant = false;
 
 type LoginPageProps = {
-  searchParams: Promise<{ erro?: string; retorno?: string }>;
+  searchParams: Promise<{ erro?: string; retorno?: string; cadastro?: string }>;
 };
 
 export default async function LoginPage({ searchParams }: LoginPageProps) {
-  const { erro, retorno } = await searchParams;
+  const { erro, retorno, cadastro } = await searchParams;
   const configured = isSupabaseConfigured();
   const turnstile = turnstileConfiguration();
 
@@ -48,8 +48,14 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
             Bem-vindo de volta
           </h2>
           <p className="mt-3 leading-7 text-muted">
-            Entre com o e-mail e senha informados pelo administrador.
+            Entre com seu e-mail e sua senha.
           </p>
+          {cadastro === "1" && (
+            <p className="notice mt-4" role="status">
+              Cadastro concluído. Entre com o e-mail do convite e a senha que
+              você criou.
+            </p>
+          )}
 
           <LoginForm
             configured={configured}

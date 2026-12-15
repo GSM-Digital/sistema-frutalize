@@ -12,7 +12,11 @@ import {
   AGENT_MAX_STEPS,
   agentFlags,
 } from "@/lib/agent/config";
-import { AgentInputError, readAgentInput } from "@/lib/agent/message-input";
+import {
+  AgentInputError,
+  prepareModelHistory,
+  readAgentInput,
+} from "@/lib/agent/message-input";
 import {
   AgentConfigurationError,
   createAgentModel,
@@ -86,12 +90,10 @@ export async function POST(request: Request) {
       { error: "Não foi possível carregar o histórico." },
       { status: 503, headers: noStore },
     );
-  const modelMessages: ModelMessage[] = previous.data
-    .reverse()
-    .map((message) => ({
-      role: message.role as "user" | "assistant",
-      content: String((message.content as { text?: string }).text ?? ""),
-    }));
+  const { history, text } = prepareModelHistory(
+    previous.data.reverse(),
+    input.text || "Descreva a imagem que enviei e diga como pode ajudar.",
+  );
   const imageParts = await Promise.all(
     input.images.map(async (file) => ({
       type: "image" as const,
@@ -99,17 +101,16 @@ export async function POST(request: Request) {
       mediaType: file.type,
     })),
   );
-  modelMessages.push({
+  const currentMessage: ModelMessage = {
     role: "user",
     content: [
       {
         type: "text",
-        text:
-          input.text || "Descreva a imagem que enviei e diga como pode ajudar.",
+        text,
       },
       ...imageParts,
     ],
-  });
+  };
   const imageNote = input.images.length
     ? `Imagens enviadas: ${input.images.map((file) => file.name.replace(/[\r\n]/g, " ").slice(0, 120)).join(", ")}.`
     : "";
@@ -138,7 +139,7 @@ export async function POST(request: Request) {
         timeStyle: "short",
       }).format(new Date()),
     }),
-    messages: modelMessages,
+    messages: [...history, currentMessage],
     tools,
     stopWhen: isStepCount(AGENT_MAX_STEPS),
     onError: ({ error }) => {

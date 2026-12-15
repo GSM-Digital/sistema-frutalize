@@ -16,9 +16,32 @@ import {
   resolveType,
   validateAttachments,
 } from "../src/lib/attachments";
-import { readAgentInput } from "../src/lib/agent/message-input";
+import {
+  prepareModelHistory,
+  readAgentInput,
+} from "../src/lib/agent/message-input";
 import { mobileActiveIndex, mobileBarItems } from "../src/lib/navigation";
 import { dictationMediaType, transcribeDictation } from "../src/lib/voice";
+
+test("mantém mensagens anteriores sem resposta como contexto do pedido atual", () => {
+  const recent = [
+    { role: "user", content: { text: "Olá" } },
+    { role: "assistant", content: { text: "Olá!" } },
+    { role: "user", content: { text: "Me lembre de conferir a agenda" } },
+    { role: "user", content: { text: "Tente novamente" } },
+  ];
+  const latest = "Oi, está online?";
+  const { history, text } = prepareModelHistory(recent, latest);
+  assert.deepEqual(history, [
+    { role: "user", content: "Olá" },
+    { role: "assistant", content: "Olá!" },
+  ]);
+  assert.equal(
+    text,
+    'Mensagens anteriores sem resposta (contexto):\n["Me lembre de conferir a agenda","Tente novamente"]\n\nMensagem atual a responder:\nOi, está online?',
+  );
+  assert.equal(prepareModelHistory(recent.slice(0, 2), latest).text, latest);
+});
 
 test("recebe um rascunho revisável do Assistente e rejeita horários inválidos", () => {
   const draft = {

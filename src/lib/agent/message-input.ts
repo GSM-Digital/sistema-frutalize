@@ -1,3 +1,5 @@
+import type { ModelMessage } from "ai";
+import type { Json } from "../inventory/types";
 import {
   isAnalysisImage,
   MAX_ATTACHMENTS,
@@ -6,6 +8,34 @@ import {
 import { AGENT_HISTORY_LIMIT } from "./config";
 
 const MAX_MESSAGE_JSON_LENGTH = 200_000;
+
+export function prepareModelHistory(
+  recentMessages: readonly { role: string; content: Json }[],
+  latest: string,
+) {
+  const messages: ModelMessage[] = recentMessages.flatMap(
+    ({ role, content }) => {
+      if (role !== "user" && role !== "assistant") return [];
+      const text =
+        content && typeof content === "object" && !Array.isArray(content)
+          ? content.text
+          : null;
+      return typeof text === "string" && text.trim()
+        ? [{ role, content: text }]
+        : [];
+    },
+  );
+  const answeredThrough = messages.findLastIndex(
+    ({ role }) => role === "assistant",
+  );
+  const unanswered = messages.slice(answeredThrough + 1);
+  return {
+    history: messages.slice(0, answeredThrough + 1),
+    text: unanswered.length
+      ? `Mensagens anteriores sem resposta (contexto):\n${JSON.stringify(unanswered.map(({ content }) => content))}\n\nMensagem atual a responder:\n${latest}`
+      : latest,
+  };
+}
 
 export class AgentInputError extends Error {
   constructor(

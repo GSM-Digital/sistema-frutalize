@@ -392,14 +392,14 @@
   background: var(--surface);
 }
 .onboarding-answer-input:focus-visible,
-.onboarding-secret-toggle:focus-visible {
+.secret-visibility-toggle:focus-visible {
   outline: 2px solid var(--brand);
   outline-offset: -2px;
 }
 .onboarding-secret {
   padding-inline-end: 3rem;
 }
-.onboarding-secret-toggle {
+.secret-visibility-toggle {
   position: absolute;
   inset-block: 0;
   inset-inline-end: 0.125rem;
@@ -409,7 +409,7 @@
   border-radius: 0.5rem;
   color: var(--muted);
 }
-.onboarding-secret-toggle:hover {
+.secret-visibility-toggle:hover {
   color: var(--brand);
 }
 .onboarding-buttons {

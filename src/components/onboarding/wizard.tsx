@@ -12,6 +12,7 @@ import {
 import { flushSync } from "react-dom";
 import { finishOnboarding } from "@/app/primeiro-acesso/actions";
 import { Icon } from "@/components/inventory/icon";
+import { SecretVisibilityToggle } from "@/components/secret-visibility-toggle";
 import { shortDate } from "@/lib/inventory/format";
 import { businessDate } from "@/lib/inventory/validation";
 import {
@@ -333,19 +334,12 @@ export function OnboardingWizard({
               .join(" ")}
           />
           {isSecret && (
-            <button
-              type="button"
-              className="onboarding-secret-toggle"
-              aria-controls="onboarding-answer"
-              aria-label={visible ? "Ocultar resposta" : "Mostrar resposta"}
-              onPointerDown={(event) => {
-                if (document.activeElement === field.current)
-                  event.preventDefault();
-              }}
-              onClick={() => setVisible(!visible)}
-            >
-              <Icon name={visible ? "eyeOff" : "eye"} size={20} />
-            </button>
+            <SecretVisibilityToggle
+              inputId="onboarding-answer"
+              label="resposta"
+              visible={visible}
+              onToggle={() => setVisible(!visible)}
+            />
           )}
         </div>
         {"help" in question && (

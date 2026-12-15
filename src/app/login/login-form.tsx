@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Script from "next/script";
 
+import { SecretVisibilityToggle } from "@/components/secret-visibility-toggle";
 import { SubmitButton } from "@/components/submit-button";
 import { login } from "./actions";
 
@@ -25,6 +26,7 @@ export function LoginForm({
 }: LoginFormProps) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [passwordVisible, setPasswordVisible] = useState(false);
   const [challengeUnlocked, setChallengeUnlocked] = useState(false);
   const emailReady = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
 
@@ -47,6 +49,7 @@ export function LoginForm({
             const value = event.currentTarget.value;
             setEmail(value);
             setPassword("");
+            setPasswordVisible(false);
             if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim())) {
               setChallengeUnlocked(true);
             }
@@ -56,25 +59,40 @@ export function LoginForm({
       </label>
 
       {emailReady && (
-        <label className="block">
-          <span className="mb-2 block text-sm font-semibold text-foreground">
+        <div>
+          <label
+            className="mb-2 block text-sm font-semibold text-foreground"
+            htmlFor="login-password"
+          >
             Senha
-          </span>
-          <input
-            className="h-12 w-full rounded-xl border border-line bg-surface px-4 text-base text-foreground shadow-sm transition placeholder:text-muted hover:border-brand focus:border-brand focus:outline-none"
-            name="password"
-            type="password"
-            autoComplete="current-password"
-            placeholder="Digite sua senha"
-            minLength={8}
-            value={password}
-            onChange={(event) => setPassword(event.currentTarget.value)}
-            required
-          />
-          <span className="mt-2 block text-sm text-muted">
+          </label>
+          <div className="relative">
+            <input
+              id="login-password"
+              className="h-12 w-full rounded-xl border border-line bg-surface ps-4 pe-12 text-base text-foreground shadow-sm transition placeholder:text-muted hover:border-brand focus:border-brand focus:outline-none"
+              name="password"
+              type={passwordVisible ? "text" : "password"}
+              autoComplete="current-password"
+              autoCapitalize="none"
+              spellCheck={false}
+              placeholder="Digite sua senha"
+              minLength={8}
+              value={password}
+              onChange={(event) => setPassword(event.currentTarget.value)}
+              aria-describedby="login-password-help"
+              required
+            />
+            <SecretVisibilityToggle
+              inputId="login-password"
+              label="senha"
+              visible={passwordVisible}
+              onToggle={() => setPasswordVisible(!passwordVisible)}
+            />
+          </div>
+          <p className="mt-2 text-sm text-muted" id="login-password-help">
             Use pelo menos 8 caracteres.
-          </span>
-        </label>
+          </p>
+        </div>
       )}
 
       {!configured && (

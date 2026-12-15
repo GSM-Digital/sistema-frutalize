@@ -113,19 +113,19 @@
   opacity: 0.5;
 }
 @media (max-width: 1023px) {
-  .app-shell:has(.assistant-shell) {
+  .app-shell[data-assistant-page] {
     display: grid;
     grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
     height: 100dvh;
     min-height: 0;
     overflow: clip;
   }
-  .app-shell:has(.assistant-shell) .app-body {
+  .app-shell[data-assistant-page] .app-body {
     display: grid;
     grid-template: minmax(0, 1fr) / minmax(0, 1fr);
     min-height: 0;
   }
-  .app-shell:has(.assistant-shell) .app-content {
+  .app-shell[data-assistant-page] .app-content {
     grid-template-rows: minmax(0, 1fr);
     width: 100%;
     min-height: 0;
@@ -154,7 +154,7 @@
     font-size: 1rem;
     resize: none;
   }
-  .app-shell[data-assistant-keyboard] {
+  .app-shell[data-assistant-page][data-assistant-keyboard] {
     position: fixed;
     inset-inline: 0;
     top: var(--assistant-viewport-top);
@@ -162,7 +162,7 @@
     height: var(--assistant-viewport-height);
     padding-bottom: 0;
   }
-  .app-shell[data-assistant-keyboard] .sidebar {
+  .app-shell[data-assistant-page][data-assistant-keyboard] .sidebar {
     display: none;
   }
 }

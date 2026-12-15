@@ -444,7 +444,7 @@ export function AssistantChat({ isAdmin }: { isAdmin: boolean }) {
       }
     } finally {
       request.current = null;
-      if (!controller.signal.aborted) setSending(false);
+      setSending(false);
     }
   }
 

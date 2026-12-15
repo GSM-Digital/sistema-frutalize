@@ -2,6 +2,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { connection } from "next/server";
 import { getAccess } from "@/lib/auth";
+import { DashboardShell } from "@/components/inventory/dashboard-shell";
 import { Navigation } from "@/components/inventory/navigation";
 import { SidebarControls } from "@/components/inventory/sidebar-controls";
 import { logout } from "./actions";
@@ -42,7 +43,7 @@ export default async function DashboardLayout({
     expired: Number(overview?.[0]?.expired_count ?? 0),
   };
   return (
-    <div className="app-shell">
+    <DashboardShell>
       <a href="#conteudo" className="skip-link">
         Ir para o conteúdo
       </a>
@@ -91,6 +92,6 @@ export default async function DashboardLayout({
           {children}
         </main>
       </div>
-    </div>
+    </DashboardShell>
   );
 }

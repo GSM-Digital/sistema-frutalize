@@ -270,6 +270,8 @@ export type Database = {
         active: boolean;
         created_at: string;
         onboarding_completed_at: string | null;
+        department: string | null;
+        job_title: string | null;
       }>;
       categories: Table<Category>;
       products: Table<Product>;

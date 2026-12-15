@@ -113,10 +113,8 @@ export async function finishOnboarding(
       display_name: name,
       first_name: profile.first_name,
       last_name: profile.last_name,
-      phone: profile.phone || null,
-      job_title: profile.job_title || null,
-      department: profile.department || null,
-      onboarding_age: profile.age ? Number(profile.age) : null,
+      phone: profile.phone,
+      birth_date: profile.birth_date,
     },
   });
   if (error)

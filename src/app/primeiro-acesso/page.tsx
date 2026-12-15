@@ -20,7 +20,9 @@ export default async function FirstAccess({
   if (!data.user) redirect("/login");
   const { data: member, error: memberError } = await client
     .from("staff_members")
-    .select("active, onboarding_completed_at, display_name, role")
+    .select(
+      "active, onboarding_completed_at, display_name, role, department, job_title",
+    )
     .eq("user_id", data.user.id)
     .maybeSingle();
   if (memberError) throw new Error("Não foi possível conferir o cadastro.");
@@ -33,6 +35,8 @@ export default async function FirstAccess({
           invitedName={member.display_name}
           email={data.user.email ?? ""}
           role={roleName(member.role)}
+          department={member.department}
+          jobTitle={member.job_title}
         />
       </OnboardingShell>
     );

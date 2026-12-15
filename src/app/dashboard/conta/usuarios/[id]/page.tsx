@@ -93,10 +93,10 @@ export default async function UserAccountPage({
               <dd>{onboarding.department}</dd>
             </div>
           )}
-          {onboarding?.ageAtOnboarding && (
+          {onboarding?.birthDate && (
             <div>
-              <dt>Idade informada no cadastro</dt>
-              <dd>{onboarding.ageAtOnboarding} anos</dd>
+              <dt>Data de nascimento</dt>
+              <dd>{shortDate(onboarding.birthDate)}</dd>
             </div>
           )}
         </dl>

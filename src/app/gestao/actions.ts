@@ -208,6 +208,17 @@ async function provisionMember(
     .trim()
     .toLowerCase();
   const name = String(form.get("display_name") ?? "").trim();
+  const department = form.get("department");
+  const jobTitle = form.get("job_title");
+  if (
+    typeof department !== "string" ||
+    !department.trim() ||
+    department.trim().length > 80 ||
+    typeof jobTitle !== "string" ||
+    !jobTitle.trim() ||
+    jobTitle.trim().length > 80
+  )
+    return { error: "Informe a função e o setor com até 80 caracteres cada." };
   const reason = String(form.get("reason") ?? "").trim();
   const command = form.get("command_id");
   if (
@@ -263,7 +274,14 @@ async function provisionMember(
     p_command_id: command,
     p_module: "staff",
     p_action: "save",
-    p_data: { user_id: userId, display_name: name, role, reason },
+    p_data: {
+      user_id: userId,
+      display_name: name,
+      role,
+      reason,
+      department: department.trim(),
+      job_title: jobTitle.trim(),
+    },
   });
   if (linkError)
     return {

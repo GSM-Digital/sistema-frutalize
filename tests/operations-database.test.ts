@@ -376,11 +376,50 @@ test("operations: migration replay, atomic business rules and authorization", as
         command("finance", "account_create", { name: "Negado", kind: "cash" }),
         /Acesso não autorizado/,
       );
+      await assert.rejects(
+        command("staff", "save", {
+          user_id: outsider,
+          display_name: "Novo gestor",
+          role: "manager",
+          department: " Produção ",
+        }),
+        /Campo inválido: job_title/,
+      );
       await command("staff", "save", {
         user_id: outsider,
         display_name: "Novo gestor",
         role: "manager",
+        department: " Produção ",
+        job_title: " Supervisão ",
       });
+      await user(outsider);
+      await assert.rejects(
+        db.query(
+          "update staff_members set department='Outro' where user_id=$1",
+          [outsider],
+        ),
+        /permission denied/,
+      );
+      await user(admin);
+      await command("staff", "save", {
+        user_id: outsider,
+        display_name: "Gestor atualizado",
+        role: "manager",
+      });
+      await user(outsider);
+      assert.equal(
+        await scalar("select department from staff_members where user_id=$1", [
+          outsider,
+        ]),
+        "Produção",
+      );
+      assert.equal(
+        await scalar("select job_title from staff_members where user_id=$1", [
+          outsider,
+        ]),
+        "Supervisão",
+      );
+      await user(manager);
       await command("staff", "block", { user_id: collaborator });
       await user(collaborator);
       await assert.rejects(snapshot("time"), /Acesso não autorizado/);

@@ -7,11 +7,14 @@ import {
   validateOnboardingAnswer,
 } from "../src/lib/onboarding";
 
-test("o cadastro usa o nome confirmado e ignora papel, e-mail e usuário vindos do formulário", () => {
+test("o cadastro aceita dados pessoais e ignora a função, o setor e o perfil do formulário", () => {
   const form = new FormData();
   for (const [key, value] of Object.entries({
     ...defaultOnboardingProfile("Daniela Souza de Oliveira"),
     phone: "(62) 99999-1234",
+    birth_date: "1996-02-29",
+    job_title: "Função enviada pela pessoa",
+    department: "Setor enviado pela pessoa",
     role: "admin",
     email: "outra-pessoa@example.invalid",
     user_id: "outro-usuario",
@@ -23,18 +26,28 @@ test("o cadastro usa o nome confirmado e ignora papel, e-mail e usuário vindos 
     first_name: "Daniela",
     last_name: "Souza de Oliveira",
     phone: "(62) 99999-1234",
-    job_title: "",
-    department: "",
-    age: "",
+    birth_date: "1996-02-29",
   });
 });
 
-test("valida nome e sobrenome e mantém as informações complementares opcionais", () => {
+test("exige nome, sobrenome, telefone válido e data de nascimento válida", () => {
+  const valid = {
+    first_name: "Daniela",
+    last_name: "Souza",
+    phone: "(62) 99999-1234",
+    birth_date: "1996-02-29",
+  };
+  for (const field of Object.keys(valid)) {
+    const form = new FormData();
+    for (const [key, value] of Object.entries(valid))
+      if (key !== field) form.set(key, value);
+    assert.equal(onboardingProfileFromForm(form).success, false, field);
+  }
   assert.ok(validateOnboardingAnswer("last_name", " "));
   assert.ok(validateOnboardingAnswer("phone", "ligar amanhã"));
-  assert.ok(validateOnboardingAnswer("age", "160"));
-  assert.equal(validateOnboardingAnswer("age", ""), null);
-  assert.equal(validateOnboardingAnswer("age", "28"), null);
+  assert.ok(validateOnboardingAnswer("birth_date", "1995-02-29"));
+  assert.ok(validateOnboardingAnswer("birth_date", "9999-01-01"));
+  assert.equal(validateOnboardingAnswer("birth_date", "1996-02-29"), null);
   assert.equal(inviteToken.safeParse("abc").success, false);
   assert.equal(inviteToken.safeParse("a".repeat(64)).success, true);
 });

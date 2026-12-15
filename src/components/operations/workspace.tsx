@@ -399,8 +399,7 @@ function SpecialForm({
       <form onSubmit={send} className="mt-4 grid gap-4 sm:grid-cols-2">
         {kind === "invite" && (
           <p className="muted text-sm sm:col-span-2">
-            Escolha o perfil agora. A pessoa completa o cadastro, cria a senha e
-            define o PIN ao abrir o convite.
+            Defina o perfil de acesso, a função e o setor da pessoa.
           </p>
         )}
         <Fields
@@ -412,7 +411,7 @@ function SpecialForm({
                   { name: "email", label: "E-mail", type: "email" },
                   {
                     name: "role",
-                    label: "Papel",
+                    label: "Perfil de acesso",
                     options: [
                       ["collaborator", "Colaborador"],
                       ["manager", "Gestor"],
@@ -421,6 +420,8 @@ function SpecialForm({
                         : []),
                     ],
                   },
+                  { name: "job_title", label: "Função" },
+                  { name: "department", label: "Setor" },
                   { name: "reason", label: "Motivo do convite" },
                 ]
               : [

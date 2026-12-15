@@ -3,36 +3,90 @@
 import {
   useActionState,
   useEffect,
+  useId,
   useRef,
   useState,
   type FormEvent,
 } from "react";
 import { finishOnboarding } from "@/app/primeiro-acesso/actions";
+import { Icon } from "@/components/inventory/icon";
+import { businessDate } from "@/lib/inventory/validation";
 import {
   defaultOnboardingProfile,
   onboardingQuestions,
   validateOnboardingAnswer,
 } from "@/lib/onboarding";
 
-const autocomplete: Partial<
-  Record<(typeof onboardingQuestions)[number]["field"], string>
-> = {
+const autocomplete = {
   first_name: "given-name",
   last_name: "family-name",
   phone: "tel",
-  job_title: "organization-title",
+  birth_date: "bday",
 };
+
+function CredentialField({
+  name,
+  label,
+  visibilityName,
+  pin = false,
+  describedBy,
+}: {
+  name: string;
+  label: string;
+  visibilityName: string;
+  pin?: boolean;
+  describedBy?: string;
+}) {
+  const id = useId();
+  const [visible, setVisible] = useState(false);
+  return (
+    <div className="field">
+      <label className="field-label" htmlFor={id}>
+        {label}
+      </label>
+      <div className="onboarding-secret">
+        <input
+          id={id}
+          name={name}
+          type={visible ? "text" : "password"}
+          autoComplete={pin ? "off" : "new-password"}
+          autoCapitalize="none"
+          spellCheck={false}
+          inputMode={pin ? "numeric" : undefined}
+          pattern={pin ? "[0-9]{4}" : undefined}
+          minLength={pin ? 4 : 8}
+          maxLength={pin ? 4 : 128}
+          required
+          aria-describedby={describedBy}
+        />
+        <button
+          type="button"
+          className="onboarding-secret-toggle"
+          aria-controls={id}
+          aria-label={`${visible ? "Ocultar" : "Mostrar"} ${visibilityName}`}
+          onClick={() => setVisible(!visible)}
+        >
+          <Icon name={visible ? "eyeOff" : "eye"} size={20} />
+        </button>
+      </div>
+    </div>
+  );
+}
 
 export function OnboardingWizard({
   name,
   invitedName,
   email,
   role,
+  department,
+  jobTitle,
 }: {
   name: string;
   invitedName: string;
   email: string;
   role: string;
+  department: string | null;
+  jobTitle: string | null;
 }) {
   const [profile, setProfile] = useState(() =>
     defaultOnboardingProfile(invitedName),
@@ -66,12 +120,6 @@ export function OnboardingWizard({
     setStep(step + 1);
   }
 
-  function skip() {
-    setProfile((current) => ({ ...current, [question.field]: "" }));
-    setError("");
-    setStep(step + 1);
-  }
-
   function back() {
     setError("");
     setStep(step - 1);
@@ -88,6 +136,18 @@ export function OnboardingWizard({
           <dt>Perfil de acesso</dt>
           <dd>{role}</dd>
         </div>
+        {jobTitle && (
+          <div>
+            <dt>Função</dt>
+            <dd>{jobTitle}</dd>
+          </div>
+        )}
+        {department && (
+          <div>
+            <dt>Setor</dt>
+            <dd>{department}</dd>
+          </div>
+        )}
       </dl>
       <p className="onboarding-progress" aria-live="polite">
         Etapa {Math.min(step + 1, count + 1)} de {count + 1}
@@ -123,7 +183,6 @@ export function OnboardingWizard({
           >
             <label className="field-label" htmlFor="onboarding-answer">
               {question.label}
-              {!question.required && " (opcional)"}
             </label>
             <input
               ref={inputRef}
@@ -138,11 +197,17 @@ export function OnboardingWizard({
                 });
                 if (error) setError("");
               }}
-              type={question.field === "phone" ? "tel" : "text"}
-              inputMode={question.field === "age" ? "numeric" : undefined}
-              autoComplete={autocomplete[question.field] ?? "off"}
+              type={
+                question.field === "birth_date"
+                  ? "date"
+                  : question.field === "phone"
+                    ? "tel"
+                    : "text"
+              }
+              max={question.field === "birth_date" ? businessDate() : undefined}
+              autoComplete={autocomplete[question.field]}
               maxLength={question.maxLength}
-              required={question.required}
+              required
               aria-describedby={
                 error
                   ? "onboarding-question onboarding-error"
@@ -166,15 +231,6 @@ export function OnboardingWizard({
                   onClick={back}
                 >
                   Voltar
-                </button>
-              )}
-              {!question.required && (
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  onClick={skip}
-                >
-                  Pular
                 </button>
               )}
               <button className="btn btn-primary">Continuar</button>
@@ -203,58 +259,34 @@ export function OnboardingWizard({
               />
             ))}
             <fieldset disabled={pending}>
-              <label className="field">
-                <span className="field-label">Senha</span>
-                <input
-                  type="password"
-                  name="password"
-                  autoComplete="new-password"
-                  minLength={8}
-                  maxLength={128}
-                  required
-                  aria-describedby="onboarding-password-help"
-                />
-              </label>
+              <CredentialField
+                name="password"
+                label="Senha"
+                visibilityName="senha"
+                describedBy="onboarding-password-help"
+              />
               <p className="muted text-sm" id="onboarding-password-help">
                 Use pelo menos 8 caracteres, com maiúscula, minúscula, número e
                 símbolo.
               </p>
-              <label className="field">
-                <span className="field-label">Confirme a senha</span>
-                <input
-                  type="password"
-                  name="confirmation"
-                  autoComplete="new-password"
-                  minLength={8}
-                  maxLength={128}
-                  required
-                />
-              </label>
+              <CredentialField
+                name="confirmation"
+                label="Confirme a senha"
+                visibilityName="confirmação da senha"
+              />
               <div className="onboarding-pin-fields">
-                <label className="field">
-                  <span className="field-label">PIN</span>
-                  <input
-                    type="password"
-                    name="pin"
-                    autoComplete="off"
-                    inputMode="numeric"
-                    pattern="[0-9]{4}"
-                    maxLength={4}
-                    required
-                  />
-                </label>
-                <label className="field">
-                  <span className="field-label">Confirme o PIN</span>
-                  <input
-                    type="password"
-                    name="pin_confirmation"
-                    autoComplete="off"
-                    inputMode="numeric"
-                    pattern="[0-9]{4}"
-                    maxLength={4}
-                    required
-                  />
-                </label>
+                <CredentialField
+                  name="pin"
+                  label="PIN"
+                  visibilityName="PIN"
+                  pin
+                />
+                <CredentialField
+                  name="pin_confirmation"
+                  label="Confirme o PIN"
+                  visibilityName="confirmação do PIN"
+                  pin
+                />
               </div>
             </fieldset>
             {result?.error && (

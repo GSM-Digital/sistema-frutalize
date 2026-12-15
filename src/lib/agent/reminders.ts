@@ -1,5 +1,8 @@
 import { z } from "zod";
 
+export const reminderEndpoint = "/api/agente/rotinas";
+export const reminderDeliveryChanged = "frutalize-reminder-delivery-changed";
+export const reminderSnoozeMinutes = 10;
 export const reminderTimeZone = "America/Sao_Paulo";
 
 export const reminderDraft = z.object({
@@ -31,15 +34,29 @@ export type ReminderDelivery = {
   title: string;
   scheduled_for: string;
   read_at: string | null;
+  snoozed_until: string | null;
 };
 
 export const reminderFields =
   "id,title,starts_on,local_time,weekdays,status,next_run_at" as const;
 export const deliveryFields =
-  "id,title,scheduled_for,read_at,birthday_on" as const;
+  "id,title,scheduled_for,read_at,birthday_on,snoozed_until" as const;
+
+export type ReminderNotice = Omit<ReminderDelivery, "user_id" | "reminder_id">;
+
+export function showsReminderPopup(path: string) {
+  return [
+    "/dashboard",
+    "/terminal",
+    "/gestao",
+    "/portal",
+    "/suporte/relatar",
+  ].some((prefix) => path === prefix || path.startsWith(`${prefix}/`));
+}
 
 export type ReminderOverview = {
   reminders: Omit<AgentReminder, "user_id" | "created_at">[];
-  deliveries: Omit<ReminderDelivery, "user_id" | "reminder_id">[];
+  deliveries: ReminderNotice[];
   unread: number;
+  checkedAt: string;
 };

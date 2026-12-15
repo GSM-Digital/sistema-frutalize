@@ -10,6 +10,8 @@ import {
   type Ref,
 } from "react";
 import {
+  reminderDeliveryChanged,
+  reminderEndpoint,
   reminderTimeZone,
   type ReminderDraft,
   type ReminderOverview,
@@ -21,7 +23,6 @@ export type ReminderPanel = {
   review: (id: string, draft: ReminderDraft) => void;
 };
 
-const endpoint = "/api/agente/rotinas";
 const weekdays = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
 const dateTime = new Intl.DateTimeFormat("pt-BR", {
   timeZone: reminderTimeZone,
@@ -32,7 +33,7 @@ const localDate = new Intl.DateTimeFormat("sv-SE", {
   timeZone: reminderTimeZone,
   dateStyle: "short",
 });
-const empty = { reminders: [], deliveries: [], unread: 0 };
+const empty = { reminders: [], deliveries: [], unread: 0, checkedAt: "" };
 
 function scheduleLabel(reminder: Reminder) {
   const time = reminder.local_time.slice(0, 5);
@@ -189,7 +190,7 @@ export function PersonalReminders({ ref }: { ref: Ref<ReminderPanel> }) {
     const controller = new AbortController();
     pending.current = controller;
     try {
-      const response = await fetch(endpoint, {
+      const response = await fetch(reminderEndpoint, {
         signal: controller.signal,
         cache: "no-store",
       });
@@ -214,10 +215,12 @@ export function PersonalReminders({ ref }: { ref: Ref<ReminderPanel> }) {
     check();
     const timer = window.setInterval(check, 30_000);
     document.addEventListener("visibilitychange", check);
+    window.addEventListener(reminderDeliveryChanged, check);
     return () => {
       pending.current?.abort();
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", check);
+      window.removeEventListener(reminderDeliveryChanged, check);
     };
   }, [refresh]);
 
@@ -247,7 +250,7 @@ export function PersonalReminders({ ref }: { ref: Ref<ReminderPanel> }) {
     setError("");
     setSaved("");
     try {
-      const response = await fetch(endpoint, {
+      const response = await fetch(reminderEndpoint, {
         method,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
@@ -258,7 +261,9 @@ export function PersonalReminders({ ref }: { ref: Ref<ReminderPanel> }) {
       }
       setEditor(null);
       setSaved(success);
-      await refresh();
+      if ("action" in body && body.action === "read")
+        window.dispatchEvent(new Event(reminderDeliveryChanged));
+      else await refresh();
     } catch (error) {
       setError(
         error instanceof Error ? error.message : "Não foi possível salvar.",
@@ -269,7 +274,13 @@ export function PersonalReminders({ ref }: { ref: Ref<ReminderPanel> }) {
     }
   }
 
-  const latest = overview.deliveries.find((delivery) => !delivery.read_at);
+  const checkedAt = Date.parse(overview.checkedAt);
+  const latest = overview.deliveries.find(
+    (delivery) =>
+      !delivery.read_at &&
+      (!delivery.snoozed_until ||
+        Date.parse(delivery.snoozed_until) <= checkedAt),
+  );
 
   return (
     <>
@@ -403,7 +414,7 @@ export function PersonalReminders({ ref }: { ref: Ref<ReminderPanel> }) {
                       )
                     }
                   >
-                    Marcar avisos como lidos
+                    Marcar todos como lidos
                   </button>
                 )}
                 {loaded && !loadError && !overview.deliveries.length && (
@@ -419,8 +430,30 @@ export function PersonalReminders({ ref }: { ref: Ref<ReminderPanel> }) {
                     </p>
                     <p className="muted text-sm">
                       {dateTime.format(new Date(delivery.scheduled_for))}
-                      {!delivery.read_at && " · Novo"}
+                      {delivery.read_at
+                        ? " · Lido"
+                        : delivery.snoozed_until &&
+                            Date.parse(delivery.snoozed_until) > checkedAt
+                          ? ` · Adiado para ${dateTime.format(new Date(delivery.snoozed_until))}`
+                          : " · Novo"}
                     </p>
+                    {!delivery.read_at && (
+                      <button
+                        className="text-link mt-2 text-sm"
+                        type="button"
+                        disabled={busy}
+                        aria-label={`Marcar como lido: ${delivery.title}`}
+                        onClick={() =>
+                          void change(
+                            "PATCH",
+                            { action: "read", id: delivery.id },
+                            "Aviso marcado como lido.",
+                          )
+                        }
+                      >
+                        Marcar como lido
+                      </button>
+                    )}
                   </article>
                 ))}
               </section>

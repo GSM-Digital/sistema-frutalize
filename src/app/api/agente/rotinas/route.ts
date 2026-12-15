@@ -4,6 +4,7 @@ import {
   deliveryFields,
   reminderDraft,
   reminderFields,
+  reminderSnoozeMinutes,
 } from "@/lib/agent/reminders";
 
 const headers = { "Cache-Control": "private, no-store" };
@@ -11,7 +12,8 @@ const create = reminderDraft.extend({ id: z.uuid() });
 const mutation = z.discriminatedUnion("action", [
   reminderDraft.extend({ action: z.literal("edit"), id: z.uuid() }),
   z.object({ action: z.enum(["pause", "resume", "remove"]), id: z.uuid() }),
-  z.object({ action: z.literal("read") }),
+  z.object({ action: z.literal("read"), id: z.uuid().optional() }),
+  z.object({ action: z.literal("snooze"), id: z.uuid() }),
 ]);
 
 function fail(error: string, status: number) {
@@ -40,10 +42,32 @@ function accessFailure(access: Awaited<ReturnType<typeof getAgentContext>>) {
   );
 }
 
-export async function GET() {
+function dueBy(now: string) {
+  return `snoozed_until.is.null,snoozed_until.lte.${now}`;
+}
+
+export async function GET(request: Request) {
   const access = await getAgentContext();
   if (access.status !== "ready") return accessFailure(access);
   const { supabase, user } = access.ctx;
+  const now = new Date().toISOString();
+  if (new URL(request.url).searchParams.get("aviso") === "1") {
+    const { data, error } = await supabase
+      .from("agent_reminder_deliveries")
+      .select(deliveryFields)
+      .eq("user_id", user.id)
+      .is("read_at", null)
+      .is("birthday_on", null)
+      .lte("scheduled_for", now)
+      .or(dueBy(now))
+      .order("scheduled_for")
+      .order("id")
+      .limit(1)
+      .maybeSingle();
+    return error
+      ? fail("Não foi possível carregar o lembrete.", 503)
+      : Response.json({ delivery: data }, { headers });
+  }
   const [reminders, deliveries, unread] = await Promise.all([
     supabase
       .from("agent_reminders")
@@ -69,6 +93,7 @@ export async function GET() {
       reminders: reminders.data,
       deliveries: deliveries.data,
       unread: unread.count ?? 0,
+      checkedAt: now,
     },
     { headers },
   );
@@ -106,12 +131,30 @@ export async function PATCH(request: Request) {
   if (!parsed.success) return fail("Confira a alteração da rotina.", 400);
   const { supabase, user } = access.ctx;
   const change = parsed.data;
-  if (change.action === "read") {
-    const { error } = await supabase
+  if (change.action === "read" || change.action === "snooze") {
+    const now = new Date();
+    const snooze = change.action === "snooze";
+    let query = supabase
       .from("agent_reminder_deliveries")
-      .update({ read_at: new Date().toISOString() })
+      .update(
+        snooze
+          ? {
+              snoozed_until: new Date(
+                now.getTime() + reminderSnoozeMinutes * 60_000,
+              ).toISOString(),
+            }
+          : { read_at: now.toISOString() },
+      )
       .eq("user_id", user.id)
       .is("read_at", null);
+    if (change.id) query = query.eq("id", change.id);
+    if (snooze) {
+      query = query
+        .is("birthday_on", null)
+        .lte("scheduled_for", now.toISOString())
+        .or(dueBy(now.toISOString()));
+    }
+    const { error } = await query;
     return error
       ? reminderError(error)
       : new Response(null, { status: 204, headers });

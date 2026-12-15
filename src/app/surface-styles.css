@@ -247,6 +247,8 @@
   font-size: 0.875rem;
 }
 .onboarding-content,
+.onboarding-step,
+.onboarding-answer-field,
 .onboarding-landing,
 .onboarding-exchange,
 .onboarding-credentials,
@@ -254,6 +256,15 @@
   display: grid;
   min-width: 0;
   gap: 0.75rem;
+}
+.onboarding-content {
+  padding-block-end: var(--onboarding-keyboard-inset, 0px);
+}
+.onboarding-step > #onboarding-question {
+  justify-self: start;
+}
+.onboarding-answer-field {
+  gap: 0.25rem;
 }
 .onboarding-landing {
   margin-block-start: clamp(1rem, 7vh, 5rem);
@@ -306,6 +317,9 @@
 }
 .onboarding-composer .field-label {
   margin: 0.2rem 0.75rem 0;
+}
+.onboarding-composer .assistant-input {
+  font-size: 1rem;
 }
 .onboarding-composer .assistant-input:focus-visible {
   border-radius: 0.5rem;

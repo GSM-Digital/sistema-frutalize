@@ -1,7 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { Fragment, useEffect, useRef, useState, type FormEvent } from "react";
+import {
+  Fragment,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
 import { Icon } from "@/components/inventory/icon";
 import {
   buildUserMessage,
@@ -213,11 +220,7 @@ function AttachmentPreview({ file }: { file: File }) {
   return <Icon name={kind === "audio" ? "mic" : "file"} size={18} />;
 }
 
-export function AssistantChat({
-  isAdmin,
-}: {
-  isAdmin: boolean;
-}) {
+export function AssistantChat({ isAdmin }: { isAdmin: boolean }) {
   const [draft, setDraft] = useState("");
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [attachmentErrors, setAttachmentErrors] = useState<string[]>([]);
@@ -228,16 +231,16 @@ export function AssistantChat({
   const [historyError, setHistoryError] = useState("");
   const [sending, setSending] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
+  const messageInput = useRef<HTMLTextAreaElement>(null);
   const transcript = useRef<HTMLDivElement>(null);
   const request = useRef<AbortController | null>(null);
   const sessionId = useRef<string | null>(null);
   const history = useRef<AgentWireMessage[]>([]);
   const restoreScroll = useRef<number | null>(null);
+  const followLatest = useRef(true);
 
   async function loadOlderMessages() {
     if (!nextBefore || loadingOlder || request.current) return;
-    const area = transcript.current;
-    if (area) restoreScroll.current = area.scrollHeight - area.scrollTop;
     setLoadingOlder(true);
     try {
       const response = await fetch(
@@ -248,6 +251,8 @@ export function AssistantChat({
         throw new Error("Não foi possível carregar mensagens anteriores.");
       const data = (await response.json()) as ConversationPage;
       const older = restoreMessages(data.messages).turns;
+      const area = transcript.current;
+      if (area) restoreScroll.current = area.scrollHeight - area.scrollTop;
       setTurns((current) => [...older, ...current]);
       setNextBefore(data.hasMore ? data.nextBefore : null);
     } catch (error) {
@@ -309,10 +314,57 @@ export function AssistantChat({
 
   useEffect(() => () => request.current?.abort(), []);
 
-  function scrollToLatest() {
+  useEffect(() => {
     const area = transcript.current;
-    if (area) area.scrollTop = area.scrollHeight;
-  }
+    if (!area) return;
+    const observer = new ResizeObserver(() => {
+      if (followLatest.current) area.scrollTop = area.scrollHeight;
+    });
+    observer.observe(area);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    const input = messageInput.current;
+    const shell = input?.closest<HTMLElement>(".app-shell");
+    const viewport = window.visualViewport;
+    if (!input || !shell || !viewport) return;
+
+    const mobile = window.matchMedia("(max-width: 1023px)");
+    let keyboardOpen = false;
+    function syncKeyboard() {
+      if (!shell || !viewport) return;
+      keyboardOpen =
+        mobile.matches &&
+        (keyboardOpen || document.activeElement === input) &&
+        viewport.scale === 1 &&
+        window.innerHeight - viewport.height > 100;
+      shell.toggleAttribute("data-assistant-keyboard", keyboardOpen);
+      if (!keyboardOpen) return;
+      shell.style.setProperty(
+        "--assistant-viewport-height",
+        `${viewport.height}px`,
+      );
+      shell.style.setProperty(
+        "--assistant-viewport-top",
+        `${viewport.offsetTop}px`,
+      );
+    }
+
+    viewport.addEventListener("resize", syncKeyboard);
+    viewport.addEventListener("scroll", syncKeyboard);
+    input.addEventListener("focus", syncKeyboard);
+    mobile.addEventListener("change", syncKeyboard);
+    return () => {
+      viewport.removeEventListener("resize", syncKeyboard);
+      viewport.removeEventListener("scroll", syncKeyboard);
+      input.removeEventListener("focus", syncKeyboard);
+      mobile.removeEventListener("change", syncKeyboard);
+      shell.removeAttribute("data-assistant-keyboard");
+      shell.style.removeProperty("--assistant-viewport-height");
+      shell.style.removeProperty("--assistant-viewport-top");
+    };
+  }, []);
 
   async function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -326,6 +378,7 @@ export function AssistantChat({
 
     const controller = new AbortController();
     request.current = controller;
+    followLatest.current = true;
     const files = attachments.map(({ file }) => file);
     const id = crypto.randomUUID();
     const user = buildUserMessage(id, draft, files);
@@ -395,14 +448,14 @@ export function AssistantChat({
     }
   }
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const area = transcript.current;
     if (!area) return;
     if (restoreScroll.current !== null) {
       area.scrollTop = area.scrollHeight - restoreScroll.current;
       restoreScroll.current = null;
-    } else {
-      scrollToLatest();
+    } else if (followLatest.current) {
+      area.scrollTop = area.scrollHeight;
     }
   }, [turns, sending]);
 
@@ -431,12 +484,17 @@ export function AssistantChat({
             </Link>
           )}
         </div>
-        <div className="panel assistant-conversation flex min-w-0 flex-col overflow-hidden">
+        <div className="panel assistant-conversation">
           <div
             ref={transcript}
-            className={`assistant-transcript flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto ${!turns.length && !loadingHistory ? "assistant-transcript-empty" : ""}`}
+            className={`assistant-transcript flex min-h-0 flex-col gap-4 overflow-y-auto ${!turns.length && !loadingHistory ? "assistant-transcript-empty" : ""}`}
             role="log"
             aria-label="Conversa"
+            tabIndex={0}
+            onScroll={({ currentTarget: area }) => {
+              followLatest.current =
+                area.scrollHeight - area.clientHeight - area.scrollTop < 48;
+            }}
           >
             {historyError && (
               <p className="text-sm text-danger" role="alert">
@@ -533,7 +591,7 @@ export function AssistantChat({
           <form onSubmit={send} className="assistant-composer">
             {attachments.length > 0 && (
               <ul
-                className="flex flex-wrap gap-2"
+                className="assistant-attachments flex flex-wrap gap-2 overflow-y-auto"
                 aria-label="Anexos selecionados"
               >
                 {attachments.map(({ id, file }) => (
@@ -591,6 +649,7 @@ export function AssistantChat({
               Mensagem
             </label>
             <textarea
+              ref={messageInput}
               id="assistant-message"
               rows={1}
               value={draft}

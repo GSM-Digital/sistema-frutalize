@@ -144,7 +144,7 @@ function toAction(toolCallId: string, output: unknown): AgentAction | null {
 /** Interpreta um evento (JSON) do stream. Devolve o texto acumulado atualizado. */
 export function applyStreamEvent(
   raw: string,
-  state: { text: string },
+  state: { text: string; hasAction: boolean },
   handlers: Handlers = {},
 ) {
   if (raw === "[DONE]") return;
@@ -160,7 +160,10 @@ export function applyStreamEvent(
     handlers.onText?.(state.text);
   } else if (event.type === "tool-output-available") {
     const action = toAction(String(event.toolCallId ?? ""), event.output);
-    if (action) handlers.onAction?.(action);
+    if (action) {
+      state.hasAction = true;
+      handlers.onAction?.(action);
+    }
   } else if (event.type === "error") {
     throw new AgentRequestError(friendlyError(500), 500);
   }
@@ -204,7 +207,7 @@ export async function sendAgentMessage(
   )
     throw new AgentRequestError(UNAVAILABLE_MESSAGE, 502);
 
-  const state = { text: "" };
+  const state = { text: "", hasAction: false };
   let finished = false;
   const parser = createSseParser((data) => {
     if (data === "[DONE]") finished = true;
@@ -232,6 +235,11 @@ export async function sendAgentMessage(
     void reader.cancel().catch(() => {});
     reader.releaseLock();
   }
+  if (!state.text.trim() && !state.hasAction)
+    throw new AgentRequestError(
+      "O assistente não retornou uma resposta. Tente enviar a pergunta novamente.",
+      502,
+    );
   return { sessionId, text: state.text };
 }
 

@@ -2,7 +2,10 @@ import { tool, type ToolSet } from "ai";
 import { z } from "zod";
 import type { AgentContext } from "../context";
 import { knowledgeTopicIds, readKnowledge } from "../knowledge";
-import { searchPrivateBrain } from "../knowledge/private-brain";
+import {
+  privateBrainConfigured,
+  searchPrivateBrain,
+} from "../knowledge/private-brain";
 import { agentSkillIds, readSkill } from "../skills";
 import {
   buscarFornecedoresECatalogo,
@@ -158,6 +161,7 @@ export function buildAgentTools(
     }),
   };
   const allowed = new Set(allowedToolNames(ctx.member.role, options));
+  if (!privateBrainConfigured()) allowed.delete("consultar_cerebro");
   return Object.fromEntries(
     Object.entries(all).filter(([name]) => allowed.has(name)),
   );

@@ -32,6 +32,25 @@
 .assistant-transcript-empty {
   justify-content: center;
 }
+.assistant-reply {
+  display: grid;
+  min-width: 0;
+  gap: 0.5rem;
+  padding: 0.75rem 0.875rem;
+  border: 1px solid light-dark(#c9dfcd, #3d5c47);
+  border-inline-start: 3px solid light-dark(#49835a, #78b888);
+  border-radius: 0.875rem;
+  background: light-dark(#edf6ed, #1a3022);
+}
+.assistant-reply-icon {
+  display: grid;
+  width: 1.65rem;
+  height: 1.65rem;
+  flex: none;
+  place-items: center;
+  border-radius: 50%;
+  background: light-dark(#d8ebda, #2d5037);
+}
 .assistant-day-divider {
   align-self: center;
   margin: 0.8rem 0;

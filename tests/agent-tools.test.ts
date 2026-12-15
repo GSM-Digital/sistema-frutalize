@@ -5,7 +5,7 @@ import { knowledgeTopicIds, readKnowledge } from "../src/lib/agent/knowledge";
 import { agentSkillIds, readSkill } from "../src/lib/agent/skills";
 import { defaultModels, resolveProvider } from "../src/lib/agent/provider";
 import {
-  AGENT_NAME_PLACEHOLDER,
+  DEFAULT_AGENT_NAME,
   agentName,
   buildSystemPrompt,
 } from "../src/lib/agent/system-prompt";
@@ -52,7 +52,7 @@ test("provider and flags come from env with safe defaults", () => {
 });
 
 test("the agent knows the authenticated user and forbids PIN and invented numbers", () => {
-  assert.equal(agentName({}), AGENT_NAME_PLACEHOLDER);
+  assert.equal(agentName({}), DEFAULT_AGENT_NAME);
   assert.equal(agentName({ AGENT_NAME: "Teste" }), "Teste");
   const prompt = buildSystemPrompt({
     name: agentName({}),
@@ -60,9 +60,11 @@ test("the agent knows the authenticated user and forbids PIN and invented number
     role: "admin",
     requireConfirmation: false,
     writeEnabled: true,
+    privateBrainAvailable: false,
     today: "hoje",
   });
-  assert.match(prompt, /Jarvis/);
+  assert.match(prompt, /Seu nome é Assistente da Frutalize/);
+  assert.match(prompt, /Frutalize Cérebro no GitHub ainda não está conectado/);
   assert.match(prompt, /Você conversa com Usuário/);
   assert.match(prompt, /Nunca peça, aceite ou repita PIN/);
   assert.match(prompt, /Nunca invente números/);

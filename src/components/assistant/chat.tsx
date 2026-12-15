@@ -230,6 +230,7 @@ export function AssistantChat({ isAdmin }: { isAdmin: boolean }) {
   const [nextBefore, setNextBefore] = useState<string | null>(null);
   const [historyError, setHistoryError] = useState("");
   const [sending, setSending] = useState(false);
+  const [recoveringReply, setRecoveringReply] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const messageInput = useRef<HTMLTextAreaElement>(null);
   const transcript = useRef<HTMLDivElement>(null);
@@ -267,28 +268,66 @@ export function AssistantChat({ isAdmin }: { isAdmin: boolean }) {
 
   useEffect(() => {
     let cancelled = false;
-    void fetch("/api/agente/conversa", { cache: "no-store" })
-      .then(async (response) => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+
+    async function loadHistory(pendingId?: string) {
+      if (pendingId && request.current) {
+        setRecoveringReply(false);
+        return;
+      }
+      try {
+        const response = await fetch("/api/agente/conversa", {
+          cache: "no-store",
+        });
         if (!response.ok) throw new Error("Histórico indisponível.");
-        return (await response.json()) as ConversationPage;
-      })
-      .then((data) => {
+        const data = (await response.json()) as ConversationPage;
         if (cancelled) return;
         const restored = restoreMessages(data.messages);
-        sessionId.current = data.sessionId;
-        history.current = restored.wire.slice(-20);
-        setTurns(restored.turns);
-        setNextBefore(data.hasMore ? data.nextBefore : null);
-        setLoadingHistory(false);
-      })
-      .catch(() => {
-        if (!cancelled) {
+        if (pendingId) {
+          const recovered = restored.turns.find(
+            (turn) => turn.id === pendingId,
+          );
+          if (recovered?.reply) {
+            setTurns((current) =>
+              current.map((turn) => (turn.id === pendingId ? recovered : turn)),
+            );
+          }
+        } else {
+          sessionId.current = data.sessionId;
+          history.current = restored.wire.slice(-20);
+          setTurns(restored.turns);
+          setNextBefore(data.hasMore ? data.nextBefore : null);
+          setLoadingHistory(false);
+        }
+
+        // A reload can reach the history before the running request saves its reply.
+        const latest = restored.turns.at(-1);
+        if (
+          latest?.prompt &&
+          !latest.reply &&
+          (!pendingId || latest.id === pendingId) &&
+          !request.current &&
+          Date.now() - Date.parse(latest.createdAt) < 70_000
+        ) {
+          setRecoveringReply(true);
+          timer = setTimeout(() => void loadHistory(latest.id), 2_500);
+        } else {
+          setRecoveringReply(false);
+        }
+      } catch {
+        if (cancelled) return;
+        setRecoveringReply(false);
+        if (!pendingId) {
           setHistoryError("O histórico não está disponível agora.");
           setLoadingHistory(false);
         }
-      });
+      }
+    }
+
+    void loadHistory();
     return () => {
       cancelled = true;
+      clearTimeout(timer);
     };
   }, []);
 
@@ -397,6 +436,7 @@ export function AssistantChat({ isAdmin }: { isAdmin: boolean }) {
     setDraft("");
     setAttachments([]);
     setAttachmentErrors([]);
+    setRecoveringReply(false);
     setSending(true);
 
     function updateTurn(update: (turn: Turn) => Turn) {
@@ -457,10 +497,20 @@ export function AssistantChat({ isAdmin }: { isAdmin: boolean }) {
     } else if (followLatest.current) {
       area.scrollTop = area.scrollHeight;
     }
-  }, [turns, sending]);
+  }, [turns, sending, recoveringReply]);
 
   const recording = voice.status === "recording";
   const fileControlsDisabled = sending || voice.status !== "idle";
+  const latestTurn = turns.at(-1);
+  const awaitingReply = recoveringReply || (sending && !latestTurn?.reply);
+  const unanswered =
+    !loadingHistory &&
+    !sending &&
+    !recoveringReply &&
+    latestTurn?.prompt &&
+    !latestTurn.reply &&
+    !latestTurn.actions.length &&
+    !latestTurn.error;
 
   return (
     <section
@@ -555,8 +605,11 @@ export function AssistantChat({ isAdmin }: { isAdmin: boolean }) {
                     </div>
                   )}
                   {(turn.reply || turn.actions.length > 0) && (
-                    <div className="grid min-w-0 gap-2 rounded-xl border border-line px-3 py-2">
-                      <p className="text-xs font-semibold text-brand">
+                    <div className="assistant-reply">
+                      <p className="flex items-center gap-2 text-xs font-semibold text-brand">
+                        <span className="assistant-reply-icon">
+                          <Icon name="bot" size={16} />
+                        </span>
                         Assistente
                       </p>
                       {turn.reply && (
@@ -582,9 +635,24 @@ export function AssistantChat({ isAdmin }: { isAdmin: boolean }) {
                 </div>
               </Fragment>
             ))}
-            {sending && (
-              <p className="muted text-sm" role="status">
-                Assistente respondendo…
+            {awaitingReply && (
+              <p
+                className="assistant-reply text-sm font-medium text-brand"
+                role="status"
+              >
+                <span className="flex items-center gap-2">
+                  <span className="assistant-reply-icon">
+                    <Icon name="bot" size={16} />
+                  </span>
+                  {recoveringReply
+                    ? "Buscando a resposta no histórico…"
+                    : "Assistente preparando a resposta…"}
+                </span>
+              </p>
+            )}
+            {unanswered && (
+              <p className="muted text-sm">
+                Esta mensagem ficou sem resposta. Você pode tentar novamente.
               </p>
             )}
           </div>

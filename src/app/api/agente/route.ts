@@ -16,6 +16,7 @@ import {
 import {
   AgentConfigurationError,
   createAgentModel,
+  defaultModels,
 } from "@/lib/agent/provider";
 import { ensureSession, saveMessage } from "@/lib/agent/sessions";
 import { agentName, buildSystemPrompt } from "@/lib/agent/system-prompt";
@@ -77,9 +78,9 @@ export async function POST(request: Request) {
       { status: 400, headers: noStore },
     );
 
-  let model;
+  let agent;
   try {
-    model = createAgentModel().model;
+    agent = createAgentModel();
   } catch (error) {
     if (error instanceof AgentConfigurationError)
       return NextResponse.json(
@@ -116,21 +117,27 @@ export async function POST(request: Request) {
   modelMessages.push(last);
   await saveMessage(ctx, sessionId, "user", { text: textOf(last) });
 
+  const tools = buildAgentTools(ctx, flags);
   const result = streamText({
-    model,
+    model: agent.model,
+    providerOptions:
+      agent.provider === "gemini" && agent.modelId === defaultModels.gemini
+        ? { google: { thinkingConfig: { thinkingLevel: "low" } } }
+        : undefined,
     instructions: buildSystemPrompt({
       name: agentName(),
       userName: ctx.member.display_name,
       role: ctx.member.role,
       requireConfirmation: flags.requireConfirmation,
       writeEnabled: flags.writeEnabled,
+      privateBrainAvailable: "consultar_cerebro" in tools,
       today: new Intl.DateTimeFormat("pt-BR", {
         timeZone: "America/Sao_Paulo",
         dateStyle: "full",
       }).format(new Date()),
     }),
     messages: await convertToModelMessages(modelMessages),
-    tools: buildAgentTools(ctx, flags),
+    tools,
     stopWhen: isStepCount(AGENT_MAX_STEPS),
     onEnd: async ({ text }) => {
       if (text.trim())

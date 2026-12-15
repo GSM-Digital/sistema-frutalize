@@ -181,6 +181,33 @@ test("traduz falhas HTTP, de conexão e interrupção do stream", async () => {
   );
 });
 
+test("sinaliza resposta vazia e aceita uma proposta sem texto", async () => {
+  const stream = (body: string) =>
+    new Response(`${body}data: [DONE]\n\n`, {
+      headers: { "Content-Type": "text/event-stream" },
+    });
+  await assert.rejects(
+    sendAgentMessage({ messages: [] }, {}, async () => stream("")),
+    /não retornou uma resposta/,
+  );
+  const event = {
+    type: "tool-output-available",
+    toolCallId: "proposal",
+    output: {
+      status: "pending",
+      action_id: "proposal",
+      card: { title: "Proposta", lines: [], needsPin: false },
+    },
+  };
+  const seen: string[] = [];
+  await sendAgentMessage(
+    { messages: [] },
+    { onAction: (action) => seen.push(action.key) },
+    async () => stream(`data: ${JSON.stringify(event)}\n\n`),
+  );
+  assert.deepEqual(seen, ["proposal"]);
+});
+
 test("confirma com PIN fora da conversa, preserva proposta pendente em 422 e cancela", async () => {
   const outcome = await confirmAction("id", "0123", async (url, init) => {
     assert.equal(url, "/api/agente/acoes/id/confirmar");

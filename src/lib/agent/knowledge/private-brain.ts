@@ -17,6 +17,14 @@ const approvedSources = [
   },
 ];
 
+function githubToken() {
+  return process.env.FRUTALIZE_BRAIN_GITHUB_TOKEN?.trim();
+}
+
+export function privateBrainConfigured() {
+  return Boolean(githubToken());
+}
+
 async function githubJson<T>(path: string, token: string): Promise<T> {
   const response = await fetch(`${api}${path}`, {
     headers: {
@@ -32,7 +40,7 @@ async function githubJson<T>(path: string, token: string): Promise<T> {
 }
 
 async function documents(): Promise<BrainDocument[]> {
-  const token = process.env.FRUTALIZE_BRAIN_GITHUB_TOKEN?.trim();
+  const token = githubToken();
   if (!token) throw new Error("Frutalize Cérebro ainda não conectado.");
   if (cached && cached.expires > Date.now()) return cached.documents;
   const loaded = await Promise.all(

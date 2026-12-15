@@ -200,6 +200,10 @@ export async function buscarFornecedoresECatalogo(
 ) {
   const want = (kind: string) => input.tipo === "todos" || input.tipo === kind;
   const term = input.termo?.trim() ? likeTerm(input.termo) : null;
+  const activeLocations = ctx.supabase
+    .from("storage_locations")
+    .select("id,name")
+    .eq("active", true);
   const [suppliers, variants, locations] = await Promise.all([
     want("fornecedores")
       ? (term
@@ -232,11 +236,10 @@ export async function buscarFornecedoresECatalogo(
         ).limit(AGENT_MAX_ROWS)
       : Promise.resolve({ data: [], error: null }),
     want("locais")
-      ? ctx.supabase
-          .from("storage_locations")
-          .select("id,name")
-          .eq("active", true)
-          .limit(AGENT_MAX_ROWS)
+      ? (input.tipo === "locais" && term
+          ? activeLocations.ilike("name", term)
+          : activeLocations
+        ).limit(AGENT_MAX_ROWS)
       : Promise.resolve({ data: [], error: null }),
   ]);
   const failure = suppliers.error ?? variants.error ?? locations.error;

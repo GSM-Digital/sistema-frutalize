@@ -20,8 +20,28 @@ import {
   prepareModelHistory,
   readAgentInput,
 } from "../src/lib/agent/message-input";
+import { replyWithReadableLabels } from "../src/lib/agent/reply-labels";
 import { mobileActiveIndex, mobileBarItems } from "../src/lib/navigation";
 import { dictationMediaType, transcribeDictation } from "../src/lib/voice";
+
+test("exibe nomes e validade em português nas respostas já salvas", () => {
+  const id = "219c0032-a0aa-4cc3-86a4-0789475f6c93";
+  const text = [
+    "Qual o nome ou ID do fornecedor?",
+    `O recebimento vai para o **Estoque de frutas** (\`${id}\`)?`,
+    "Qual a validade (AAAA-MM-DD)? A origem é do fornecedor (`supplier`) ou interna (`internal`)?",
+    `[Abrir lote](/dashboard/lotes/${id})`,
+  ].join("\n");
+  assert.equal(
+    replyWithReadableLabels(text),
+    [
+      "Qual o nome do fornecedor?",
+      "O recebimento vai para o **Estoque de frutas**?",
+      "Qual a validade (DD/MM/AAAA)? A origem é do fornecedor ou definida pela Frutalize?",
+      `[Abrir lote](/dashboard/lotes/${id})`,
+    ].join("\n"),
+  );
+});
 
 test("mantém mensagens anteriores sem resposta como contexto do pedido atual", () => {
   const recent = [

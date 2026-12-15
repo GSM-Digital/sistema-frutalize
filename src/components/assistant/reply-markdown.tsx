@@ -2,6 +2,7 @@ import { memo } from "react";
 import Markdown from "react-markdown";
 import remarkBreaks from "remark-breaks";
 import remarkGfm from "remark-gfm";
+import { replyWithReadableLabels } from "@/lib/agent/reply-labels";
 
 export const ReplyMarkdown = memo(function ReplyMarkdown({
   text,
@@ -30,7 +31,7 @@ export const ReplyMarkdown = memo(function ReplyMarkdown({
           ),
         }}
       >
-        {text}
+        {replyWithReadableLabels(text)}
       </Markdown>
     </div>
   );

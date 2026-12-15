@@ -8,9 +8,11 @@ export const unitSchema = z.enum(["kg", "g", "l", "un", "pct", "cx"]);
 export const deliveryItemSchema = z
   .object({
     variant_id: uuid.describe(
-      "ID da variante (use buscar_fornecedores_e_catalogo).",
+      "UUID interno da variante encontrado pela busca no catálogo.",
     ),
-    location_id: uuid.describe("ID do local de estoque."),
+    location_id: uuid.describe(
+      "UUID interno encontrado pelo nome do local de estoque.",
+    ),
     quantity: z.number().positive().max(999999999),
     unit: unitSchema,
     net_weight_kg: z.number().positive().max(999999999).optional(),
@@ -21,8 +23,14 @@ export const deliveryItemSchema = z
       .describe("Preço total do item em reais."),
     expires_on: isoDate
       .optional()
-      .describe("Validade AAAA-MM-DD; omita se não se aplica."),
-    expiry_source: z.enum(["supplier", "internal", "not_applicable"]),
+      .describe(
+        "Validade convertida para AAAA-MM-DD. Omita quando não se aplica.",
+      ),
+    expiry_source: z
+      .enum(["supplier", "internal", "not_applicable"])
+      .describe(
+        "Mapeamento interno: do fornecedor = supplier, definida pela Frutalize = internal, não se aplica = not_applicable.",
+      ),
     manufactured_on: isoDate.optional(),
     supplier_lot: z.string().max(80).optional(),
     inspection_notes: z
@@ -57,7 +65,9 @@ export const deliveryItemSchema = z
   );
 
 export const receiveDeliverySchema = z.object({
-  supplier_id: uuid,
+  supplier_id: uuid.describe(
+    "UUID interno encontrado pelo nome do fornecedor.",
+  ),
   reference: z
     .string()
     .trim()

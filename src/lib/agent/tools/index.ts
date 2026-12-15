@@ -108,7 +108,7 @@ export function buildAgentTools(
     }),
     buscar_fornecedores_e_catalogo: tool({
       description:
-        "Busca fornecedores, itens (variantes) e locais ativos para resolver IDs e ambiguidades.",
+        "Busca fornecedores, itens (variantes) e locais ativos pelo nome que o usuário conhece. Selecione um tipo e pesquise pelo nome correspondente. Os UUIDs retornados são exclusivos das ferramentas. Na conversa apresente os nomes.",
       inputSchema: z.object({
         termo: z.string().max(60).optional(),
         tipo: z.enum(["fornecedores", "itens", "locais", "todos"]),

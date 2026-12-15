@@ -20,7 +20,7 @@ export type WriteOutcome = {
   request_id?: string;
   result?: Json;
   error?: string;
-  /** Cartão para a UI: nomes legíveis junto com os IDs. */
+  /** Cartão para a UI, com nomes legíveis. */
   card: {
     title: string;
     lines: { label: string; value: string }[];
@@ -166,19 +166,19 @@ export async function receberMercadoria(
   const lines = [
     {
       label: "Fornecedor",
-      value: suppliers.get(input.supplier_id) ?? input.supplier_id,
+      value: suppliers.get(input.supplier_id) ?? "Fornecedor não identificado",
     },
     { label: "Referência", value: input.reference },
     ...input.items.map((item, index) => ({
       label: `Item ${index + 1}`,
       value: [
-        variants.get(item.variant_id) ?? item.variant_id,
+        variants.get(item.variant_id) ?? "Produto não identificado",
         `${item.quantity} ${item.unit}`,
         item.net_weight_kg ? `${item.net_weight_kg} kg líquidos` : null,
         money(item.total_cost),
         `custo ${money(item.total_cost / item.quantity)}/${item.unit}`,
         item.expires_on ? `validade ${item.expires_on}` : "sem validade",
-        locations.get(item.location_id) ?? item.location_id,
+        locations.get(item.location_id) ?? "Local não identificado",
       ]
         .filter(Boolean)
         .join(" · "),

@@ -66,13 +66,17 @@ export async function updateSession(request: NextRequest) {
   if (authenticated && protectedPath) {
     const { data: member } = await supabase
       .from("staff_members")
-      .select("active, onboarding_completed_at")
+      .select("active, role, onboarding_completed_at")
       .eq("user_id", data!.claims!.sub)
       .maybeSingle();
-    if (member?.active && !member.onboarding_completed_at) {
-      const redirect = NextResponse.redirect(
-        new URL("/primeiro-acesso", request.url),
-      );
+    const destination =
+      member?.active && !member.onboarding_completed_at
+        ? "/primeiro-acesso"
+        : path === "/portal" && member?.active && member.role === "admin"
+          ? "/dashboard"
+          : null;
+    if (destination) {
+      const redirect = NextResponse.redirect(new URL(destination, request.url));
       response.cookies
         .getAll()
         .forEach((cookie) => redirect.cookies.set(cookie));

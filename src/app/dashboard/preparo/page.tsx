@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { getAccess } from "@/lib/auth";
 import { PreparationAdministration } from "@/components/production/preparation-administration";
 import type { PreparationSnapshot } from "@/lib/preparation/types";
@@ -20,9 +19,6 @@ export default async function PreparationAdministrationPage() {
     <main className="page-inset">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
         <h1 className="page-title">Preparo de frutas</h1>
-        <Link href="/terminal/preparo" className="btn btn-primary">
-          Abrir terminal touch
-        </Link>
       </div>
       <PreparationAdministration
         initial={data as unknown as PreparationSnapshot}

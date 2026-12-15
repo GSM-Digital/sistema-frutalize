@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { logout } from "@/app/dashboard/actions";
 import {
   Fragment,
   useEffect,
@@ -665,9 +666,11 @@ export function AssistantChat({
           </h1>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             {inTerminal && (
-              <Link href="/terminal" className="text-link text-sm">
-                Voltar ao terminal
-              </Link>
+              <form action={logout}>
+                <button type="submit" className="text-link text-sm">
+                  Sair
+                </button>
+              </form>
             )}
             <PersonalReminders ref={reminderPanel} />
             {isAdmin && (

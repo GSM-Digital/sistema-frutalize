@@ -1,11 +1,9 @@
 "use client";
 
-import { Icon } from "./icon";
 import { useOverlayFocus } from "@/components/use-overlay-focus";
-import { ReportTrigger } from "@/components/support/report-dialog";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { ThemeToggle } from "@/components/theme-toggle";
+import { dashboardAreas } from "@/lib/navigation";
 import { logout } from "@/app/dashboard/actions";
 
 const storageKey = "frutalize-sidebar-collapsed";
@@ -115,18 +113,14 @@ export function SidebarControls({
         <span className="sidebar-toggle-label">Menu</span>
       </button>
       {menuOpen && (
-        <div
-          className="sidebar-account-menu"
-          role="group"
-          aria-label="Opções da conta"
-        >
+        <div className="sidebar-account-menu" role="group" aria-label="Menu">
           <div className="sidebar-account-heading">
             <div
               className="sidebar-account-info"
               aria-label="Usuário conectado"
             >
-              <strong>{account.name}</strong>
-              <span>{account.email}</span>
+              <strong title={account.name}>{account.name}</strong>
+              <span title={account.email}>{account.email}</span>
               <small>
                 {account.role === "admin"
                   ? "Administrador"
@@ -135,25 +129,16 @@ export function SidebarControls({
                     : "Colaborador"}
               </small>
             </div>
-            <div className="sidebar-account-actions">
-              <ThemeToggle />
-              <ReportTrigger
-                className="mobile-nav-report"
-                onOpen={() => dismissMenu()}
-              >
-                <Icon name="bug" size={22} />
-              </ReportTrigger>
-            </div>
           </div>
-          <Link href="/dashboard/conta" onClick={() => setMenuOpen(false)}>
-            Conta
-          </Link>
-          <Link href="/terminal" onClick={() => setMenuOpen(false)}>
-            Terminal Touch
-          </Link>
-          <Link href="/terminal/preparo" onClick={() => setMenuOpen(false)}>
-            Terminal Preparo
-          </Link>
+          {dashboardAreas.map((item) => (
+            <Link
+              key={item.href}
+              href={item.href}
+              onClick={() => setMenuOpen(false)}
+            >
+              {item.label}
+            </Link>
+          ))}
           <form action={logout}>
             <button type="submit">Sair</button>
           </form>

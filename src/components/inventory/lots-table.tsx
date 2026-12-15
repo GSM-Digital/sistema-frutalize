@@ -190,14 +190,9 @@ export function LotsTable({
           {!eligibleForProduction && (
             <p className="lots-bulk-hint">
               {selected.some((lot) => needsPreparation.includes(lot.id))
-                ? "Esta fruta precisa passar pelo preparo antes da despolpa. Abra o terminal de preparo."
+                ? "Esta fruta precisa passar pelo preparo antes da despolpa."
                 : "Escolha lotes da mesma fruta, com saldo. A data de validade é opcional. Lotes vencidos ficam bloqueados."}
             </p>
-          )}
-          {selected.some((lot) => needsPreparation.includes(lot.id)) && (
-            <Link className="btn btn-secondary" href="/terminal/preparo">
-              Abrir preparo de frutas
-            </Link>
           )}
         </div>
       )}

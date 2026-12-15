@@ -1,169 +1,19 @@
 "use client";
-import { ReportTrigger } from "@/components/support/report-dialog";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { Icon, type IconName } from "./icon";
-import { ThemeToggle } from "@/components/theme-toggle";
+import { Icon } from "./icon";
 import {
+  dashboardAreas,
   isNavActive,
   mobileActiveIndex,
   mobileBarItems,
 } from "@/lib/navigation";
 import { logout } from "@/app/dashboard/actions";
 
-type NavItem = {
-  label: string;
-  shortLabel?: string;
-  icon: IconName;
-  href?: string;
-  planned?: boolean;
-};
-
-const sections: { label?: string; mobileOnly?: boolean; items: NavItem[] }[] = [
-  {
-    items: [
-      { href: "/dashboard", label: "Início", icon: "overview" },
-      { href: "/dashboard/assistente", label: "Assistente", icon: "bot" },
-    ],
-  },
-  {
-    label: "Visualizações",
-    mobileOnly: true,
-    items: [
-      {
-        href: "/terminal",
-        label: "Terminal touch · despolpa",
-        icon: "production",
-      },
-      {
-        href: "/terminal/preparo",
-        label: "Terminal touch · preparo",
-        icon: "production",
-      },
-    ],
-  },
-  {
-    label: "Rotina",
-    items: [
-      {
-        href: "/dashboard/recebimentos/novo",
-        label: "Receber mercadoria",
-        shortLabel: "Receber",
-        icon: "receive",
-      },
-      {
-        href: "/dashboard/producao",
-        label: "Produção",
-        shortLabel: "Produção",
-        icon: "production",
-      },
-      {
-        href: "/dashboard/preparo",
-        label: "Preparo de frutas",
-        icon: "production",
-      },
-      {
-        href: "/dashboard/gestao/commercial",
-        label: "Pedidos e expedição",
-        icon: "sale",
-      },
-    ],
-  },
-  {
-    label: "Gestão",
-    items: [
-      { href: "/dashboard/lotes", label: "Estoque", icon: "inventory" },
-      {
-        href: "/dashboard/gestao/finance",
-        label: "Financeiro",
-        icon: "finance",
-      },
-      {
-        href: "/dashboard/gestao/staff",
-        label: "Equipe e acessos",
-        icon: "users",
-      },
-      {
-        href: "/dashboard/gestao/inventory",
-        label: "Inventário físico",
-        icon: "inventory",
-      },
-    ],
-  },
-  {
-    label: "Controle",
-    items: [
-      {
-        href: "/dashboard/cadastros",
-        label: "Cadastros",
-        icon: "catalog",
-      },
-      {
-        href: "/dashboard/historico",
-        label: "Histórico e auditoria",
-        shortLabel: "Histórico",
-        icon: "history",
-      },
-      {
-        href: "/dashboard/producao/configuracao",
-        label: "Procedimentos e qualidade",
-        icon: "production",
-      },
-      {
-        href: "/dashboard/gestao/receiving",
-        label: "Inspeções e documentos",
-        icon: "receive",
-      },
-      {
-        href: "/dashboard/gestao/alerts",
-        label: "Alertas e temperaturas",
-        icon: "overview",
-      },
-      {
-        href: "/dashboard/gestao/time",
-        label: "Apontamentos",
-        icon: "history",
-      },
-      { href: "/dashboard/suporte", label: "Suporte", icon: "bug" },
-    ],
-  },
-];
-
-type StockAlerts = { expiring: number; expired: number };
-
-function StockBadges({ alerts }: { alerts: StockAlerts }) {
-  if (!alerts.expiring && !alerts.expired) return null;
-  return (
-    <span
-      className="stock-alerts"
-      aria-label={`${alerts.expiring} lotes próximos do vencimento; ${alerts.expired} lotes vencidos`}
-    >
-      {alerts.expiring > 0 && (
-        <span
-          className="stock-alert-badge stock-alert-badge-expiring"
-          title={`${alerts.expiring} lotes vencem em até 30 dias`}
-        >
-          {alerts.expiring}
-        </span>
-      )}
-      {alerts.expired > 0 && (
-        <span
-          className="stock-alert-badge stock-alert-badge-expired"
-          title={`${alerts.expired} lotes vencidos`}
-        >
-          {alerts.expired}
-        </span>
-      )}
-    </span>
-  );
-}
-
 export function Navigation({
-  stockAlerts = { expiring: 0, expired: 0 },
   account,
 }: {
-  stockAlerts?: StockAlerts;
   account: { name: string; email: string; role: string };
 }) {
   const pathname = usePathname();
@@ -309,74 +159,33 @@ export function Navigation({
     if (distance > 80) setMenuOpen(false);
     if (distance > 5) suppressHandleClick.current = true;
   }
-  const isActive = (href: string) =>
-    href === "/dashboard" ? pathname === href : pathname.startsWith(href);
+  const isActive = (href: string) => isNavActive(pathname, href);
   const mobileItems = mobileBarItems(account.role);
   const activeIndex = mobileActiveIndex(mobileItems, pathname, menuOpen);
   return (
     <>
       <nav className="main-nav" aria-label="Menu principal">
-        {sections
-          .filter((section) => !section.mobileOnly)
-          .map((section, sectionIndex) => (
-            <section
-              className="nav-section"
-              key={section.label ?? sectionIndex}
+        <div className="nav-section-items">
+          {dashboardAreas.map((item) => (
+            <Link
+              key={item.href}
+              href={item.href}
+              title={item.label}
+              aria-current={isActive(item.href) ? "page" : undefined}
+              className={`nav-item${isActive(item.href) ? " nav-active" : ""}`}
             >
-              {section.label && (
-                <p className="nav-section-title">{section.label}</p>
-              )}
-              <div className="nav-section-items">
-                {section.items.map((item) => {
-                  if (!item.href) {
-                    return (
-                      <span
-                        key={item.label}
-                        className="nav-item nav-item-planned"
-                        aria-disabled="true"
-                        title={`${item.label}: em breve`}
-                      >
-                        <span aria-hidden="true" className="nav-icon">
-                          <Icon name={item.icon} />
-                        </span>
-                        <span className="nav-item-label">{item.label}</span>
-                        <small>Em breve</small>
-                      </span>
-                    );
-                  }
-                  const active = isActive(item.href);
-                  return (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      aria-label={
-                        item.href === "/dashboard/lotes" &&
-                        (stockAlerts.expiring || stockAlerts.expired)
-                          ? `${item.label}: ${stockAlerts.expiring} lotes próximos do vencimento e ${stockAlerts.expired} vencidos`
-                          : item.label
-                      }
-                      title={item.label}
-                      aria-current={active ? "page" : undefined}
-                      className={`nav-item${active ? " nav-active" : ""}`}
-                    >
-                      <span aria-hidden="true" className="nav-icon">
-                        <Icon name={item.icon} />
-                      </span>
-                      <span className="nav-item-label nav-label-full">
-                        {item.label}
-                      </span>
-                      <span className="nav-item-label nav-label-short">
-                        {item.shortLabel ?? item.label}
-                      </span>
-                      {item.href === "/dashboard/lotes" && (
-                        <StockBadges alerts={stockAlerts} />
-                      )}
-                    </Link>
-                  );
-                })}
-              </div>
-            </section>
+              <span aria-hidden="true" className="nav-icon">
+                <Icon name={item.icon} />
+              </span>
+              <span className="nav-item-label nav-label-full">
+                {item.label}
+              </span>
+              <span className="nav-item-label nav-label-short">
+                {item.shortLabel}
+              </span>
+            </Link>
           ))}
+        </div>
       </nav>
       <nav className="mobile-nav" aria-label="Menu móvel">
         <span
@@ -523,65 +332,32 @@ export function Navigation({
         >
           <div className="mobile-nav-panel-heading">
             <p id="mobile-nav-panel-title" className="mobile-nav-panel-title">
-              Todas as áreas
+              Menu
             </p>
-            <div className="mobile-nav-panel-actions">
-              <ThemeToggle />
-              <ReportTrigger
-                className="mobile-nav-report"
-
-                onOpen={() => setMenuOpen(false)}
-              >
-                <Icon name="bug" size={22} />
-              </ReportTrigger>
-            </div>
           </div>
-          {sections.map((section, index) => (
-            <section key={section.label ?? index}>
-              {section.label && <h2>{section.label}</h2>}
-              {section.label === "Controle" && (
-                <div
-                  className="mobile-nav-account"
-                  aria-label="Usuário conectado"
-                >
-                  <strong>{account.name}</strong>
-                  <span>{account.email}</span>
-                  <small>
-                    {account.role === "admin"
-                      ? "Administrador"
-                      : account.role === "manager"
-                        ? "Gestor"
-                        : "Colaborador"}
-                  </small>
-                </div>
-              )}
-              {section.items
-                .filter((item) => item.href)
-                .map((item) => (
-                  <Link
-                    key={item.href}
-                    href={item.href!}
-                    aria-current={isActive(item.href!) ? "page" : undefined}
-                    className={`mobile-nav-panel-link${isActive(item.href!) ? " mobile-nav-active" : ""}`}
-                    onClick={() => setMenuOpen(false)}
-                  >
-                    <Icon name={item.icon} />
-                    <span>{item.label}</span>
-                    {item.href === "/dashboard/lotes" && (
-                      <StockBadges alerts={stockAlerts} />
-                    )}
-                  </Link>
-                ))}
-            </section>
+          <div className="mobile-nav-account" aria-label="Usuário conectado">
+            <strong title={account.name}>{account.name}</strong>
+            <span title={account.email}>{account.email}</span>
+            <small>
+              {account.role === "admin"
+                ? "Administrador"
+                : account.role === "manager"
+                  ? "Gestor"
+                  : "Colaborador"}
+            </small>
+          </div>
+          {dashboardAreas.map((item) => (
+            <Link
+              key={item.href}
+              href={item.href}
+              aria-current={isActive(item.href) ? "page" : undefined}
+              className={`mobile-nav-panel-link${isActive(item.href) ? " mobile-nav-active" : ""}`}
+              onClick={() => setMenuOpen(false)}
+            >
+              <Icon name={item.icon} />
+              <span>{item.label}</span>
+            </Link>
           ))}
-          <Link
-            href="/dashboard/conta"
-            className="mobile-nav-panel-link"
-            onClick={() => setMenuOpen(false)}
-          >
-            <Icon name="users" />
-            <span>Conta</span>
-          </Link>
           <form action={logout}>
             <button className="mobile-nav-logout" type="submit">
               Sair do sistema

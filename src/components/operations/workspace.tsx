@@ -791,6 +791,13 @@ function StaffRemovalDialog({
   const descriptionId = useId();
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
+  const [confirmationName, setConfirmationName] = useState("");
+  const [confirmed, setConfirmed] = useState(false);
+  const firstName = String(member.display_name).trim().split(/\s+/u)[0];
+  const nameMatches =
+    Boolean(firstName) &&
+    confirmationName.trim().normalize().toLowerCase() ===
+      firstName.normalize().toLowerCase();
   const retry = member.pendingRemoval === true;
 
   useEffect(() => {
@@ -799,7 +806,7 @@ function StaffRemovalDialog({
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (pending) return;
+    if (pending || !nameMatches || !confirmed) return;
     const data = new FormData(event.currentTarget);
     setPending(true);
     setError("");
@@ -846,8 +853,33 @@ function StaffRemovalDialog({
           )}
         </p>
         <input type="hidden" name="user_id" value={identifier(member)} />
+        <label className="block space-y-1 text-sm font-medium">
+          <span>Digite o primeiro nome da pessoa</span>
+          <input
+            className="w-full rounded-lg border border-line bg-surface p-3"
+            name="first_name"
+            autoComplete="off"
+            spellCheck={false}
+            maxLength={120}
+            value={confirmationName}
+            onChange={(event) => {
+              setConfirmationName(event.target.value);
+              setConfirmed(false);
+              setError("");
+            }}
+            disabled={pending}
+            required
+          />
+        </label>
         <label className="flex items-center gap-3 rounded-lg border border-danger-line bg-danger-bg p-3">
-          <input type="checkbox" name="confirm" disabled={pending} required />
+          <input
+            type="checkbox"
+            name="confirm"
+            checked={confirmed}
+            onChange={(event) => setConfirmed(event.target.checked)}
+            disabled={pending || !nameMatches}
+            required
+          />
           Confirmo a exclusão desta conta.
         </label>
         {error && (
@@ -867,7 +899,7 @@ function StaffRemovalDialog({
           <button
             className="btn border border-danger-line bg-danger-bg text-danger"
             type="submit"
-            disabled={pending}
+            disabled={pending || !nameMatches || !confirmed}
           >
             {pending
               ? "Excluindo…"

@@ -734,28 +734,50 @@ test("operations: migration replay, atomic business rules and authorization", as
   await t.test(
     "only admins can delete users, and deletion preserves records and supports an Auth retry",
     async () => {
-      const remove = (id: string) =>
-        db.query("select remove_staff_access($1)", [id]);
+      const remove = (id: string, firstName: string | null) =>
+        db.query("select remove_staff_access($1,$2)", [id, firstName]);
       const session = randomUUID();
       await user(collaborator);
       await db.query(
         "insert into agent_sessions(id, user_id) values ($1, $2)",
         [session, collaborator],
       );
-      await assert.rejects(remove(manager), /Acesso não autorizado/);
+      await assert.rejects(remove(manager, "Gestor"), /Acesso não autorizado/);
       await user(manager);
-      await assert.rejects(remove(collaborator), /Acesso não autorizado/);
+      await assert.rejects(
+        remove(collaborator, "Colaborador"),
+        /Acesso não autorizado/,
+      );
 
       await db.exec("reset role");
       await db.query(
         "update staff_members set onboarding_completed_at=now() where user_id=$1",
         [admin],
       );
+      await db.query(
+        "update staff_members set display_name='João Teste' where user_id=$1",
+        [collaborator],
+      );
       await user(admin);
-      await assert.rejects(remove(admin), /pelo menos um administrador ativo/);
-      await remove(approver);
-      await remove(collaborator);
-      await remove(collaborator);
+      await assert.rejects(
+        remove(admin, "Admin"),
+        /pelo menos um administrador ativo/,
+      );
+      await assert.rejects(remove(collaborator, null), /primeiro nome/);
+      await assert.rejects(remove(collaborator, "Aprovador"), /primeiro nome/);
+      await assert.rejects(
+        db.query("select remove_staff_access($1::uuid)", [collaborator]),
+        /does not exist/,
+      );
+      assert.ok(
+        (await snapshot("staff")).members.some(
+          (row) => row.id === collaborator && row.active,
+        ),
+      );
+      await remove(approver, "Aprovador");
+      await remove(collaborator, "  JOA\u0303O ");
+      await assert.rejects(remove(collaborator, "Aprovador"), /primeiro nome/);
+      await remove(collaborator, "João");
       assert.equal(
         (await snapshot("staff")).members.some(
           (row) => row.id === collaborator,
@@ -820,7 +842,7 @@ test("operations: migration replay, atomic business rules and authorization", as
         false,
       );
       await user(null);
-      await assert.rejects(remove(manager), /permission denied/);
+      await assert.rejects(remove(manager, "Gestor"), /permission denied/);
     },
   );
 

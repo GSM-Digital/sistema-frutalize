@@ -137,8 +137,15 @@ export async function removeStaffMember(
   if (access.status !== "ready") return { error: "Acesso não autorizado." };
 
   const userId = form.get("user_id");
+  const confirmationName = form.get("first_name");
   if (!isUuid(userId) || form.get("confirm") !== "on")
     return { error: "Confirme qual usuário deseja excluir." };
+  if (
+    typeof confirmationName !== "string" ||
+    !confirmationName.trim() ||
+    confirmationName.length > 120
+  )
+    return { error: "Digite o primeiro nome da pessoa que deseja excluir." };
 
   const provider = createAdminClient();
   if (!provider)
@@ -147,6 +154,7 @@ export async function removeStaffMember(
   const { supabase, user } = access;
   const { error } = await supabase.rpc("remove_staff_access", {
     p_user_id: userId,
+    p_first_name: confirmationName.trim(),
   });
   if (error) return failed(error);
 

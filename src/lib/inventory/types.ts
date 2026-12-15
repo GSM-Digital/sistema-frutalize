@@ -303,6 +303,10 @@ export type Database = {
     Functions: OperationsDatabaseFunctions &
       AgentDatabaseFunctions & {
         admin_staff_directory: { Args: Record<string, never>; Returns: Json };
+        remove_staff_access: {
+          Args: { p_user_id: string };
+          Returns: undefined;
+        };
         admin_set_production_pin: {
           Args: { p_user_id: string; p_pin: string };
           Returns: undefined;

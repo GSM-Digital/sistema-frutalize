@@ -9,7 +9,7 @@ test("operations: migration replay, atomic business rules and authorization", as
   const db = new PGlite();
   t.after(() => db.close());
   await db.exec(`create role anon; create role authenticated; create role service_role; create schema auth; create schema extensions;
-    create table auth.users(id uuid primary key);
+    create table auth.users(id uuid primary key, deleted_at timestamptz);
     create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
     create function extensions.gen_salt(text,integer default 6) returns text language sql volatile as $$ select 'test'||md5(random()::text) $$;
     create function extensions.crypt(value text,salt text) returns text language sql immutable as $$ select split_part(salt,'$',1)||'$'||md5(value||split_part(salt,'$',1)) $$;
@@ -727,8 +727,102 @@ test("operations: migration replay, atomic business rules and authorization", as
   );
 
   await t.test(
+    "only admins can delete users, and deletion preserves records and supports an Auth retry",
+    async () => {
+      const remove = (id: string) =>
+        db.query("select remove_staff_access($1)", [id]);
+      const session = randomUUID();
+      await user(collaborator);
+      await db.query(
+        "insert into agent_sessions(id, user_id) values ($1, $2)",
+        [session, collaborator],
+      );
+      await assert.rejects(remove(manager), /Acesso não autorizado/);
+      await user(manager);
+      await assert.rejects(remove(collaborator), /Acesso não autorizado/);
+
+      await db.exec("reset role");
+      await db.query(
+        "update staff_members set onboarding_completed_at=now() where user_id=$1",
+        [admin],
+      );
+      await user(admin);
+      await assert.rejects(remove(admin), /pelo menos um administrador ativo/);
+      await remove(approver);
+      await remove(collaborator);
+      await remove(collaborator);
+      assert.equal(
+        (await snapshot("staff")).members.some(
+          (row) => row.id === collaborator,
+        ),
+        false,
+      );
+      assert.equal(
+        (await snapshot("staff")).pending_removals.some(
+          (row) => row.id === collaborator,
+        ),
+        true,
+      );
+      await assert.rejects(
+        command("staff", "reactivate", { user_id: collaborator }),
+        /Conta excluída/,
+      );
+      await user(collaborator);
+      assert.equal(
+        await scalar<number>(
+          "select count(*)::int from agent_sessions where id=$1",
+          [session],
+        ),
+        0,
+      );
+      await assert.rejects(snapshot("time"), /Acesso não autorizado/);
+
+      await db.exec("reset role");
+      await db.query("update auth.users set deleted_at=now() where id=$1", [
+        collaborator,
+      ]);
+      const auditCount = await scalar<number>(
+        "select count(*)::int from audit_events where record_id=$1 and action='STAFF_ACCESS_REMOVED'",
+        [collaborator],
+      );
+      assert.equal(auditCount, 1);
+      assert.equal(
+        await scalar(
+          "select production_pin_hash from staff_members where user_id=$1",
+          [collaborator],
+        ),
+        null,
+      );
+      assert.equal(
+        await scalar<number>(
+          "select count(*)::int from time_entries where user_id=$1",
+          [collaborator],
+        ),
+        2,
+      );
+      await user(admin);
+      assert.equal(
+        (await snapshot("staff")).pending_removals.some(
+          (row) => row.id === collaborator,
+        ),
+        false,
+      );
+      const directory = await scalar<{ id: string }[]>(
+        "select admin_staff_directory()",
+      );
+      assert.equal(
+        directory.some((row) => row.id === collaborator),
+        false,
+      );
+      await user(null);
+      await assert.rejects(remove(manager), /permission denied/);
+    },
+  );
+
+  await t.test(
     "direct writes and anonymous calls are denied; history is immutable even to an owner mutation",
     async () => {
+      await user(admin);
       await assert.rejects(
         db.query(
           "insert into financial_accounts(name,kind,created_by) values ('Bypass','cash',$1)",

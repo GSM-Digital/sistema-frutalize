@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import {
   inviteMember,
   createInviteLink,
+  removeStaffMember,
   submitOperation,
   uploadReceipt,
   type OperationState,
@@ -776,6 +777,110 @@ function display(value: Json | undefined, snapshot: Snapshot): string {
   }
   return text;
 }
+function StaffRemovalDialog({
+  member,
+  onClose,
+  onSuccess,
+}: {
+  member: Row;
+  onClose: () => void;
+  onSuccess: (message: string) => void;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+  const descriptionId = useId();
+  const [error, setError] = useState("");
+  const [pending, setPending] = useState(false);
+  const retry = member.pendingRemoval === true;
+
+  useEffect(() => {
+    if (!dialog.current?.open) dialog.current?.showModal();
+  }, []);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pending) return;
+    const data = new FormData(event.currentTarget);
+    setPending(true);
+    setError("");
+    try {
+      const result = await removeStaffMember(data);
+      if (result.success) {
+        onSuccess(result.success);
+        dialog.current?.close();
+      } else setError(result.error ?? "Não foi possível excluir este usuário.");
+    } catch {
+      setError("Não foi possível confirmar a exclusão. Tente novamente.");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <dialog
+      ref={dialog}
+      className="panel fixed inset-0 m-auto w-[calc(100%_-_2rem)] max-w-lg p-6 backdrop:bg-black/45"
+      aria-labelledby={titleId}
+      aria-describedby={descriptionId}
+      onClose={onClose}
+      onCancel={(event) => {
+        if (pending) event.preventDefault();
+      }}
+    >
+      <form onSubmit={submit} className="space-y-4">
+        <h2 className="text-lg font-semibold" id={titleId}>
+          {retry ? "Concluir exclusão" : "Excluir usuário"}
+        </h2>
+        <p id={descriptionId}>
+          {retry ? (
+            <>
+              Remover o login de <strong>{String(member.display_name)}</strong>.
+              O acesso ao sistema já foi revogado.
+            </>
+          ) : (
+            <>
+              O login e o PIN de <strong>{String(member.display_name)}</strong>{" "}
+              serão desativados definitivamente. Os registros operacionais e a
+              autoria serão preservados.
+            </>
+          )}
+        </p>
+        <input type="hidden" name="user_id" value={identifier(member)} />
+        <label className="flex items-center gap-3 rounded-lg border border-danger-line bg-danger-bg p-3">
+          <input type="checkbox" name="confirm" disabled={pending} required />
+          Confirmo a exclusão desta conta.
+        </label>
+        {error && (
+          <p className="text-sm text-danger" role="alert">
+            {error}
+          </p>
+        )}
+        <div className="flex flex-wrap justify-end gap-2">
+          <button
+            className="btn btn-secondary"
+            type="button"
+            disabled={pending}
+            onClick={() => dialog.current?.close()}
+          >
+            Cancelar
+          </button>
+          <button
+            className="btn border border-danger-line bg-danger-bg text-danger"
+            type="submit"
+            disabled={pending}
+          >
+            {pending
+              ? "Excluindo…"
+              : retry
+                ? "Concluir exclusão"
+                : "Excluir usuário"}
+          </button>
+        </div>
+      </form>
+    </dialog>
+  );
+}
+
 export function SnapshotTables({
   snapshot,
   only,
@@ -785,63 +890,113 @@ export function SnapshotTables({
   only?: string[];
   documentBasePath?: string;
 }) {
+  const [removing, setRemoving] = useState<Row | null>(null);
+  const [removalMessage, setRemovalMessage] = useState("");
   return (
     <div className="layout-stack">
+      {removalMessage && <p role="status">{removalMessage}</p>}
+      {removing && (
+        <StaffRemovalDialog
+          member={removing}
+          onClose={() => setRemoving(null)}
+          onSuccess={setRemovalMessage}
+        />
+      )}
       {Object.entries(tableDefinitions)
         .filter(
           ([list]) =>
             (!only || only.includes(list)) && snapshot[list] !== undefined,
         )
-        .map(([list, definition]) => (
-          <section className="panel overflow-hidden" key={list}>
-            <div className="panel-heading">
-              <h2>{definition.title}</h2>
-            </div>
-            <div className="table-scroll">
-              <table>
-                <thead>
-                  <tr>
-                    {definition.columns.map(([key, title]) => (
-                      <th key={key}>{title}</th>
-                    ))}
-                    {list === "attachments" && <th>Documento</th>}
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows(snapshot, list).map((row, index) => (
-                    <tr key={identifier(row) || index}>
-                      {definition.columns.map(([key]) => (
-                        <td key={key}>{display(row[key], snapshot)}</td>
-                      ))}
-                      {list === "attachments" && (
-                        <td>
-                          <a
-                            className="text-link"
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            href={`${documentBasePath}/${row.id}`}
-                          >
-                            Abrir
-                          </a>
-                        </td>
-                      )}
-                    </tr>
-                  ))}
-                  {!rows(snapshot, list).length && (
+        .map(([list, definition]) => {
+          const canRemove =
+            list === "members" &&
+            snapshot.role === "admin" &&
+            Array.isArray(snapshot.pending_removals);
+          const entries = rows(snapshot, list);
+          if (canRemove)
+            entries.push(
+              ...rows(snapshot, "pending_removals").map((row) => ({
+                ...row,
+                active: "Exclusão pendente",
+                pendingRemoval: true,
+              })),
+            );
+          return (
+            <section className="panel overflow-hidden" key={list}>
+              <div className="panel-heading">
+                <h2>{definition.title}</h2>
+              </div>
+              <div className="table-scroll">
+                <table>
+                  <thead>
                     <tr>
-                      <td
-                        colSpan={definition.columns.length + 1}
-                        className="muted py-6"
-                      >
-                        Nenhum registro.
-                      </td>
+                      {definition.columns.map(([key, title]) => (
+                        <th key={key}>{title}</th>
+                      ))}
+                      {list === "attachments" && <th>Documento</th>}
+                      {canRemove && <th>Ações</th>}
                     </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </section>
-        ))}
+                  </thead>
+                  <tbody>
+                    {entries.map((row, index) => (
+                      <tr key={identifier(row) || index}>
+                        {definition.columns.map(([key]) => (
+                          <td key={key}>{display(row[key], snapshot)}</td>
+                        ))}
+                        {list === "attachments" && (
+                          <td>
+                            <a
+                              className="text-link"
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              href={`${documentBasePath}/${row.id}`}
+                            >
+                              Abrir
+                            </a>
+                          </td>
+                        )}
+                        {canRemove && (
+                          <td>
+                            <button
+                              className="btn border border-danger-line bg-danger-bg text-danger"
+                              type="button"
+                              aria-haspopup="dialog"
+                              onClick={() => {
+                                setRemovalMessage("");
+                                setRemoving(row);
+                              }}
+                            >
+                              {row.pendingRemoval
+                                ? "Concluir exclusão"
+                                : "Excluir"}
+                              <span className="sr-only">
+                                {" "}
+                                {String(row.display_name)}
+                              </span>
+                            </button>
+                          </td>
+                        )}
+                      </tr>
+                    ))}
+                    {!entries.length && (
+                      <tr>
+                        <td
+                          colSpan={
+                            definition.columns.length +
+                            Number(list === "attachments" || canRemove)
+                          }
+                          className="muted py-6"
+                        >
+                          Nenhum registro.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          );
+        })}
     </div>
   );
 }

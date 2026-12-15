@@ -1,7 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireProductionStaff } from "@/lib/auth";
+import { redirect } from "next/navigation";
+import { getAccess, requireProductionStaff } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { invitePath } from "@/lib/onboarding";
 import { parseOperation } from "@/lib/operations/validation";
@@ -127,6 +128,48 @@ export async function submitOperation(form: FormData): Promise<OperationState> {
 
 export async function inviteMember(form: FormData): Promise<OperationState> {
   return provisionMember(form, "email");
+}
+
+export async function removeStaffMember(
+  form: FormData,
+): Promise<OperationState> {
+  const access = await getAccess();
+  if (access.status !== "ready") return { error: "Acesso não autorizado." };
+
+  const userId = form.get("user_id");
+  if (!isUuid(userId) || form.get("confirm") !== "on")
+    return { error: "Confirme qual usuário deseja excluir." };
+
+  const provider = createAdminClient();
+  if (!provider)
+    return { error: "A administração do login precisa ser configurada." };
+
+  const { supabase, user } = access;
+  const { error } = await supabase.rpc("remove_staff_access", {
+    p_user_id: userId,
+  });
+  if (error) return failed(error);
+
+  // Soft deletion in Auth removes the login but keeps the historical user ID.
+  const { error: authError } = await provider.auth.admin.deleteUser(
+    userId,
+    true,
+  );
+  revalidatePath("/gestao/staff");
+  revalidatePath("/dashboard/gestao/staff");
+  revalidatePath("/dashboard/conta", "layout");
+  if (authError && authError.code !== "user_not_found")
+    return {
+      error:
+        "O acesso foi removido. Use «Concluir exclusão» para tentar remover o login novamente.",
+    };
+
+  if (userId === user.id) {
+    await supabase.auth.signOut({ scope: "local" });
+    redirect("/login");
+  }
+
+  return { success: "Usuário excluído." };
 }
 
 export async function createInviteLink(

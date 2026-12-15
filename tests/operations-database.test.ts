@@ -8,7 +8,7 @@ import { businessDate } from "../src/lib/inventory/validation";
 test("operations: migration replay, atomic business rules and authorization", async (t) => {
   const db = new PGlite();
   t.after(() => db.close());
-  await db.exec(`create role anon; create role authenticated; create role service_role; create schema auth; create schema extensions;
+  await db.exec(`create role anon; create role authenticated; create role service_role bypassrls; create schema auth; create schema extensions;
     create table auth.users(id uuid primary key, deleted_at timestamptz);
     create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
     create function extensions.gen_salt(text,integer default 6) returns text language sql volatile as $$ select 'test'||md5(random()::text) $$;
@@ -882,6 +882,36 @@ test("operations: migration replay, atomic business rules and authorization", as
       );
       await user(null);
       await assert.rejects(remove(manager, "Gestor"), /permission denied/);
+    },
+  );
+
+  await t.test(
+    "server completes pending onboarding once without reading the PIN hash",
+    async () => {
+      const invitee = randomUUID();
+      await db.exec("reset role");
+      await db.query("insert into auth.users(id) values ($1)", [invitee]);
+      await db.query(
+        "insert into staff_members(user_id,display_name,role) values ($1,'Convidado Teste','collaborator')",
+        [invitee],
+      );
+      await db.exec("set role service_role");
+      const complete = () =>
+        db.query(
+          `update staff_members set display_name='Cadastro Teste', onboarding_completed_at=now()
+           where user_id=$1 and active and onboarding_completed_at is null returning user_id`,
+          [invitee],
+        );
+      assert.deepEqual((await complete()).rows, [{ user_id: invitee }]);
+      assert.deepEqual((await complete()).rows, []);
+      await assert.rejects(
+        db.query(
+          "select production_pin_hash from staff_members where user_id=$1",
+          [invitee],
+        ),
+        /permission denied/,
+      );
+      await user(admin);
     },
   );
 

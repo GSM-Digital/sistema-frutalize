@@ -7,6 +7,7 @@ import {
   onboardingProfileFromForm,
   validOnboardingPassword,
 } from "@/lib/onboarding";
+import { savePendingOnboardingAuth } from "@/lib/onboarding-auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -103,21 +104,22 @@ export async function finishOnboarding(
 
   const profile = parsed.data;
   const name = `${profile.first_name} ${profile.last_name}`;
-  const { error } = await client.auth.updateUser({
-    password,
-    data: {
-      display_name: name,
-      first_name: profile.first_name,
-      last_name: profile.last_name,
-      phone: profile.phone,
-      birth_date: profile.birth_date,
-    },
+  const { error } = await savePendingOnboardingAuth(client.auth, password, {
+    ...profile,
+    display_name: name,
   });
-  if (error)
+  if (error) {
+    console.warn("[primeiro-acesso] Auth recusou a conclusão do cadastro", {
+      code: error.code,
+      status: error.status,
+    });
     return {
       error:
-        "Não foi possível definir a senha. Confira os requisitos e tente novamente.",
+        error.code === "weak_password"
+          ? "A senha escolhida foi recusada. Volte à etapa da senha e escolha outra."
+          : "Não foi possível salvar os dados do cadastro. Tente concluir novamente.",
     };
+  }
 
   const { data: updated, error: updateError } = await provider
     .from("staff_members")

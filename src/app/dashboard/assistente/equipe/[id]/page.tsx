@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ReplyMarkdown } from "@/components/assistant/reply-markdown";
 import { agentName } from "@/lib/agent/system-prompt";
-import { getAccess } from "@/lib/auth";
+import { getAdminAccess } from "@/lib/auth";
 import { isUuid } from "@/lib/inventory/validation";
 
 export const instant = false;
@@ -14,8 +14,8 @@ export default async function TeamConversation({
   params: Promise<{ id: string }>;
   searchParams: Promise<{ before?: string }>;
 }) {
-  const access = await getAccess();
-  if (access.status !== "ready") return null;
+  const access = await getAdminAccess();
+  if (access.status !== "ready") notFound();
   const { id } = await params;
   if (!isUuid(id)) notFound();
   const admin = access.supabase;

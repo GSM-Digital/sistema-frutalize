@@ -26,7 +26,8 @@ export default async function AccountPage({
 }) {
   const access = await getAccess();
   if (access.status !== "ready") return null;
-  const users = await getAdminUsers();
+  const isAdmin = access.member.role === "admin";
+  const users = isAdmin ? await getAdminUsers() : [];
   const { erro, enviado, perfil, telefone, email, email_confirmado } =
     await searchParams;
   const phone =
@@ -107,7 +108,7 @@ export default async function AccountPage({
                 }}
                 action={saveAccountProfile}
                 className="account-password-form"
-                saveLabel="Salvar nome e perfil"
+                saveLabel={isAdmin ? "Salvar nome e perfil" : "Salvar nome"}
               >
                 <label>
                   Nome
@@ -119,22 +120,26 @@ export default async function AccountPage({
                     required
                   />
                 </label>
-                <label>
-                  Perfil / permissões
-                  <select
-                    name="role"
-                    defaultValue={access.member.role}
-                    required
-                  >
-                    <option value="admin">Administrador</option>
-                    <option value="manager">Gestor</option>
-                    <option value="collaborator">Colaborador</option>
-                  </select>
-                </label>
-                <p className="muted">
-                  Alterar seu perfil pode mudar imediatamente o acesso a esta
-                  área.
-                </p>
+                {isAdmin && (
+                  <>
+                    <label>
+                      Perfil / permissões
+                      <select
+                        name="role"
+                        defaultValue={access.member.role}
+                        required
+                      >
+                        <option value="admin">Administrador</option>
+                        <option value="manager">Gestor</option>
+                        <option value="collaborator">Colaborador</option>
+                      </select>
+                    </label>
+                    <p className="muted">
+                      Alterar seu perfil pode mudar imediatamente o acesso a
+                      esta área.
+                    </p>
+                  </>
+                )}
               </EditForm>
               <EditForm
                 key={phone}
@@ -248,74 +253,76 @@ export default async function AccountPage({
           </details>
         </div>
       </section>
-      <section
-        className="panel panel-inset account-panel"
-        aria-labelledby="account-users"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 id="account-users">Usuários</h2>
-          <Link
-            className="btn btn-primary"
-            href="/dashboard/gestao/staff#convidar-pessoa"
-          >
-            Convidar pessoa
-          </Link>
-        </div>
-        <p className="muted">Cadastros e acessos da equipe Frutalize.</p>
-        <div className="account-user-list">
-          {users.map((member) => (
-            <details className="account-user-card" key={member.id}>
-              <summary>
-                <span className="account-user-summary">
-                  <strong>{member.display_name}</strong>
-                  <small>{member.email ?? "E-mail não informado"}</small>
-                </span>
-                <span className="account-user-status">
-                  {member.active ? "Ativo" : "Bloqueado"}
-                </span>
-                <span className="account-user-chevron" aria-hidden="true" />
-              </summary>
-              <div className="account-user-content">
-                <dl className="account-user-details">
-                  <div>
-                    <dt>Perfil</dt>
-                    <dd>{roleName(member.role)}</dd>
-                  </div>
-                  <div>
-                    <dt>Telefone</dt>
-                    <dd>{member.phone || "Não informado"}</dd>
-                  </div>
-                  <div>
-                    <dt>PIN operacional</dt>
-                    <dd>
-                      {member.pin_configured
-                        ? "Configurado"
-                        : "Não configurado"}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>Cadastro</dt>
-                    <dd>
-                      {new Intl.DateTimeFormat("pt-BR", {
-                        timeZone: "America/Sao_Paulo",
-                        day: "2-digit",
-                        month: "2-digit",
-                        year: "numeric",
-                      }).format(new Date(member.created_at))}
-                    </dd>
-                  </div>
-                </dl>
-                <Link
-                  className="btn btn-secondary"
-                  href={`/dashboard/conta/usuarios/${member.id}`}
-                >
-                  Abrir cadastro
-                </Link>
-              </div>
-            </details>
-          ))}
-        </div>
-      </section>
+      {isAdmin && (
+        <section
+          className="panel panel-inset account-panel"
+          aria-labelledby="account-users"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 id="account-users">Usuários</h2>
+            <Link
+              className="btn btn-primary"
+              href="/dashboard/gestao/staff#convidar-pessoa"
+            >
+              Convidar pessoa
+            </Link>
+          </div>
+          <p className="muted">Cadastros e acessos da equipe Frutalize.</p>
+          <div className="account-user-list">
+            {users.map((member) => (
+              <details className="account-user-card" key={member.id}>
+                <summary>
+                  <span className="account-user-summary">
+                    <strong>{member.display_name}</strong>
+                    <small>{member.email ?? "E-mail não informado"}</small>
+                  </span>
+                  <span className="account-user-status">
+                    {member.active ? "Ativo" : "Bloqueado"}
+                  </span>
+                  <span className="account-user-chevron" aria-hidden="true" />
+                </summary>
+                <div className="account-user-content">
+                  <dl className="account-user-details">
+                    <div>
+                      <dt>Perfil</dt>
+                      <dd>{roleName(member.role)}</dd>
+                    </div>
+                    <div>
+                      <dt>Telefone</dt>
+                      <dd>{member.phone || "Não informado"}</dd>
+                    </div>
+                    <div>
+                      <dt>PIN operacional</dt>
+                      <dd>
+                        {member.pin_configured
+                          ? "Configurado"
+                          : "Não configurado"}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>Cadastro</dt>
+                      <dd>
+                        {new Intl.DateTimeFormat("pt-BR", {
+                          timeZone: "America/Sao_Paulo",
+                          day: "2-digit",
+                          month: "2-digit",
+                          year: "numeric",
+                        }).format(new Date(member.created_at))}
+                      </dd>
+                    </div>
+                  </dl>
+                  <Link
+                    className="btn btn-secondary"
+                    href={`/dashboard/conta/usuarios/${member.id}`}
+                  >
+                    Abrir cadastro
+                  </Link>
+                </div>
+              </details>
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   );
 }

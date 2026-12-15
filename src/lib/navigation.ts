@@ -1,3 +1,5 @@
+import { canAccessDashboard } from "./staff-access";
+
 // Itens do menu inferior mobile. Lógica pura para ser testada sem React.
 export type MobileBarItem = {
   id: "home" | "menu" | "assistant";
@@ -18,9 +20,9 @@ const mobileBar: MobileBarItem[] = [
   },
 ];
 
-/** Segue a liberação administrativa do layout do dashboard. */
+/** Segue os perfis com acesso ao painel operacional. */
 export function mobileBarItems(role?: string | null): MobileBarItem[] {
-  if (role !== "admin") return [];
+  if (!canAccessDashboard(role)) return [];
   return mobileBar.map((item) => ({ ...item }));
 }
 

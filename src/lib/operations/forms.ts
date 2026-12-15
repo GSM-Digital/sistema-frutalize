@@ -150,6 +150,19 @@ export const operationForms: Record<OperationsModule, OperationForm[]> = {
       ],
     },
     {
+      action: "edit_collaborator",
+      title: "Editar colaborador",
+      description:
+        "Deixe função ou setor em branco para manter o valor cadastrado.",
+      fields: [
+        select("user_id", "Colaborador", "members"),
+        field("display_name", "Nome"),
+        field("job_title", "Função", "text", true),
+        field("department", "Setor", "text", true),
+        reason,
+      ],
+    },
+    {
       action: "block",
       title: "Bloquear acesso",
       fields: [select("user_id", "Pessoa", "members"), reason],

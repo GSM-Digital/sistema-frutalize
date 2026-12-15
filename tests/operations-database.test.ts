@@ -9,7 +9,7 @@ test("operations: migration replay, atomic business rules and authorization", as
   const db = new PGlite();
   t.after(() => db.close());
   await db.exec(`create role anon; create role authenticated; create role service_role bypassrls; create schema auth; create schema extensions;
-    create table auth.users(id uuid primary key, deleted_at timestamptz);
+    create table auth.users(id uuid primary key, deleted_at timestamptz, last_sign_in_at timestamptz, raw_user_meta_data jsonb);
     create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
     create function extensions.gen_salt(text,integer default 6) returns text language sql volatile as $$ select 'test'||md5(random()::text) $$;
     create function extensions.crypt(value text,salt text) returns text language sql immutable as $$ select split_part(salt,'$',1)||'$'||md5(value||split_part(salt,'$',1)) $$;
@@ -357,38 +357,68 @@ test("operations: migration replay, atomic business rules and authorization", as
   );
 
   await t.test(
-    "manager cannot promote admins or block managers, inactive staff loses access immediately",
+    "manager can edit collaborators and cannot create or change privileged accounts",
     async () => {
       await user(manager);
+      for (const role of ["admin", "manager"]) {
+        await assert.rejects(
+          command("staff", "save", {
+            user_id: outsider,
+            display_name: "Novo usuário sintético",
+            role,
+          }),
+          /Gestor só vincula colaboradores/,
+        );
+      }
+      for (const user_id of [admin, manager]) {
+        await assert.rejects(
+          command("staff", "edit_collaborator", {
+            user_id,
+            display_name: "Alteração sintética",
+          }),
+          { code: "42501" },
+        );
+        await assert.rejects(command("staff", "block", { user_id }), {
+          code: "42501",
+        });
+      }
       await assert.rejects(
-        command("staff", "save", {
-          user_id: outsider,
-          display_name: "Admin invasor",
+        command("staff", "edit_collaborator", {
+          user_id: collaborator,
+          display_name: "Alteração inválida",
           role: "admin",
         }),
-        /Gestor só cadastra/,
+        { code: "42501" },
       );
-      await assert.rejects(
-        command("staff", "block", { user_id: admin }),
-        /só bloqueia/,
+      await command("staff", "edit_collaborator", {
+        user_id: collaborator,
+        display_name: "Colaborador atualizado",
+        department: "Estoque",
+      });
+      const edited = (await snapshot("staff")).members.find(
+        ({ id }) => id === collaborator,
       );
-      await assert.rejects(
-        command("finance", "account_create", { name: "Negado", kind: "cash" }),
-        /Acesso não autorizado/,
-      );
+      assert.equal(edited?.display_name, "Colaborador atualizado");
+      assert.equal(edited?.department, "Estoque");
+      assert.equal(edited?.role, "collaborator");
+      await command("staff", "save", {
+        user_id: manager,
+        display_name: "Gestor Teste",
+        role: "manager",
+      });
       await assert.rejects(
         command("staff", "save", {
           user_id: outsider,
-          display_name: "Novo gestor",
-          role: "manager",
+          display_name: "Novo colaborador",
+          role: "collaborator",
           department: " Produção ",
         }),
         /Campo inválido: job_title/,
       );
       await command("staff", "save", {
         user_id: outsider,
-        display_name: "Novo gestor",
-        role: "manager",
+        display_name: "Novo colaborador",
+        role: "collaborator",
         department: " Produção ",
         job_title: " Supervisão ",
       });
@@ -475,7 +505,7 @@ test("operations: migration replay, atomic business rules and authorization", as
         await scalar("select author_name from support_reports where id=$1", [
           id,
         ]),
-        "Colaborador Teste",
+        "Colaborador atualizado",
       );
       assert.equal(
         await scalar("select source_path from support_reports where id=$1", [
@@ -910,6 +940,158 @@ test("operations: migration replay, atomic business rules and authorization", as
           [invitee],
         ),
         /permission denied/,
+      );
+      await user(admin);
+    },
+  );
+
+  await t.test(
+    "manager operates receipts, stock, production, sales and finance with private administration protected",
+    async () => {
+      await user(admin);
+      const chat = await scalar<string>(
+        "insert into agent_sessions(title) values('Conversa fictícia do administrador') returning id",
+      );
+      await db.query(
+        "insert into agent_messages(session_id,role,content) values($1,'user','{}')",
+        [chat],
+      );
+
+      await user(manager);
+      assert.ok(await scalar("select can_manage_inventory()"));
+      for (const moduleName of [
+        "receiving",
+        "inventory",
+        "commercial",
+        "finance",
+        "alerts",
+        "staff",
+        "time",
+      ]) {
+        assert.ok(await snapshot(moduleName), moduleName);
+      }
+      assert.ok(await scalar("select production_admin_snapshot()"));
+      assert.ok(await scalar("select production_terminal_snapshot()"));
+      const managedReceipt = await scalar<string>(
+        "select receive_delivery($1,$2)",
+        [
+          randomUUID(),
+          JSON.stringify({
+            supplier_id: supplier,
+            reference: "NF-OPS-GESTOR",
+            received_at: new Date(Date.now() - 60_000).toISOString(),
+            items: [
+              {
+                product_id: product,
+                variant_id: variant,
+                location_id: location,
+                quantity: 2,
+                unit: "un",
+                total_cost: 10,
+                expires_on: tomorrow,
+                expiry_source: "supplier",
+                inspection_notes: "Inspeção sintética do gestor",
+              },
+            ],
+          }),
+        ],
+      );
+      assert.equal(
+        await scalar("select created_by from receipts where id=$1", [
+          managedReceipt,
+        ]),
+        manager,
+      );
+      assert.ok(
+        await scalar("select private.receipt_object_allowed($1)", [
+          `${managedReceipt}/${manager}/${randomUUID()}.pdf`,
+        ]),
+      );
+      assert.equal(
+        await scalar("select private.receipt_object_allowed($1)", [
+          `${managedReceipt}/${admin}/${randomUUID()}.pdf`,
+        ]),
+        false,
+      );
+      assert.ok(
+        (
+          await command("finance", "title_create", {
+            kind: "payable",
+            description: "Despesa sintética do gestor",
+            amount: 10,
+            competence_on: today,
+            due_on: today,
+          })
+        ).ok,
+      );
+      const customer = await command("commercial", "customer_create", {
+        name: "Cliente sintético do gestor",
+      });
+      const catalog = await command("commercial", "catalog_save", {
+        name: "Apresentação sintética do gestor",
+        variant_id: variant,
+        unit: "un",
+        price: 5,
+        active: true,
+      });
+      const order = await command("commercial", "order_create", {
+        customer_id: customer.id,
+        items: [{ catalog_id: catalog.id, quantity: 1 }],
+      });
+      assert.ok(
+        (await snapshot("commercial")).orders.some(({ id }) => id === order.id),
+      );
+      assert.ok(
+        (await command("inventory", "count_open", { location_id: location }))
+          .ok,
+      );
+
+      assert.equal(
+        await scalar("select count(*)::int from agent_sessions where id=$1", [
+          chat,
+        ]),
+        0,
+      );
+      assert.equal(
+        await scalar(
+          "select count(*)::int from agent_messages where session_id=$1",
+          [chat],
+        ),
+        0,
+      );
+      assert.equal(
+        await scalar("select count(*)::int from support_reports"),
+        0,
+      );
+      assert.equal(
+        await scalar(
+          "select count(*)::int from audit_events where entity in ('staff_members','operations_staff')",
+        ),
+        0,
+      );
+      await assert.rejects(
+        db.query("select admin_staff_activity($1)", [collaborator]),
+        { code: "42501" },
+      );
+      await assert.rejects(db.query("select admin_staff_directory()"), {
+        code: "42501",
+      });
+
+      await user(collaborator);
+      assert.equal(await scalar("select can_manage_inventory()"), false);
+      assert.equal(
+        await scalar("select count(*)::int from receipts where id=$1", [
+          managedReceipt,
+        ]),
+        0,
+      );
+      await assert.rejects(snapshot("finance"), { code: "42501" });
+      await assert.rejects(
+        command("staff", "edit_collaborator", {
+          user_id: collaborator,
+          display_name: "Nome proibido",
+        }),
+        { code: "42501" },
       );
       await user(admin);
     },

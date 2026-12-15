@@ -1,5 +1,6 @@
 "use server";
 
+import { staffReturnPath } from "@/lib/staff-access";
 import { redirect } from "next/navigation";
 
 import { createClient } from "@/lib/supabase/server";
@@ -47,11 +48,5 @@ export async function login(formData: FormData) {
   }
   if (member?.active && !member.onboarding_completed_at)
     redirect("/primeiro-acesso");
-  redirect(
-    retorno === "/dashboard" && member?.role !== "admin"
-      ? member?.active
-        ? "/terminal"
-        : "/portal"
-      : retorno,
-  );
+  redirect(staffReturnPath(retorno, member));
 }

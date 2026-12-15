@@ -8,9 +8,10 @@ const accountError = (message: string) =>
   redirect(`${accountPath}?erro=${encodeURIComponent(message)}`);
 
 export async function saveAccountProfile(form: FormData) {
-  const { supabase, user } = await requireStaff();
+  const { supabase, user, member } = await requireStaff();
   const name = String(form.get("display_name") ?? "").trim();
-  const role = String(form.get("role") ?? "");
+  const role =
+    member.role === "admin" ? String(form.get("role") ?? "") : member.role;
   if (
     name.length < 2 ||
     name.length > 120 ||
@@ -34,6 +35,7 @@ export async function saveAccountProfile(form: FormData) {
         ? "É necessário manter pelo menos um administrador ativo."
         : "Não foi possível salvar nome e perfil. Confira suas permissões.",
     );
+  if (role === "collaborator") redirect("/terminal");
   redirect(`${accountPath}?perfil=1`);
 }
 

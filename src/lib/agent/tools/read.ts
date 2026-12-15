@@ -1,3 +1,4 @@
+import { canAccessDashboard } from "@/lib/staff-access";
 import { AGENT_MAX_ROWS } from "../config";
 import { toolError, type AgentContext, type ToolResult } from "../context";
 
@@ -149,7 +150,7 @@ export async function consultarStatusProducaoPreparo(
 ) {
   const [prep, runs] = await Promise.all([
     ctx.supabase.rpc("preparation_snapshot"),
-    ctx.member.role === "admin"
+    canAccessDashboard(ctx.member.role)
       ? ctx.supabase
           .from("inventory_production_runs")
           .select(
@@ -183,10 +184,9 @@ export async function consultarStatusProducaoPreparo(
     data: {
       preparos: batches,
       ordens_producao: runs.error ? [] : (runs.data ?? []),
-      observacao:
-        ctx.member.role === "admin"
-          ? undefined
-          : "Ordens de produção detalhadas são visíveis só para administradores.",
+      observacao: canAccessDashboard(ctx.member.role)
+        ? undefined
+        : "Ordens detalhadas ficam disponíveis para gestores e administradores.",
     },
   };
 }

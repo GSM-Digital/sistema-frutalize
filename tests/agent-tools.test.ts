@@ -158,12 +158,17 @@ test("the agent knows the authenticated user and forbids PIN and invented number
     assert.ok(readKnowledge(id).rules.length > 0);
 });
 
-test("admin can use operational tools while other roles stay restricted", () => {
+test("administrators and managers use operational tools with distinct private access", () => {
   const admin = allowedToolNames("admin", { writeEnabled: true });
   assert.ok(admin.includes("consultar_cerebro"));
   assert.ok(admin.includes("ler_conhecimento"));
   assert.ok(admin.includes("receber_mercadoria"));
   assert.ok(admin.includes("consultar_saldos_estoque"));
+  const manager = allowedToolNames("manager", { writeEnabled: true });
+  assert.ok(manager.includes("receber_mercadoria"));
+  assert.ok(manager.includes("consultar_saldos_estoque"));
+  assert.ok(manager.includes("consultar_modulo"));
+  assert.ok(!manager.includes("consultar_cerebro"));
   const collaborator = allowedToolNames("collaborator", { writeEnabled: true });
   assert.ok(!collaborator.includes("receber_mercadoria"));
   assert.ok(!collaborator.includes("consultar_saldos_estoque"));

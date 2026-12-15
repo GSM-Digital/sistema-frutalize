@@ -22,6 +22,7 @@ import {
 } from "../src/lib/agent/message-input";
 import { personalProfileReply } from "../src/lib/agent/personal-profile";
 import { replyWithReadableLabels } from "../src/lib/agent/reply-labels";
+import { staffReturnPath } from "../src/lib/staff-access";
 import { mobileActiveIndex, mobileBarItems } from "../src/lib/navigation";
 import { dictationMediaType, transcribeDictation } from "../src/lib/voice";
 
@@ -147,13 +148,43 @@ test("exibe os três atalhos em ordem para o papel liberado pelo dashboard", () 
       ["Assistente", "bot", "/dashboard/assistente"],
     ],
   );
-  for (const role of ["manager", "operator", "collaborator", "", null]) {
+  assert.deepEqual(mobileBarItems("manager"), items);
+  for (const role of ["operator", "collaborator", "", null]) {
     assert.deepEqual(mobileBarItems(role), []);
   }
   assert.equal(mobileActiveIndex(items, "/dashboard", false), 0);
   assert.equal(mobileActiveIndex(items, "/dashboard/assistente", false), 2);
   assert.equal(mobileActiveIndex(items, "/dashboard/assistente", true), 1);
   assert.equal(mobileActiveIndex(items, "/dashboard/lotes", false), 1);
+});
+
+test("gestor entra pelo painel e colaborador retorna ao terminal", () => {
+  assert.equal(
+    staffReturnPath("/dashboard", { role: "manager", active: true }),
+    "/dashboard",
+  );
+  assert.equal(
+    staffReturnPath("/dashboard/gestao/finance", {
+      role: "manager",
+      active: true,
+    }),
+    "/dashboard/gestao/finance",
+  );
+  assert.equal(
+    staffReturnPath("/dashboard/gestao/finance", {
+      role: "collaborator",
+      active: true,
+    }),
+    "/terminal",
+  );
+  assert.equal(
+    staffReturnPath("/dashboard", { role: "manager", active: false }),
+    "/portal",
+  );
+  assert.equal(
+    staffReturnPath("/terminal", { role: "manager", active: true }),
+    "/terminal",
+  );
 });
 
 test("valida tipo, tamanho, arquivos vazios e quantidade de anexos", () => {

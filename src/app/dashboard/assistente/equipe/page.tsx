@@ -1,11 +1,12 @@
+import { notFound } from "next/navigation";
 import Link from "next/link";
-import { getAccess } from "@/lib/auth";
+import { getAdminAccess } from "@/lib/auth";
 
 export const instant = false;
 
 export default async function TeamAssistantHistory() {
-  const access = await getAccess();
-  if (access.status !== "ready") return null;
+  const access = await getAdminAccess();
+  if (access.status !== "ready") notFound();
   const admin = access.supabase;
 
   const { data: sessions, error } = await admin

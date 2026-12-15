@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { Icon } from "./icon";
 import {
   dashboardAreas,
+  dashboardSidebarLinks,
   isNavActive,
   mobileActiveIndex,
   mobileBarItems,
@@ -166,7 +167,7 @@ export function Navigation({
     <>
       <nav className="main-nav" aria-label="Menu principal">
         <div className="nav-section-items">
-          {dashboardAreas.map((item) => (
+          {dashboardSidebarLinks.map((item) => (
             <Link
               key={item.href}
               href={item.href}

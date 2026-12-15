@@ -15,6 +15,16 @@ export const dashboardAreas = [
   },
 ] as const;
 
+export const dashboardSidebarLinks = [
+  {
+    href: "/dashboard",
+    label: "Início",
+    shortLabel: "Início",
+    icon: "overview",
+  },
+  ...dashboardAreas,
+] as const;
+
 // Itens do menu inferior mobile. Lógica pura para ser testada sem React.
 export type MobileBarItem = {
   id: "home" | "menu" | "assistant";

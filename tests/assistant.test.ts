@@ -24,6 +24,8 @@ import { personalProfileReply } from "../src/lib/agent/personal-profile";
 import { replyWithReadableLabels } from "../src/lib/agent/reply-labels";
 import {
   dashboardAreas,
+  dashboardSidebarLinks,
+  isNavActive,
   mobileActiveIndex,
   mobileBarItems,
 } from "../src/lib/navigation";
@@ -141,7 +143,7 @@ test("recebe um rascunho revisável do Assistente e rejeita horários inválidos
   assert.equal(state.hasAction, true);
 });
 
-test("Início e Menu oferecem somente Receber mercadoria e Assistente", () => {
+test("Início oferece somente os cartões Receber mercadoria e Assistente", () => {
   assert.deepEqual(
     dashboardAreas.map(({ label, href }) => [label, href]),
     [
@@ -149,6 +151,17 @@ test("Início e Menu oferecem somente Receber mercadoria e Assistente", () => {
       ["Assistente", "/dashboard/assistente"],
     ],
   );
+});
+
+test("o menu lateral oferece Início antes das áreas e o destaca somente na home", () => {
+  assert.deepEqual(
+    dashboardSidebarLinks.map(({ label }) => label),
+    ["Início", "Receber mercadoria", "Assistente"],
+  );
+  const home = dashboardSidebarLinks[0];
+  assert.equal(home.icon, "overview");
+  assert.equal(isNavActive("/dashboard", home.href), true);
+  assert.equal(isNavActive("/dashboard/assistente", home.href), false);
 });
 
 test("exibe os três atalhos em ordem para o papel liberado pelo dashboard", () => {

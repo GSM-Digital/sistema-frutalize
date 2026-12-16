@@ -1,6 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { requireStaff } from "@/lib/auth";
+import { receiptPhotoMaxBytes } from "@/lib/inventory/receipt-photo";
 import {
   externalDestinations,
   units,
@@ -110,6 +111,40 @@ export async function receiveLot(
     lotId,
   };
 }
+export async function uploadReceiptPhoto(data: FormData) {
+  const { supabase, user } = await requireStaff();
+  const requestId = data.get("request_id");
+  const file = data.get("photo");
+  if (
+    !isUuid(requestId) ||
+    !(file instanceof File) ||
+    file.type !== "image/jpeg" ||
+    file.size < 4 ||
+    file.size > receiptPhotoMaxBytes
+  )
+    return { error: "Selecione uma foto válida para enviar." };
+
+  const header = new Uint8Array(await file.slice(0, 3).arrayBuffer());
+  if (header[0] !== 255 || header[1] !== 216 || header[2] !== 255)
+    return { error: "O arquivo não pôde ser lido como foto." };
+
+  const photoId = crypto.randomUUID();
+  const { error } = await supabase.storage
+    .from("frutalize-receipts")
+    .upload(
+      `quality/${user.id}/${requestId.toLowerCase()}/${photoId}.jpg`,
+      file,
+      {
+        contentType: "image/jpeg",
+        upsert: false,
+      },
+    );
+  if (error)
+    return { error: "Não foi possível enviar a foto. Tente novamente." };
+
+  return { photoId };
+}
+
 export async function receiveDelivery(
   _previous: ActionState,
   data: FormData,
@@ -118,7 +153,7 @@ export async function receiveDelivery(
   let receiptId: string;
   try {
     const { data: id, error } = await supabase.rpc(
-      "receive_delivery",
+      "receive_delivery_with_photos",
       deliveryInput(data),
     );
     if (error) return failure(error, data);

@@ -384,6 +384,14 @@ export type Database = {
           Args: { p_request_id: string; p_data: Json };
           Returns: string;
         };
+        receive_delivery_with_photos: {
+          Args: { p_request_id: string; p_data: Json };
+          Returns: string;
+        };
+        receipt_quality_photo: {
+          Args: { p_lot_id: string };
+          Returns: string | null;
+        };
         move_stock: {
           Args: {
             p_request_id: string;

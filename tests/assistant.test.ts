@@ -28,6 +28,7 @@ import {
   isNavActive,
   mobileActiveIndex,
   mobileBarItems,
+  teamNavigationLink,
 } from "../src/lib/navigation";
 import { dictationMediaType, transcribeDictation } from "../src/lib/voice";
 
@@ -157,12 +158,31 @@ test("Início oferece somente Receber mercadoria, Assistente e Estoque", () => {
 test("o menu lateral oferece Início antes das áreas e o destaca somente na home", () => {
   assert.deepEqual(
     dashboardSidebarLinks.map(({ label }) => label),
-    ["Início", "Receber mercadoria", "Assistente", "Estoque"],
+    [
+      "Início",
+      "Receber mercadoria",
+      "Assistente",
+      "Estoque",
+      "Equipes e usuários",
+    ],
   );
   const home = dashboardSidebarLinks[0];
   assert.equal(home.icon, "overview");
   assert.equal(isNavActive("/dashboard", home.href), true);
   assert.equal(isNavActive("/dashboard/assistente", home.href), false);
+  assert.equal(
+    isNavActive(teamNavigationLink.href, teamNavigationLink.href),
+    true,
+  );
+  assert.equal(
+    isNavActive("/dashboard/conta/usuarios/id", teamNavigationLink.href),
+    true,
+  );
+  assert.equal(
+    isNavActive("/dashboard/conta/usuarios/id", "/dashboard/conta"),
+    false,
+  );
+  assert.equal(isNavActive("/dashboard/conta", teamNavigationLink.href), false);
 });
 
 test("exibe os três atalhos em ordem para o papel liberado pelo dashboard", () => {
@@ -182,6 +202,7 @@ test("exibe os três atalhos em ordem para o papel liberado pelo dashboard", () 
   assert.equal(mobileActiveIndex(items, "/dashboard/assistente", false), 2);
   assert.equal(mobileActiveIndex(items, "/dashboard/assistente", true), 1);
   assert.equal(mobileActiveIndex(items, "/dashboard/lotes", false), 1);
+  assert.equal(mobileActiveIndex(items, teamNavigationLink.href, false), 1);
 });
 
 test("valida tipo, tamanho, arquivos vazios e quantidade de anexos", () => {

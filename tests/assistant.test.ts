@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { showsReminderPopup } from "../src/lib/agent/reminders";
+import { credentialsMatch } from "../src/lib/credential-confirmation";
 import {
   applyStreamEvent,
   buildUserMessage,
@@ -30,6 +32,38 @@ import {
   mobileBarItems,
 } from "../src/lib/navigation";
 import { dictationMediaType, transcribeDictation } from "../src/lib/voice";
+
+test("lembretes aparecem nas áreas de trabalho e não no login", () => {
+  for (const path of [
+    "/dashboard",
+    "/dashboard/gestao/inventory",
+    "/gestao/time",
+    "/terminal/preparo",
+    "/portal",
+  ]) {
+    assert.equal(showsReminderPopup(path), true, path);
+  }
+  for (const path of [
+    "/",
+    "/login",
+    "/primeiro-acesso/convite",
+    "/visualizar",
+    "/dashboard-falso",
+  ]) {
+    assert.equal(showsReminderPopup(path), false, path);
+  }
+});
+
+test("senha e PIN exigem confirmação idêntica, sem ignorar diferenças", () => {
+  assert.equal(credentialsMatch("NovaSenha!7", "NovaSenha!8"), false);
+  assert.equal(credentialsMatch("NovaSenha!7", "NovaSenha!7 "), false);
+  assert.equal(credentialsMatch("NovaSenha!7", "NovaSenha!7"), true);
+  assert.equal(credentialsMatch("1023", "1024"), false);
+  assert.equal(credentialsMatch("0123", "0123"), true);
+  assert.equal(credentialsMatch("0123", 123), false);
+  assert.equal(credentialsMatch("", ""), false);
+  assert.equal(credentialsMatch(null, null), false);
+});
 
 test("responde consultas do próprio cadastro com os dados disponíveis", () => {
   const profile = { phone: "(00) 90000-0000", birth_date: "2000-02-29" };

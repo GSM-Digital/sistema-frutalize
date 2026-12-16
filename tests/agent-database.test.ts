@@ -459,6 +459,49 @@ test("agent proposals stay pending, confirm idempotently and audit the agent cha
         deliveries.rows.map(({ title }) => title),
         ["Pessoal diário", "Pessoal avulso"],
       );
+      const onceDelivery = (
+        await db.query<{ id: string }>(
+          "select id from agent_reminder_deliveries where reminder_id=$1",
+          [once],
+        )
+      ).rows[0].id;
+      const snooze = () =>
+        db.query(
+          `update agent_reminder_deliveries set snoozed_until = $2::timestamptz + interval '10 minutes'
+         where id=$1 and read_at is null and scheduled_for <= $2
+           and coalesce(snoozed_until, scheduled_for) <= $2 returning id`,
+          [onceDelivery, delivered],
+        );
+      await user(admin);
+      assert.equal((await snooze()).rows.length, 0);
+      await user(helper);
+      assert.deepEqual((await snooze()).rows, [{ id: onceDelivery }]);
+      assert.equal((await snooze()).rows.length, 0);
+      const popupAt = (minutes: number) =>
+        db.query(
+          `select id from agent_reminder_deliveries where id=$1 and read_at is null
+           and birthday_on is null and scheduled_for <= $2::timestamptz
+           and coalesce(snoozed_until, scheduled_for) <= $2::timestamptz`,
+          [
+            onceDelivery,
+            new Date(Date.parse(delivered) + minutes * 60_000).toISOString(),
+          ],
+        );
+      assert.equal((await popupAt(9)).rows.length, 0);
+      assert.deepEqual((await popupAt(10)).rows, [{ id: onceDelivery }]);
+      await db.query(
+        "update agent_reminder_deliveries set read_at=now() where id=$1",
+        [onceDelivery],
+      );
+      assert.equal((await popupAt(10)).rows.length, 0);
+      assert.equal(
+        (
+          await db.query(
+            "select id from agent_reminder_deliveries where read_at is null",
+          )
+        ).rows.length,
+        1,
+      );
       const reminders = await db.query<{
         id: string;
         status: string;

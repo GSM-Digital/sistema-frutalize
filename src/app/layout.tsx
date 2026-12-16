@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { ReminderPopup } from "@/components/reminder-popup";
 import { ReportDialogProvider } from "@/components/support/report-dialog";
 import { initializeTheme } from "@/lib/theme";
 import "./globals.css";
@@ -46,6 +47,7 @@ export default function RootLayout({
       </head>
       <body>
         <ReportDialogProvider>{children}</ReportDialogProvider>
+        <ReminderPopup />
       </body>
     </html>
   );

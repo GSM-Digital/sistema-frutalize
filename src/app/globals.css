@@ -591,6 +591,9 @@ textarea {
   border-radius: 0.65rem;
   padding: 0.7rem 0.85rem;
 }
+.account-password-form .account-secret-input input {
+  padding-inline-end: 3rem;
+}
 .account-error {
   color: light-dark(#a33029, var(--dark-danger-text));
 }

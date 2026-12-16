@@ -388,6 +388,20 @@ export type Database = {
           Args: { p_request_id: string; p_data: Json };
           Returns: string;
         };
+        stock_board_snapshot: { Args: Record<string, never>; Returns: Json };
+        stock_board_history: { Args: { p_lot_id: string }; Returns: Json };
+        move_stock_board: {
+          Args: {
+            p_request_id: string;
+            p_lot_id: string;
+            p_production_id: string | null;
+            p_from_stage: number;
+            p_to_stage: number;
+            p_expected_quantity: number | null;
+            p_output: Json;
+          };
+          Returns: string;
+        };
         receipt_quality_photo: {
           Args: { p_lot_id: string };
           Returns: string | null;

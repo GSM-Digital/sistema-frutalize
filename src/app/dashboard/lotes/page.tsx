@@ -11,7 +11,9 @@ import {
   Panel,
 } from "@/components/inventory/ui";
 import { LotsTable } from "@/components/inventory/lots-table";
-import type { PreparationSnapshot } from "@/lib/preparation/types";
+import { StockBoard } from "@/components/inventory/stock-board";
+import { stockBoardOptions } from "@/lib/inventory/queries";
+import type { StockBoardData } from "@/lib/inventory/stock-board";
 export const instant = false;
 export default async function LotsPage({
   searchParams,
@@ -21,6 +23,37 @@ export default async function LotsPage({
   const access = await getAccess();
   if (access.status !== "ready") return null;
   const search = await searchParams;
+  const showBalances =
+    search.visualizacao === "saldos" ||
+    Boolean(search.q || search.validade || search.zerados || search.pagina);
+  if (!showBalances) {
+    const [board, catalog] = await Promise.all([
+      access.supabase.rpc("stock_board_snapshot"),
+      stockBoardOptions(access.supabase).catch(() => null),
+    ]);
+    if (board.error || !board.data || !catalog) return <DataNotice />;
+    return (
+      <>
+        <PageHeading title="Estoque">
+          <Link
+            className="btn btn-secondary"
+            href="/dashboard/lotes?visualizacao=saldos"
+          >
+            Ver todos os saldos
+          </Link>
+          <Link className="btn btn-primary" href="/dashboard/recebimentos/novo">
+            ＋ Novo recebimento
+          </Link>
+        </PageHeading>
+        <StockBoard
+          data={board.data as unknown as StockBoardData}
+          today={businessDate()}
+          products={catalog.products}
+          freezers={catalog.freezers}
+        />
+      </>
+    );
+  }
   const { q, page, from, to, pattern } = listParams(search);
   const today = businessDate();
   const expiry =
@@ -42,20 +75,8 @@ export default async function LotsPage({
       .gte("expires_on", today)
       .lte("expires_on", addDays(today, 30));
   if (expiry === "vencidos") query = query.lt("expires_on", today);
-  const [{ data, error, count }, preparation] = await Promise.all([
-    query,
-    access.supabase.rpc("preparation_snapshot"),
-  ]);
-  if (error || preparation.error) return <DataNotice />;
-  const preparationData = preparation.data as unknown as PreparationSnapshot;
-  const guidedProducts = new Set(
-    preparationData.guides
-      .filter((guide) => guide.status === "approved")
-      .map((guide) => guide.productId),
-  );
-  const needsPreparation = preparationData.rawLots
-    .filter((lot) => guidedProducts.has(lot.productId))
-    .map((lot) => lot.id);
+  const { data, error, count } = await query;
+  if (error) return <DataNotice />;
   return (
     <>
       <PageHeading
@@ -63,6 +84,9 @@ export default async function LotsPage({
         description="Saldos por tamanho/embalagem e local. Os lotes com menor validade aparecem primeiro."
       >
         <div className="flex flex-wrap gap-2">
+          <Link className="btn btn-secondary" href="/dashboard/lotes">
+            Voltar ao quadro
+          </Link>
           <Link className="btn btn-secondary" href="/dashboard/movimentacoes">
             Ver movimentações
           </Link>
@@ -78,9 +102,15 @@ export default async function LotsPage({
         <FilterForm
           action="/dashboard/lotes"
           label="Filtrar lotes"
-          values={{ q, validade: expiry, zerados: includeEmpty ? "1" : "" }}
+          values={{
+            visualizacao: "saldos",
+            q,
+            validade: expiry,
+            zerados: includeEmpty ? "1" : "",
+          }}
           page={page}
         >
+          <input type="hidden" name="visualizacao" value="saldos" />
           <div className="filter-search">
             <label htmlFor="lot-search" className="sr-only">
               Buscar item, SKU, lote, fornecedor ou local
@@ -116,7 +146,7 @@ export default async function LotsPage({
           {(q || expiry || includeEmpty) && (
             <Link
               className="filter-clear text-link text-sm"
-              href="/dashboard/lotes"
+              href="/dashboard/lotes?visualizacao=saldos"
             >
               Limpar
             </Link>
@@ -127,7 +157,6 @@ export default async function LotsPage({
             key={`${q}:${page}:${expiry}:${includeEmpty}`}
             lots={data}
             today={today}
-            needsPreparation={needsPreparation}
           />
         ) : (
           <EmptyState

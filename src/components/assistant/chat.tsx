@@ -28,6 +28,7 @@ import {
   resolveType,
   validateAttachments,
 } from "@/lib/attachments";
+import { productionTerminalPaused } from "@/lib/production/status";
 import { formatDuration } from "@/lib/voice";
 import { PersonalReminders, type ReminderPanel } from "./personal-reminders";
 import { ReplyMarkdown } from "./reply-markdown";
@@ -120,14 +121,26 @@ const actionLabels = {
   failed: "Falhou",
 };
 
-function ActionCard({ action }: { action: AgentAction }) {
+function ActionCard({
+  action,
+  isAdmin,
+}: {
+  action: AgentAction;
+  isAdmin: boolean;
+}) {
   const [current, setCurrent] = useState(action);
   const [pin, setPin] = useState("");
   const [busy, setBusy] = useState(false);
   const resolving = useRef(false);
+  const paused = current.card.needsPin && productionTerminalPaused;
 
   async function resolve(verb: "confirm" | "cancel") {
-    if (!current.actionId || resolving.current) return;
+    if (
+      !current.actionId ||
+      resolving.current ||
+      (paused && verb === "confirm")
+    )
+      return;
     resolving.current = true;
     setBusy(true);
     const result =
@@ -155,7 +168,9 @@ function ActionCard({ action }: { action: AgentAction }) {
         ))}
       </dl>
       <p className="text-sm font-medium" aria-live="polite">
-        {actionLabels[current.status]}
+        {paused && current.status === "pending"
+          ? "Preparo pelo Assistente em pausa"
+          : actionLabels[current.status]}
       </p>
       {current.error && (
         <p className="mt-2 text-sm text-danger" role="alert">
@@ -170,7 +185,12 @@ function ActionCard({ action }: { action: AgentAction }) {
             void resolve("confirm");
           }}
         >
-          {current.card.needsPin && (
+          {paused && isAdmin && (
+            <Link href="/dashboard/lotes" className="btn btn-primary">
+              Abrir estoque
+            </Link>
+          )}
+          {current.card.needsPin && !paused && (
             <label className="grid gap-1 text-sm">
               PIN do operador
               <input
@@ -188,9 +208,11 @@ function ActionCard({ action }: { action: AgentAction }) {
               />
             </label>
           )}
-          <button className="btn btn-primary" disabled={busy} type="submit">
-            Confirmar
-          </button>
+          {!paused && (
+            <button className="btn btn-primary" disabled={busy} type="submit">
+              Confirmar
+            </button>
+          )}
           <button
             className="btn btn-secondary"
             disabled={busy}
@@ -773,7 +795,11 @@ export function AssistantChat({
                         action.repositoryProof ? (
                           <CodeDraftCard key={action.key} action={action} />
                         ) : (
-                          <ActionCard key={action.key} action={action} />
+                          <ActionCard
+                            key={action.key}
+                            action={action}
+                            isAdmin={isAdmin}
+                          />
                         ),
                       )}
                       {turn.reminders?.map(({ key, id, draft: reminder }) => (

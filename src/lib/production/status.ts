@@ -1,3 +1,5 @@
+export const productionTerminalPaused = true;
+
 const labels: Record<string, string> = {
   preparing: "Em preparação",
   configured: "Configurada",

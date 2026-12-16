@@ -65,3 +65,42 @@ export async function catalogOptions(
     ]);
   return { categories, products, variants, suppliers, locations };
 }
+
+export async function stockBoardOptions(client: SupabaseClient<Database>) {
+  const [variants, locations] = await Promise.all([
+    readAll((from, to) =>
+      client
+        .from("inventory_variants")
+        .select("id, name, product_name, is_default, has_variants")
+        .ilike("category_name", "polpas prontas")
+        .eq("active", true)
+        .eq("product_active", true)
+        .eq("category_active", true)
+        .order("product_name")
+        .order("name")
+        .order("id")
+        .range(from, to),
+    ),
+    readAll((from, to) =>
+      client
+        .from("storage_locations")
+        .select("id, name")
+        .eq("active", true)
+        .ilike("name", "freezer %")
+        .order("name")
+        .order("id")
+        .range(from, to),
+    ),
+  ]);
+  return {
+    products: variants
+      .filter((variant) => variant.has_variants !== variant.is_default)
+      .map((variant) => ({
+        id: variant.id,
+        name: variant.is_default
+          ? variant.product_name
+          : `${variant.product_name} · ${variant.name}`,
+      })),
+    freezers: locations,
+  };
+}

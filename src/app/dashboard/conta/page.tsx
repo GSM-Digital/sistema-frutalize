@@ -286,14 +286,6 @@ export default async function AccountPage({
                     <dd>{member.phone || "Não informado"}</dd>
                   </div>
                   <div>
-                    <dt>PIN operacional</dt>
-                    <dd>
-                      {member.pin_configured
-                        ? "Configurado"
-                        : "Não configurado"}
-                    </dd>
-                  </div>
-                  <div>
                     <dt>Cadastro</dt>
                     <dd>
                       {new Intl.DateTimeFormat("pt-BR", {

@@ -6,6 +6,8 @@
  * apenas regras de comportamento e descrições de processo sem dados pessoais,
  * societários ou comerciais. O conteúdo sensível continua no cérebro privado.
  */
+import { productionTerminalPaused } from "../../production/status";
+
 export const knowledgeTopics = {
   regras_do_agente: {
     title: "Regras para agentes da Frutalize",
@@ -41,11 +43,17 @@ export const knowledgeTopics = {
   preparo_de_frutas: {
     title: "Preparo de frutas",
     source: "sistema-frutalize/docs/Preparo_de_Frutas.md",
-    body: [
-      "O preparo acontece entre o recebimento e a despolpa. Iniciar reserva a quantidade do lote; concluir cria um lote por balde, ligado ao lote de origem; a parte não preparada volta ao lote.",
-      "Toda ação de preparo exige o PIN individual do operador. O PIN é digitado somente na tela de confirmação do sistema. Nunca peça, aceite ou repita PIN na conversa.",
-      "A fruta precisa de guia aprovado para iniciar preparo. Pesos dos baldes só devem ser informados se medidos.",
-    ],
+    body: productionTerminalPaused
+      ? [
+          "No quadro de Estoque, envie a fruta para Preparação e depois para Aguardando produção. As mudanças usam a sessão atual e aparecem no histórico do lote.",
+          "Iniciar a produção consome o saldo do lote. A conclusão registra a quantidade real de polpa pronta, a validade e o freezer.",
+          "Técnica de preparo e parâmetros sanitários seguem os procedimentos aprovados da fábrica.",
+        ]
+      : [
+          "O preparo acontece entre o recebimento e a despolpa. Iniciar reserva a quantidade do lote; concluir cria um lote por balde, ligado ao lote de origem; a parte não preparada volta ao lote.",
+          "Toda ação de preparo exige o PIN individual do operador. O PIN é digitado somente na tela de confirmação do sistema. Nunca peça, aceite ou repita PIN na conversa.",
+          "A fruta precisa de guia aprovado para iniciar preparo. Pesos dos baldes só devem ser informados se medidos.",
+        ],
   },
   sistema_e_limites: {
     title: "O que o sistema faz e seus limites",

@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
 import { removeSelectedLots } from "@/app/dashboard/inventory-actions";
 import { quantity, shortDate } from "@/lib/inventory/format";
-import { isFruitCategory, type InventoryLot } from "@/lib/inventory/types";
+import type { InventoryLot } from "@/lib/inventory/types";
 
 function LotBadge({ lot, today }: { lot: InventoryLot; today: string }) {
   if (lot.origin === "preparation" && lot.quantity > 0)
@@ -19,11 +19,9 @@ function LotBadge({ lot, today }: { lot: InventoryLot; today: string }) {
 export function LotsTable({
   lots,
   today,
-  needsPreparation = [],
 }: {
   lots: InventoryLot[];
   today: string;
-  needsPreparation?: string[];
 }) {
   const router = useRouter();
   const [selectionMode, setSelectionMode] = useState(false);
@@ -39,16 +37,6 @@ export function LotsTable({
   const selected = lots.filter(
     (lot) => selectedIds.includes(lot.id) && lot.quantity > 0,
   );
-  const eligibleForProduction =
-    selected.length > 0 &&
-    selected.every(
-      (lot) =>
-        isFruitCategory(lot.category_name) &&
-        !needsPreparation.includes(lot.id) &&
-        (!lot.expires_on || lot.expires_on >= today) &&
-        lot.product_name === selected[0].product_name,
-    );
-
   function toggleSelectionMode() {
     if (busy) return;
     if (selectionMode) {
@@ -158,18 +146,6 @@ export function LotsTable({
         <div className="lots-bulk-actions">
           <button
             type="button"
-            className="btn btn-primary"
-            disabled={busy || !eligibleForProduction}
-            onClick={() =>
-              router.push(
-                `/dashboard/producao/nova?lotes=${selected.map((lot) => lot.id).join(",")}`,
-              )
-            }
-          >
-            Enviar à produção
-          </button>
-          <button
-            type="button"
             className="btn lots-remove-button"
             disabled={busy}
             onClick={() => setConfirmRemove(true)}
@@ -187,13 +163,6 @@ export function LotsTable({
           >
             Limpar seleção
           </button>
-          {!eligibleForProduction && (
-            <p className="lots-bulk-hint">
-              {selected.some((lot) => needsPreparation.includes(lot.id))
-                ? "Esta fruta precisa passar pelo preparo antes da despolpa."
-                : "Escolha lotes da mesma fruta, com saldo. A data de validade é opcional. Lotes vencidos ficam bloqueados."}
-            </p>
-          )}
         </div>
       )}
       {selectionMode && confirmRemove && (

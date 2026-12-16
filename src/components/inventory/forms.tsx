@@ -1658,13 +1658,11 @@ export function MovementForm({
   requestId,
   now,
   today,
-  needsPreparation = false,
 }: {
   lot: InventoryLot;
   requestId: string;
   now: string;
   today: string;
-  needsPreparation?: boolean;
 }) {
   const { state, action, pending, operationId } = useStockAction(
     registerLotOperation,
@@ -1672,13 +1670,11 @@ export function MovementForm({
   );
   const v = (key: string, fallback = "") => state.values?.[key] ?? fallback;
   const canDispatch = !lot.expires_on || lot.expires_on >= today;
-  const canProduce =
-    canDispatch && isFruitCategory(lot.category_name) && !needsPreparation;
-  const [kind, setKind] = useState<LotOperation>(
-    v(
-      "kind",
-      canProduce ? "production" : canDispatch ? "external_dispatch" : "loss",
-    ) as LotOperation,
+  const [kind, setKind] = useState<Exclude<LotOperation, "production">>(
+    v("kind", canDispatch ? "external_dispatch" : "loss") as Exclude<
+      LotOperation,
+      "production"
+    >,
   );
   return (
     <form
@@ -1699,20 +1695,14 @@ export function MovementForm({
             label="Tipo"
             name="kind"
             value={kind}
-            onChange={(value) => setKind(value as LotOperation)}
+            onChange={(value) =>
+              setKind(value as Exclude<LotOperation, "production">)
+            }
           >
-            {Object.entries(lotOperations).map(([value, label]) => (
-              <option
-                key={value}
-                value={value}
-                disabled={
-                  (!canDispatch && value !== "loss") ||
-                  (value === "production" && !canProduce)
-                }
-              >
-                {label}
-              </option>
-            ))}
+            <option value="external_dispatch" disabled={!canDispatch}>
+              {lotOperations.external_dispatch}
+            </option>
+            <option value="loss">{lotOperations.loss}</option>
           </Field>
           <Field
             label={`Quantidade (${lot.unit})`}
@@ -1759,19 +1749,11 @@ export function MovementForm({
           Este lote está vencido e só pode registrar perda ou descarte.
         </p>
       )}
-      {canDispatch && !canProduce && (
-        <p className="muted text-sm">
-          Este lote está na categoria {lot.category_name}. Somente lotes de
-          frutas podem iniciar uma produção de polpa.
-        </p>
-      )}
       <Result state={state} />
       <SaveButton pending={pending} disabled={lot.quantity === 0}>
-        {kind === "production"
-          ? "Enviar para produção"
-          : kind === "external_dispatch"
-            ? "Registrar saída externa"
-            : "Registrar perda / descarte"}
+        {kind === "external_dispatch"
+          ? "Registrar saída externa"
+          : "Registrar perda / descarte"}
       </SaveButton>
     </form>
   );

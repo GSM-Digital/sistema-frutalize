@@ -212,6 +212,247 @@ test("operations: migration replay, atomic business rules and authorization", as
   ]);
 
   await t.test(
+    "o quadro rastreia cada etapa, consome a fruta uma vez e registra a polpa no freezer",
+    async (boardTest) => {
+      boardTest.after(async () => {
+        await db.exec("reset role");
+        await db.query(
+          "update staff_members set onboarding_completed_at = null where user_id in ($1, $2)",
+          [admin, approver],
+        );
+        await user(admin);
+      });
+      await user(admin);
+      await assert.rejects(
+        () => db.query("select stock_board_snapshot()"),
+        /Acesso não autorizado/,
+      );
+      await db.exec("reset role");
+      await db.query(
+        "update staff_members set onboarding_completed_at = now() where user_id in ($1, $2)",
+        [admin, approver],
+      );
+      await user(admin);
+      const boardReceipt = await scalar("select receive_delivery($1,$2)", [
+        randomUUID(),
+        JSON.stringify({
+          supplier_id: supplier,
+          reference: "NF-QUADRO",
+          received_at: new Date(Date.now() - 60000).toISOString(),
+          items: [
+            {
+              variant_id: variant,
+              location_id: location,
+              quantity: 3,
+              unit: "un",
+              total_cost: 12,
+              expires_on: tomorrow,
+              expiry_source: "supplier",
+              inspection_notes: "Conferência do quadro",
+            },
+          ],
+        }),
+      ]);
+      const source = await scalar("select id from lots where receipt_id=$1", [
+        boardReceipt,
+      ]);
+      const pulpCategory = await scalar(
+        "select id from categories where name='Polpas prontas'",
+      );
+      const pulpProduct = await save("products", {
+        name: "Polpa sintética do quadro",
+        category_id: pulpCategory,
+        requires_expiry: true,
+        has_variants: true,
+      });
+      const pulpVariant = await save("variants", {
+        name: "Pacote",
+        product_id: pulpProduct,
+        sku: "BOARD-PULP",
+      });
+
+      type Card = {
+        id: string;
+        stage: number;
+        quantity: number;
+        history_lot_id: string;
+      };
+      const board = () =>
+        scalar<{
+          cards: Card[];
+          stats: { stage: number; samples: number; average_seconds: number }[];
+        }>("select stock_board_snapshot()");
+      const move = (
+        from: number,
+        to: number,
+        {
+          id = randomUUID(),
+          run = null,
+          expected = null,
+          output = null,
+        }: {
+          id?: string;
+          run?: string | null;
+          expected?: number | null;
+          output?: object | null;
+        } = {},
+      ) =>
+        scalar(
+          "select move_stock_board($1,$2,$3,$4::smallint,$5::smallint,$6,$7)",
+          [
+            id,
+            source,
+            run,
+            from,
+            to,
+            expected,
+            output && JSON.stringify(output),
+          ],
+        );
+      const raw = async () =>
+        (await board()).cards.find((card) => card.id === source);
+      assert.equal((await raw())?.stage, 1);
+
+      await user(collaborator);
+      await assert.rejects(board, /Acesso não autorizado/);
+      await assert.rejects(() => move(1, 2), /Acesso não autorizado/);
+      await user(null);
+      await assert.rejects(board);
+      await user(admin);
+      await assert.rejects(() => move(1, 3), /etapa anterior ou a próxima/);
+      const prepCommand = randomUUID();
+      assert.equal(await move(1, 2, { id: prepCommand }), source);
+      assert.equal(await move(1, 2, { id: prepCommand }), source);
+      await assert.rejects(
+        () => move(2, 3, { id: prepCommand }),
+        /já foi registrada/,
+      );
+      assert.equal((await raw())?.quantity, 3);
+      await user(approver);
+      await move(2, 3);
+      assert.equal((await raw())?.stage, 3);
+      await assert.rejects(() => move(3, 4, { expected: 2 }), /saldo mudou/);
+      const startCommand = randomUUID();
+      const run = await move(3, 4, { id: startCommand, expected: 3 });
+      assert.equal(await move(3, 4, { id: startCommand, expected: 3 }), run);
+      assert.equal(await raw(), undefined);
+      assert.equal(
+        (await board()).cards.find((card) => card.id === run)?.stage,
+        4,
+      );
+      assert.equal(
+        await scalar("select quantity::int from lots where id=$1", [source]),
+        0,
+      );
+
+      const output = {
+        variant_id: pulpVariant,
+        location_id: location,
+        quantity: 7,
+        unit: "pct",
+        expires_on: tomorrow,
+      };
+      await assert.rejects(
+        () => move(4, 5, { run, output: { ...output, variant_id: variant } }),
+        /Polpas prontas/,
+      );
+      assert.equal(
+        (await board()).cards.find((card) => card.id === run)?.stage,
+        4,
+      );
+      const finishCommand = randomUUID();
+      const finished = await move(4, 5, { id: finishCommand, run, output });
+      assert.equal(
+        await move(4, 5, { id: finishCommand, run, output }),
+        finished,
+      );
+      await assert.rejects(
+        () =>
+          move(4, 5, {
+            id: finishCommand,
+            run,
+            output: { ...output, quantity: 8 },
+          }),
+        /já foi registrada/,
+      );
+      const after = await board();
+      const finalCard = after.cards.find((card) => card.id === finished);
+      assert.equal(finalCard?.stage, 5);
+      assert.equal(finalCard?.quantity, 7);
+      assert.equal(finalCard?.history_lot_id, source);
+      assert.equal(
+        after.cards.some((card) => card.id === run),
+        false,
+      );
+      assert.deepEqual(
+        after.stats.map((stat) => stat.stage).sort(),
+        [1, 2, 3, 4],
+      );
+      assert.ok(
+        after.stats.every(
+          (stat) => stat.samples === 1 && stat.average_seconds >= 0,
+        ),
+      );
+      const history = await scalar<
+        {
+          from_stage: number | null;
+          to_stage: number | null;
+          actor_name: string;
+          seconds: number | null;
+        }[]
+      >("select stock_board_history($1)", [finished]);
+      assert.deepEqual(
+        history.map((event) => [event.from_stage, event.to_stage]),
+        [
+          [4, 5],
+          [3, 4],
+          [2, 3],
+          [1, 2],
+          [null, 1],
+        ],
+      );
+      assert.deepEqual(
+        history.map((event) => event.actor_name),
+        [
+          "Aprovador Teste",
+          "Aprovador Teste",
+          "Aprovador Teste",
+          "Admin Teste",
+          "Admin Teste",
+        ],
+      );
+      assert.ok(
+        history
+          .slice(0, 4)
+          .every((event) => event.seconds !== null && event.seconds >= 0),
+      );
+      await assert.rejects(() =>
+        db.query("delete from private.stock_board_events"),
+      );
+      await db.query("select move_stock($1,$2,'loss',7,'',now())", [
+        randomUUID(),
+        finished,
+      ]);
+      const afterExit = await board();
+      assert.ok(
+        afterExit.stats.some((stat) => stat.stage === 5 && stat.samples === 1),
+      );
+      const exits = await scalar<typeof history>(
+        "select stock_board_history($1)",
+        [finished],
+      );
+      assert.equal(exits[0].from_stage, 5);
+      assert.equal(exits[0].to_stage, null);
+      assert.equal(exits[0].actor_name, "Aprovador Teste");
+      assert.equal(
+        afterExit.cards.some((card) => card.id === finished),
+        false,
+      );
+      await user(admin);
+    },
+  );
+
+  await t.test(
     "receiving photos are required per item, private and committed with their lots",
     async () => {
       const request = randomUUID();

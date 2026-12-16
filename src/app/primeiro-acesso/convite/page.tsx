@@ -25,7 +25,7 @@ export default async function InviteLanding({
               <h2 className="text-lg font-semibold">Você recebeu um convite</h2>
               <p>
                 Oi, eu sou a {name}. Vou guiar você pelo cadastro e pela criação
-                da sua senha e do PIN do terminal.
+                da sua senha.
               </p>
             </>
           ) : (

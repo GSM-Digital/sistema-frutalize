@@ -183,27 +183,3 @@ export async function saveMemberPassword(form: FormData) {
   }
   done(id, "Senha de acesso redefinida.");
 }
-
-export async function saveMemberPin(form: FormData) {
-  const id = await target(form);
-  const pin = form.get("pin");
-  if (
-    typeof pin !== "string" ||
-    !/^\d{4}$/.test(pin) ||
-    pin !== form.get("confirmation")
-  )
-    return fail(id, "Informe e confirme um PIN de quatro números.");
-  const { supabase } = await requireStaff();
-  const { error } = await supabase.rpc("admin_set_production_pin", {
-    p_user_id: id,
-    p_pin: pin,
-  });
-  if (error)
-    fail(
-      id,
-      error.message.includes("já pertence")
-        ? "Este PIN já pertence a outro colaborador."
-        : "Não foi possível definir o PIN.",
-    );
-  done(id, "PIN operacional redefinido.");
-}

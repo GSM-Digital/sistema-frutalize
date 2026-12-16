@@ -29,30 +29,15 @@ const credentialQuestions = [
     label: "Senha",
     prompt: "Crie a senha que você vai usar para entrar.",
     help: onboardingPasswordHelp,
-    secret: "password",
+    secret: true,
     maxLength: 128,
   },
   {
     field: "confirmation",
     label: "Confirme a senha",
     prompt: "Digite a mesma senha mais uma vez.",
-    secret: "password",
+    secret: true,
     maxLength: 128,
-  },
-  {
-    field: "pin",
-    label: "PIN",
-    prompt: "Escolha um PIN de quatro números.",
-    help: "Você vai usá-lo nos terminais de produção e preparo.",
-    secret: "pin",
-    maxLength: 4,
-  },
-  {
-    field: "pin_confirmation",
-    label: "Confirme o PIN",
-    prompt: "Digite o mesmo PIN mais uma vez.",
-    secret: "pin",
-    maxLength: 4,
   },
 ] as const;
 
@@ -64,8 +49,6 @@ const autocomplete = {
   birth_date: "bday",
   password: "new-password",
   confirmation: "new-password",
-  pin: "off",
-  pin_confirmation: "off",
 };
 
 export function OnboardingWizard({
@@ -87,8 +70,6 @@ export function OnboardingWizard({
     ...defaultOnboardingProfile(invitedName),
     password: "",
     confirmation: "",
-    pin: "",
-    pin_confirmation: "",
   }));
   const [step, setStep] = useState(0);
   const [error, setError] = useState("");
@@ -102,7 +83,6 @@ export function OnboardingWizard({
   const question = questions[step];
   const { field: answerKey } = question;
   const isSecret = "secret" in question;
-  const isPin = isSecret && question.secret === "pin";
   const isLast = step === questions.length - 1;
   const message =
     error ||
@@ -176,10 +156,6 @@ export function OnboardingWizard({
         return value === answers.password
           ? null
           : "As senhas estão diferentes.";
-      case "pin":
-        return /^\d{4}$/.test(value) ? null : "O PIN deve ter quatro números.";
-      case "pin_confirmation":
-        return value === answers.pin ? null : "Os PINs estão diferentes.";
       default:
         return validateOnboardingAnswer(answerKey, value);
     }
@@ -313,7 +289,6 @@ export function OnboardingWizard({
                     ? "tel"
                     : "text"
             }
-            inputMode={isPin ? "numeric" : undefined}
             enterKeyHint={isLast ? "done" : "next"}
             placeholder={
               answerKey === "birth_date" ? undefined : question.label

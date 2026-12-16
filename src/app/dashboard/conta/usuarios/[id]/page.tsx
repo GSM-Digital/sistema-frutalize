@@ -10,7 +10,6 @@ import {
   saveMemberEmail,
   saveMemberPassword,
   saveMemberPhone,
-  saveMemberPin,
   saveMemberProfile,
   setMemberActive,
 } from "../actions";
@@ -69,10 +68,6 @@ export default async function UserAccountPage({
           <div>
             <dt>Acesso</dt>
             <dd>{user.active ? "Ativo" : "Bloqueado"}</dd>
-          </div>
-          <div>
-            <dt>PIN operacional</dt>
-            <dd>{user.pin_configured ? "Configurado" : "Não configurado"}</dd>
           </div>
           {onboarding && (
             <div>
@@ -219,39 +214,6 @@ export default async function UserAccountPage({
             Mínimo de 8 caracteres, com maiúscula, minúscula, número e símbolo.
           </p>
           <SubmitButton>Redefinir senha de acesso</SubmitButton>
-        </form>
-        <form
-          action={saveMemberPin}
-          className="account-password-form account-section-divider"
-        >
-          <input type="hidden" name="user_id" value={user.id} />
-          <label>
-            Novo PIN operacional
-            <input
-              name="pin"
-              type="password"
-              inputMode="numeric"
-              pattern="[0-9]{4}"
-              minLength={4}
-              maxLength={4}
-              autoComplete="new-password"
-              required
-            />
-          </label>
-          <label>
-            Confirme o PIN
-            <input
-              name="confirmation"
-              type="password"
-              inputMode="numeric"
-              pattern="[0-9]{4}"
-              minLength={4}
-              maxLength={4}
-              autoComplete="new-password"
-              required
-            />
-          </label>
-          <SubmitButton>Redefinir PIN de quatro dígitos</SubmitButton>
         </form>
       </section>
     </div>

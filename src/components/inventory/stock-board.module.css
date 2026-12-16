@@ -1,0 +1,256 @@
+.board {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(13rem, 1fr);
+  align-items: start;
+  gap: 0.8rem;
+  width: 100%;
+  overflow-x: auto;
+  padding: 0.15rem 0.15rem 0.85rem;
+  scroll-snap-type: x proximity;
+}
+
+.feedback {
+  color: var(--brand-dark);
+  font-size: 0.875rem;
+}
+
+.feedback:not(:empty) {
+  margin-bottom: 0.75rem;
+}
+
+.column {
+  --stage-accent: light-dark(#507d52, #8cc297);
+  background: color-mix(in srgb, var(--surface) 82%, var(--stage-accent));
+  border: 1px solid var(--line);
+  border-top: 3px solid var(--stage-accent);
+  border-radius: 0.9rem;
+  min-height: 18rem;
+  padding: 0.75rem;
+  scroll-snap-align: start;
+  scroll-margin-inline: 0.15rem;
+}
+
+.column[data-stage="2"] {
+  --stage-accent: light-dark(#a06d2d, #dcb477);
+}
+
+.column[data-stage="3"] {
+  --stage-accent: light-dark(#956999, #c7a6cc);
+}
+
+.column[data-stage="4"] {
+  --stage-accent: light-dark(#6174ae, #a6b9ed);
+}
+
+.column[data-stage="5"] {
+  --stage-accent: light-dark(#408b91, #89cbd1);
+}
+
+.column[data-drop] {
+  outline: 2px solid var(--stage-accent);
+  outline-offset: -3px;
+}
+
+.columnHeader {
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.15rem 0.05rem 0.8rem;
+}
+
+.columnHeader > div,
+.cardTop,
+.cardFooter {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.columnHeader h2 {
+  font-size: 1rem;
+  font-weight: 750;
+  line-height: 1.25;
+}
+
+.columnHeader p,
+.cardInfo,
+.cardFooter,
+.cardTop a span,
+.empty {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.count {
+  display: inline-grid;
+  place-items: center;
+  background: var(--surface);
+  border-radius: 5rem;
+  min-width: 1.6rem;
+  padding-inline: 0.35rem;
+  line-height: 1.6rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.cards {
+  display: grid;
+  gap: 0.65rem;
+}
+
+.card {
+  display: grid;
+  gap: 0.65rem;
+  padding: 0.75rem;
+  min-width: 0;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+}
+
+.cardTop a {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.3;
+}
+
+.cardTop a:hover strong {
+  text-decoration: underline;
+}
+
+.grip {
+  cursor: grab;
+  font-size: 1.15rem;
+  color: var(--muted);
+  line-height: 1;
+}
+
+.cardInfo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.2rem 0.55rem;
+}
+
+.cardInfo strong {
+  color: var(--brand-dark);
+}
+
+.cardFooter {
+  align-items: center;
+  flex-wrap: wrap;
+  padding-top: 0.55rem;
+  border-top: 1px solid var(--line);
+}
+
+.cardFooter a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  min-height: 1.8rem;
+}
+
+.card :global(.btn) {
+  width: 100%;
+  min-height: 2.4rem;
+  padding: 0.35rem 0.5rem;
+  font-size: 0.78rem;
+}
+
+.back {
+  min-height: 1.8rem;
+  justify-self: start;
+  color: var(--brand-dark);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.back:hover {
+  text-decoration: underline;
+}
+
+.empty {
+  padding: 0.8rem;
+  border: 1px dashed var(--line);
+  border-radius: 0.65rem;
+}
+
+.dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(31rem, calc(100% - 1.5rem));
+  max-height: calc(100dvh - 1.5rem);
+  overflow: auto;
+  padding: 1.25rem;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: var(--surface);
+  color: inherit;
+}
+
+.dialog::backdrop {
+  background: rgb(13 30 20 / 55%);
+}
+
+.dialog form,
+.dialog fieldset,
+.fields,
+.dialog label {
+  display: grid;
+  min-width: 0;
+  gap: 0.6rem;
+}
+
+.dialog label {
+  gap: 0.35rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.dialog label :is(input, select, textarea) {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.dialog h2 {
+  font-size: 1.3rem;
+  font-weight: 750;
+}
+
+.dialog footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.55rem;
+  margin-top: 0.35rem;
+}
+
+.fields {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (max-width: 600px) {
+  .board {
+    grid-auto-columns: minmax(min(76vw, 18rem), 1fr);
+  }
+
+  .card :global(.btn),
+  .back {
+    min-height: 2.75rem;
+  }
+
+  .grip {
+    display: none;
+  }
+}
+
+@media (max-width: 360px) {
+  .fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -81,27 +81,9 @@ export async function finishOnboarding(
   const password = checkedPassword(form);
   if (!password)
     return { error: "Confira a senha, a confirmação e os requisitos." };
-  const pin = form.get("pin");
-  if (
-    typeof pin !== "string" ||
-    !/^\d{4}$/.test(pin) ||
-    pin !== form.get("pin_confirmation")
-  )
-    return { error: "Informe e confirme um PIN de quatro números." };
-
   const provider = createAdminClient();
   if (!provider)
     return { error: "A configuração do primeiro acesso está indisponível." };
-  const { error: pinError } = await client.rpc("set_own_production_pin", {
-    p_pin: pin,
-  });
-  if (pinError)
-    return {
-      error: pinError.message.includes("já pertence")
-        ? "Esse PIN já é usado por outra pessoa. Escolha outros quatro números."
-        : "Não foi possível salvar o PIN. Tente novamente.",
-    };
-
   const profile = parsed.data;
   const name = `${profile.first_name} ${profile.last_name}`;
   const { error } = await savePendingOnboardingAuth(client.auth, password, {

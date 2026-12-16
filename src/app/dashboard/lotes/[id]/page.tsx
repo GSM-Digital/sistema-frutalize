@@ -1,5 +1,9 @@
 import Link from "next/link";
-import type { PreparationSnapshot } from "@/lib/preparation/types";
+import {
+  stockStageDuration,
+  stockStages,
+  type StockBoardEvent,
+} from "@/lib/inventory/stock-board";
 import { notFound } from "next/navigation";
 import { getAccess } from "@/lib/auth";
 import {
@@ -9,7 +13,7 @@ import {
   listParams,
 } from "@/lib/inventory/validation";
 import { dateTime, money, quantity, shortDate } from "@/lib/inventory/format";
-import type { SearchParams } from "@/lib/inventory/types";
+import { isFruitCategory, type SearchParams } from "@/lib/inventory/types";
 import { MovementForm } from "@/components/inventory/forms";
 import {
   DataNotice,
@@ -33,7 +37,7 @@ export default async function LotPage({
   if (access.status !== "ready") return null;
   const search = await searchParams;
   const { page, from, to } = listParams(search);
-  const [lotResult, movements, preparation] = await Promise.all([
+  const [lotResult, movements, historyResult] = await Promise.all([
     access.supabase
       .from("inventory_lots")
       .select("*")
@@ -46,12 +50,12 @@ export default async function LotPage({
       .order("created_at", { ascending: false })
       .order("id")
       .range(from, to),
-    access.supabase.rpc("preparation_snapshot"),
+    access.supabase.rpc("stock_board_history", { p_lot_id: id }),
   ]);
-  if (lotResult.error || movements.error || preparation.error)
-    return <DataNotice />;
+  if (lotResult.error || movements.error) return <DataNotice />;
   if (!lotResult.data) notFound();
   const lot = lotResult.data;
+  const history = historyResult.data as unknown as StockBoardEvent[] | null;
   const receiptAudit =
     lot.origin === "supplier" && lot.receipt_id
       ? await access.supabase
@@ -68,17 +72,6 @@ export default async function LotPage({
       ? await access.supabase.rpc("receipt_quality_photo", { p_lot_id: id })
       : { data: null };
   const receivedBy = receiptAudit?.data?.actor_name?.trim() || "Não informado";
-  const preparationData = preparation.data as unknown as PreparationSnapshot;
-  const needsPreparation =
-    lot.origin === "supplier" &&
-    preparationData.rawLots.some(
-      (source) =>
-        source.id === lot.id &&
-        preparationData.guides.some(
-          (guide) =>
-            guide.productId === source.productId && guide.status === "approved",
-        ),
-    );
   const today = businessDate();
   const now = businessDateTime();
   const details = [
@@ -194,12 +187,16 @@ export default async function LotPage({
       </Panel>
       <Panel
         title="Movimentar este lote"
-        description="Envie para produção, registre uma saída externa ou dê baixa por perda."
+        description="Registre uma saída externa ou dê baixa por perda."
       >
         <div className="panel-inset">
-          {needsPreparation && (
+          {isFruitCategory(lot.category_name) && lot.quantity > 0 && (
             <p className="notice mb-4">
-              Esta fruta passa pelo preparo antes da despolpa.
+              Para preparar ou produzir, movimente este lote no{" "}
+              <Link className="text-link" href="/dashboard/lotes">
+                quadro de estoque
+              </Link>
+              .
             </p>
           )}
           <MovementForm
@@ -207,10 +204,57 @@ export default async function LotPage({
             requestId={crypto.randomUUID()}
             now={now}
             today={today}
-            needsPreparation={needsPreparation}
           />
         </div>
       </Panel>
+      {(Boolean(history?.length) || historyResult.error) && (
+        <div id="historico-do-quadro" className="scroll-mt-4">
+          <Panel title="Histórico do quadro">
+            {historyResult.error ? (
+              <p className="panel-inset muted text-sm">
+                Não foi possível consultar as mudanças de etapa.
+              </p>
+            ) : (
+              <ol className="panel-inset grid gap-4">
+                {history?.map((event) => (
+                  <li
+                    key={event.id}
+                    className="grid gap-1 border-b border-line pb-4 last:border-b-0 last:pb-0"
+                  >
+                    <strong>
+                      {event.to_stage === null
+                        ? "Saída do estoque congelado"
+                        : event.from_stage
+                          ? `${stockStages[event.from_stage]} → ${stockStages[event.to_stage]}`
+                          : `Entrada em ${stockStages[event.to_stage]}`}
+                    </strong>
+                    <p className="muted text-sm">
+                      {event.actor_name} · {dateTime(event.entered_at)}
+                    </p>
+                    {event.seconds !== null && event.from_stage && (
+                      <p className="muted text-sm">
+                        Tempo em{" "}
+                        {stockStages[event.from_stage].toLocaleLowerCase(
+                          "pt-BR",
+                        )}
+                        : {stockStageDuration(event.seconds)}
+                      </p>
+                    )}
+                    {event.output_lot_id && event.output_lot_id !== id && (
+                      <Link
+                        href={`/dashboard/lotes/${event.output_lot_id}`}
+                        className="text-link text-sm"
+                      >
+                        Ver lote de polpa pronta
+                      </Link>
+                    )}
+                  </li>
+                ))}
+              </ol>
+            )}
+          </Panel>
+        </div>
+      )}
       <Panel
         title="Histórico deste lote"
         description="A data operacional e a data real de cada registro são mantidas separadamente."

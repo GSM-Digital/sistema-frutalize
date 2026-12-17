@@ -16,11 +16,16 @@ import {
   type ProductionColumn,
   type StockBoardData,
 } from "@/lib/inventory/stock-board";
-import { units } from "@/lib/inventory/types";
+import { addDays, businessDate } from "@/lib/inventory/validation";
 import { stockItemsNavigationLink } from "@/lib/navigation";
 import styles from "./stock-board.module.css";
 
 type Choice = { id: string; name: string };
+type PulpPackaging = Choice & {
+  productId: string;
+  unitWeightKg: number | null;
+  shelfLifeDays: number | null;
+};
 
 const nextLabels = {
   2: "Concluir preparo",
@@ -73,12 +78,22 @@ export function StockBoard({
 }: {
   data: StockBoardData;
   today: string;
-  products: Choice[];
-  productsWithoutPackaging: Choice[];
+  products: PulpPackaging[];
+  productsWithoutPackaging: (Choice & { has_variants: boolean })[];
   freezers: Choice[];
   requestedOrder?: string;
 }) {
   const [clock, setClock] = useState(data.server_time);
+  const [packagingId, setPackagingId] = useState("");
+  const packaging = products.find(
+    (product) =>
+      product.id ===
+      (packagingId || (products.length === 1 ? products[0].id : "")),
+  );
+  const productionDate = businessDate(new Date(clock));
+  const automaticExpiry = packaging?.shelfLifeDays
+    ? addDays(productionDate, packaging.shelfLifeDays)
+    : null;
   const [message, setMessage] = useState<string | null>(null);
   const [dragging, setDragging] = useState<Dragged | null>(null);
   const [highlight, setHighlight] = useState<string | null>(null);
@@ -121,6 +136,7 @@ export function StockBoard({
     dialog.current?.close();
     editor.current?.close();
     setDialogMove(null);
+    setPackagingId("");
     setColumnEditor(null);
     setMessage(null);
   }
@@ -632,19 +648,27 @@ export function StockBoard({
                 {productsWithoutPackaging.length > 0 ? (
                   <div className="notice grid gap-2">
                     <p>
-                      Estas polpas usam tamanhos ou embalagens separados.
-                      Cadastre uma apresentação para disponibilizá-las na lista.
+                      Cadastre a embalagem e o peso por pacote das polpas
+                      abaixo.
                     </p>
-                    {productsWithoutPackaging.map(({ id, name }) => (
-                      <Link
-                        key={id}
-                        className="text-link"
-                        href={`/dashboard/cadastros/apresentacoes?novo=1&produto=${id}&ordem=${dialogMove.card.production_id}`}
-                        onClick={closeDialog}
-                      >
-                        Cadastrar tamanho ou embalagem de {name}
-                      </Link>
-                    ))}
+                    {productsWithoutPackaging.map(
+                      ({ id, name, has_variants }) => (
+                        <Link
+                          key={id}
+                          className="text-link"
+                          href={
+                            has_variants
+                              ? `/dashboard/cadastros/apresentacoes?novo=1&produto=${id}&ordem=${dialogMove.card.production_id}`
+                              : `${stockItemsNavigationLink.href}?editar=${id}&ordem=${dialogMove.card.production_id}`
+                          }
+                          onClick={closeDialog}
+                        >
+                          {has_variants
+                            ? `Cadastrar embalagem de ${name}`
+                            : `Ativar embalagens para ${name}`}
+                        </Link>
+                      ),
+                    )}
                   </div>
                 ) : !products.length ? (
                   <p className="notice">
@@ -671,13 +695,16 @@ export function StockBoard({
                   </p>
                 )}
                 <div className="field">
-                  <label htmlFor="board-variant_id">Polpa pronta</label>
+                  <label htmlFor="board-variant_id">
+                    Polpa pronta e embalagem
+                  </label>
                   <select
                     id="board-variant_id"
                     name="variant_id"
                     required
                     disabled={products.length === 0}
-                    defaultValue=""
+                    value={packaging?.id ?? ""}
+                    onChange={(event) => setPackagingId(event.target.value)}
                   >
                     <option value="" disabled>
                       {products.length
@@ -691,40 +718,27 @@ export function StockBoard({
                     ))}
                   </select>
                 </div>
+                {packaging && !packaging.unitWeightKg && (
+                  <p className="notice">
+                    Cadastre o peso por pacote desta embalagem.{" "}
+                    <Link
+                      className="text-link"
+                      href={`/dashboard/cadastros/apresentacoes?editar=${packaging.id}&ordem=${dialogMove.card.production_id}`}
+                      onClick={closeDialog}
+                    >
+                      Editar embalagem
+                    </Link>
+                  </p>
+                )}
                 <div className={styles.fields}>
                   <div className="field">
-                    <label htmlFor="board-quantity">Quantidade produzida</label>
+                    <label htmlFor="board-quantity">Pacotes produzidos</label>
                     <input
                       id="board-quantity"
                       name="quantity"
-                      inputMode="decimal"
-                      required
-                    />
-                  </div>
-                  <div className="field">
-                    <label htmlFor="board-unit">Unidade</label>
-                    <select
-                      id="board-unit"
-                      name="unit"
-                      defaultValue="kg"
-                      required
-                    >
-                      {Object.entries(units).map(([unit, label]) => (
-                        <option key={unit} value={unit}>
-                          {label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-                <div className={styles.fields}>
-                  <div className="field">
-                    <label htmlFor="board-expires_on">Validade</label>
-                    <input
-                      id="board-expires_on"
-                      name="expires_on"
-                      type="date"
-                      min={today}
+                      inputMode="numeric"
+                      pattern="[0-9]*[1-9][0-9]*"
+                      maxLength={9}
                       required
                     />
                   </div>
@@ -735,7 +749,7 @@ export function StockBoard({
                       name="location_id"
                       required
                       disabled={freezers.length === 0}
-                      defaultValue=""
+                      defaultValue={freezers.length === 1 ? freezers[0].id : ""}
                     >
                       <option value="" disabled>
                         {freezers.length
@@ -751,25 +765,57 @@ export function StockBoard({
                   </div>
                 </div>
                 <div className="field">
-                  <label htmlFor="board-net_weight_kg">
-                    Peso líquido em kg (opcional)
-                  </label>
-                  <input
-                    id="board-net_weight_kg"
-                    name="net_weight_kg"
-                    inputMode="decimal"
-                  />
+                  <label htmlFor="board-expires_on">Validade</label>
+                  {automaticExpiry ? (
+                    <input
+                      key="automatic"
+                      id="board-expires_on"
+                      value={shortDate(automaticExpiry)}
+                      readOnly
+                    />
+                  ) : (
+                    <input
+                      key={packaging?.productId ?? "choose-packaging"}
+                      id="board-expires_on"
+                      name="expires_on"
+                      type="date"
+                      min={productionDate}
+                      required
+                      disabled={!packaging}
+                      aria-describedby={
+                        packaging ? "board-expiry-hint" : undefined
+                      }
+                    />
+                  )}
+                  {packaging && !automaticExpiry && (
+                    <p id="board-expiry-hint">
+                      Informe a data aprovada para este lote ou{" "}
+                      <Link
+                        className="text-link"
+                        href={`${stockItemsNavigationLink.href}?editar=${packaging.productId}&ordem=${dialogMove.card.production_id}`}
+                        onClick={closeDialog}
+                      >
+                        cadastre o prazo de validade
+                      </Link>
+                      .
+                    </p>
+                  )}
                 </div>
-                <div className="field">
-                  <label htmlFor="board-notes">Observações (opcional)</label>
-                  <textarea
-                    id="board-notes"
-                    name="notes"
-                    rows={2}
-                    maxLength={1000}
-                    placeholder="Descreva brevemente."
-                  />
-                </div>
+                <details>
+                  <summary>Adicionar observação</summary>
+                  <div className="field mt-2">
+                    <label className="sr-only" htmlFor="board-notes">
+                      Observação
+                    </label>
+                    <textarea
+                      id="board-notes"
+                      name="notes"
+                      rows={2}
+                      maxLength={1000}
+                      placeholder="Descreva brevemente."
+                    />
+                  </div>
+                </details>
               </fieldset>
             )}
             {message && (
@@ -792,7 +838,7 @@ export function StockBoard({
                 disabled={
                   busy ||
                   (dialogMove.target?.stage === 5 &&
-                    (!products.length || !freezers.length))
+                    (!packaging?.unitWeightKg || !freezers.length))
                 }
               >
                 {busy

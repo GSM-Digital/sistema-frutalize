@@ -63,6 +63,23 @@ export function decimalField(
     );
   return value;
 }
+export function positiveIntegerField(
+  data: FormData,
+  key: string,
+  label: string,
+  max: number,
+  optional = false,
+) {
+  const raw = data.get(key);
+  if (optional && (raw === null || raw === "")) return null;
+  const value =
+    typeof raw === "string" && /^\d+$/.test(raw) ? Number(raw) : NaN;
+  if (!Number.isInteger(value) || value < 1 || value > max)
+    throw new ValidationError(
+      `${label}: informe um número inteiro positivo dentro do limite.`,
+    );
+  return value;
+}
 export function enumField<T extends string>(
   data: FormData,
   key: string,
@@ -138,6 +155,14 @@ export function catalogInput(entity: CatalogEntity, data: FormData): Json {
     values.category_id = uuidField(data, "category_id");
     values.requires_expiry = data.get("requires_expiry") === "true";
     values.has_variants = data.get("has_variants") === "true";
+    if (data.has("frozen_shelf_life_days"))
+      values.frozen_shelf_life_days = positiveIntegerField(
+        data,
+        "frozen_shelf_life_days",
+        "Prazo de validade",
+        32767,
+        true,
+      );
   }
   if (entity === "variants") {
     values.product_id = uuidField(data, "product_id");

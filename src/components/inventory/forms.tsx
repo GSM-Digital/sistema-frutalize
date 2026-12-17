@@ -12,6 +12,7 @@ import {
   saveCatalog,
 } from "@/app/dashboard/inventory-actions";
 import { money, quantityInWords } from "@/lib/inventory/format";
+import { finishedPulpCategory } from "@/lib/inventory/catalog";
 import { addDays } from "@/lib/inventory/validation";
 import { productionBoardArea } from "@/lib/navigation";
 import {
@@ -194,6 +195,19 @@ export function CatalogForm({
   presetProduct?: string;
 }) {
   const [state, action, pending] = useActionState(saveCatalog, {});
+  const [categorySelection, setCategorySelection] = useState<{
+    id: string;
+    formKey?: string;
+  }>();
+  const selectedCategory =
+    categorySelection?.formKey === state.successId && categorySelection
+      ? categorySelection.id
+      : (state.values?.category_id ?? record?.category_id ?? presetCategory);
+  const isFinishedPulp = options.categories.some(
+    (category) =>
+      category.id === selectedCategory &&
+      category.name.trim().toLowerCase() === finishedPulpCategory.toLowerCase(),
+  );
   const savedPackagedProduct =
     productionOrder && entity === "products" && state.success
       ? options.products.find(
@@ -213,6 +227,7 @@ export function CatalogForm({
           "category_id",
           "requires_expiry",
           "has_variants",
+          "frozen_shelf_life_days",
           "product_id",
           "sku",
           "unit_weight_kg",
@@ -264,6 +279,9 @@ export function CatalogForm({
                 name="category_id"
                 required
                 value={v("category_id", presetCategory)}
+                onChange={(id) =>
+                  setCategorySelection({ id, formKey: state.successId })
+                }
               >
                 <option value="">Selecione</option>
                 {options.categories.map((c) => (
@@ -284,12 +302,25 @@ export function CatalogForm({
               <Field
                 label="Possui tamanhos ou embalagens separados?"
                 name="has_variants"
-                value={v("has_variants", "false")}
+                value={v(
+                  "has_variants",
+                  productionOrder && presetCategory ? "true" : "false",
+                )}
                 hint="Use Não para frutas, toucas, uniformes e itens recebidos diretamente. Use Sim quando cada tamanho ou embalagem precisa de saldo próprio, como polpa de 500 g e 1 kg."
               >
                 <option value="false">Não, entrada direta</option>
                 <option value="true">Sim, controlar separadamente</option>
               </Field>
+              {isFinishedPulp && (
+                <Field
+                  label="Prazo de validade da polpa congelada (dias)"
+                  name="frozen_shelf_life_days"
+                  inputMode="numeric"
+                  maxLength={5}
+                  value={v("frozen_shelf_life_days")}
+                  hint="Informe o prazo validado para esta polpa. A validade de cada lote será calculada a partir do dia da produção."
+                />
+              )}
             </>
           )}
           {entity === "variants" && (

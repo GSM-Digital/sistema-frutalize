@@ -33,6 +33,13 @@ export const dashboardAreas = [
   productionBoardArea,
 ] as const;
 
+export const teamNavigationLink = {
+  href: "/dashboard/gestao/staff",
+  label: "Equipes e usuários",
+  shortLabel: "Equipe",
+  icon: "users",
+} as const;
+
 export const dashboardSidebarLinks = [
   {
     href: "/dashboard",
@@ -41,6 +48,7 @@ export const dashboardSidebarLinks = [
     icon: "overview",
   },
   ...dashboardAreas,
+  teamNavigationLink,
 ] as const;
 
 // Itens do menu inferior mobile. Lógica pura para ser testada sem React.
@@ -70,7 +78,13 @@ export function mobileBarItems(role?: string | null): MobileBarItem[] {
 }
 
 export function isNavActive(pathname: string, href: string) {
-  if (href === "/dashboard") return pathname === href;
+  if (href === "/dashboard" || href === "/dashboard/conta")
+    return pathname === href;
+  if (
+    href === teamNavigationLink.href &&
+    pathname.startsWith("/dashboard/conta/usuarios/")
+  )
+    return true;
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 

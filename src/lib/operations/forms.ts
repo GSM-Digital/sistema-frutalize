@@ -1,3 +1,4 @@
+import { teamNavigationLink } from "../navigation";
 import type { OperationsModule } from "./types";
 
 export type Field = {
@@ -49,7 +50,7 @@ const unitOptions = [
 export const moduleNames: Record<OperationsModule, string> = {
   inventory: "Inventário físico",
   receiving: "Inspeções e documentos",
-  staff: "Equipe e acessos",
+  staff: teamNavigationLink.label,
   alerts: "Alertas e temperaturas",
   finance: "Financeiro",
   commercial: "Pedidos e expedição",

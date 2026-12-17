@@ -5,6 +5,7 @@ import { EditForm } from "@/components/edit-form";
 import { SubmitButton } from "@/components/submit-button";
 import { getAdminUsers, getOnboardingDetails, roleName } from "../../users";
 import type { SearchParams } from "@/lib/inventory/types";
+import { teamNavigationLink } from "@/lib/navigation";
 import { StaffActivity } from "./staff-activity";
 import { shortDate } from "@/lib/inventory/format";
 import {
@@ -33,8 +34,8 @@ export default async function UserAccountPage({
 
   return (
     <div className="account-page layout-stack">
-      <Link className="text-link" href="/dashboard/gestao/staff">
-        ← Voltar para equipe e acessos
+      <Link className="text-link" href={teamNavigationLink.href}>
+        ← Voltar para {teamNavigationLink.label}
       </Link>
       <h1>{user.display_name}</h1>
       {typeof erro === "string" && erro && (

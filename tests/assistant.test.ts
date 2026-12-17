@@ -28,6 +28,7 @@ import {
   isNavActive,
   mobileActiveIndex,
   mobileBarItems,
+  teamNavigationLink,
 } from "../src/lib/navigation";
 import { dictationMediaType, transcribeDictation } from "../src/lib/voice";
 
@@ -164,6 +165,25 @@ test("o menu lateral oferece Início antes das áreas e o destaca somente na hom
   assert.equal(home.icon, "overview");
   assert.equal(isNavActive("/dashboard", home.href), true);
   assert.equal(isNavActive("/dashboard/assistente", home.href), false);
+  assert.equal(
+    isNavActive(teamNavigationLink.href, teamNavigationLink.href),
+    true,
+  );
+  assert.equal(
+    isNavActive("/dashboard/conta/usuarios/id", teamNavigationLink.href),
+    true,
+  );
+  assert.equal(
+    isNavActive("/dashboard/conta/usuarios/id", "/dashboard/conta"),
+    false,
+  );
+  assert.equal(isNavActive("/dashboard/conta", teamNavigationLink.href), false);
+});
+
+test("o atalho administrativo vem depois das áreas de operação", () => {
+  assert.deepEqual(dashboardSidebarLinks.slice(dashboardAreas.length + 1), [
+    teamNavigationLink,
+  ]);
 });
 
 test("exibe os três atalhos em ordem para o papel liberado pelo dashboard", () => {
@@ -184,6 +204,7 @@ test("exibe os três atalhos em ordem para o papel liberado pelo dashboard", () 
   assert.equal(mobileActiveIndex(items, "/dashboard/assistente", true), 1);
   assert.equal(mobileActiveIndex(items, "/dashboard/esteira", false), 1);
   assert.equal(mobileActiveIndex(items, "/dashboard/lotes", false), 1);
+  assert.equal(mobileActiveIndex(items, teamNavigationLink.href, false), 1);
 });
 
 test("valida tipo, tamanho, arquivos vazios e quantidade de anexos", () => {

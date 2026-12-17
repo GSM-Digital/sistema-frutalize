@@ -29,6 +29,7 @@ import {
   mobileActiveIndex,
   mobileBarItems,
   stockItemsNavigationLink,
+  stockPackagingNavigationLink,
   teamNavigationLink,
 } from "../src/lib/navigation";
 import { dictationMediaType, transcribeDictation } from "../src/lib/voice";
@@ -181,13 +182,33 @@ test("o menu lateral oferece Início antes das áreas e o destaca somente na hom
   assert.equal(isNavActive("/dashboard/conta", teamNavigationLink.href), false);
 });
 
-test("Itens de estoque e Equipes e usuários vêm depois das áreas de operação", () => {
+test("os atalhos de cadastros vêm depois das áreas de operação", () => {
   assert.deepEqual(dashboardSidebarLinks.slice(dashboardAreas.length + 1), [
     stockItemsNavigationLink,
+    stockPackagingNavigationLink,
     teamNavigationLink,
   ]);
   assert.equal(stockItemsNavigationLink.label, "Itens de estoque");
   assert.equal(stockItemsNavigationLink.href, "/dashboard/cadastros/produtos");
+  assert.equal(stockPackagingNavigationLink.label, "Tamanhos e embalagens");
+  assert.equal(
+    stockPackagingNavigationLink.href,
+    "/dashboard/cadastros/apresentacoes",
+  );
+  assert.equal(
+    isNavActive(
+      stockPackagingNavigationLink.href,
+      stockPackagingNavigationLink.href,
+    ),
+    true,
+  );
+  assert.equal(
+    isNavActive(
+      stockItemsNavigationLink.href,
+      stockPackagingNavigationLink.href,
+    ),
+    false,
+  );
 });
 
 test("exibe os três atalhos em ordem para o papel liberado pelo dashboard", () => {
@@ -208,6 +229,10 @@ test("exibe os três atalhos em ordem para o papel liberado pelo dashboard", () 
   assert.equal(mobileActiveIndex(items, "/dashboard/assistente", true), 1);
   assert.equal(mobileActiveIndex(items, "/dashboard/esteira", false), 1);
   assert.equal(mobileActiveIndex(items, "/dashboard/lotes", false), 1);
+  assert.equal(
+    mobileActiveIndex(items, stockPackagingNavigationLink.href, false),
+    1,
+  );
   assert.equal(mobileActiveIndex(items, teamNavigationLink.href, false), 1);
 });
 

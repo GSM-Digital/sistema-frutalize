@@ -51,7 +51,7 @@ export default async function LotPage({
       .order("created_at", { ascending: false })
       .order("id")
       .range(from, to),
-    access.supabase.rpc("stock_board_history", { p_lot_id: id }),
+    access.supabase.rpc("production_board_history", { p_lot_id: id }),
   ]);
   if (lotResult.error || movements.error) return <DataNotice />;
   if (!lotResult.data) notFound();
@@ -244,7 +244,7 @@ export default async function LotPage({
                       {event.to_stage === null
                         ? "Saída do estoque congelado"
                         : event.from_stage
-                          ? `${stockStages[event.from_stage]} → ${stockStages[event.to_stage]}`
+                          ? `${event.from_column_title ?? stockStages[event.from_stage]} → ${event.to_column_title ?? stockStages[event.to_stage]}`
                           : `Entrada em ${stockStages[event.to_stage]}`}
                     </strong>
                     <p className="muted text-sm">
@@ -252,11 +252,9 @@ export default async function LotPage({
                     </p>
                     {event.seconds !== null && event.from_stage && (
                       <p className="muted text-sm">
-                        Tempo em{" "}
-                        {stockStages[event.from_stage].toLocaleLowerCase(
-                          "pt-BR",
-                        )}
-                        : {stockStageDuration(event.seconds)}
+                        {event.from_column_title ??
+                          stockStages[event.from_stage]}{" "}
+                        · {stockStageDuration(event.seconds)}
                       </p>
                     )}
                     {event.output_lot_id && event.output_lot_id !== id && (

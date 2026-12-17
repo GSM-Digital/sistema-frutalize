@@ -14,7 +14,7 @@ export default async function ProductionBoardPage() {
   if (access.status !== "ready") return null;
 
   const [board, catalog] = await Promise.all([
-    access.supabase.rpc("stock_board_snapshot"),
+    access.supabase.rpc("production_board_snapshot"),
     stockBoardOptions(access.supabase).catch(() => null),
   ]);
   if (board.error || !board.data || !catalog) return <DataNotice />;

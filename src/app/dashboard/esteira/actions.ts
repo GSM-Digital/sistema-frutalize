@@ -12,15 +12,29 @@ import {
   ValidationError,
   uuidField,
 } from "@/lib/inventory/validation";
-import { stockStageOrder, type StockStage } from "@/lib/inventory/stock-board";
+import {
+  productionStages,
+  type ProductionColumn,
+} from "@/lib/inventory/stock-board";
 
-export async function moveStockBoard(
+function movementResult(error: { code: string; message: string } | null) {
+  if (error)
+    return {
+      error:
+        error.code === "P0001"
+          ? error.message
+          : "Não foi possível movimentar este lote. Confira os dados e tente de novo.",
+    };
+  revalidatePath("/dashboard", "layout");
+  return { error: null };
+}
+
+export async function moveProductionCard(
   input: {
     requestId: string;
-    lotId: string;
-    productionId: string | null;
-    from: StockStage;
-    to: StockStage;
+    cardId: string;
+    fromColumn: string;
+    toColumn: string | null;
     expectedQuantity: number | null;
   },
   form?: FormData,
@@ -28,18 +42,15 @@ export async function moveStockBoard(
   const access = await getAccess();
   if (access.status !== "ready") return { error: "Acesso não autorizado." };
   if (
-    !isUuid(input.lotId) ||
     !isUuid(input.requestId) ||
-    (input.productionId !== null && !isUuid(input.productionId)) ||
-    !stockStageOrder.includes(input.from) ||
-    !stockStageOrder.includes(input.to)
+    !isUuid(input.cardId) ||
+    !isUuid(input.fromColumn) ||
+    (input.toColumn !== null && !isUuid(input.toColumn))
   )
-    return { error: "Confira o lote e a etapa de destino." };
+    return { error: "Confira o lote e a coluna de destino." };
 
   let output: Json = null;
-  if (input.to === 5) {
-    if (!(form instanceof FormData))
-      return { error: "Informe os dados da polpa pronta." };
+  if (form?.has("variant_id")) {
     try {
       output = {
         variant_id: uuidField(form, "variant_id"),
@@ -60,23 +71,45 @@ export async function moveStockBoard(
     }
   }
 
-  const { error } = await access.supabase.rpc("move_stock_board", {
+  const { error } = await access.supabase.rpc("move_production_board_card", {
     p_request_id: input.requestId,
-    p_lot_id: input.lotId,
-    p_production_id: input.productionId,
-    p_from_stage: input.from,
-    p_to_stage: input.to,
+    p_card_id: input.cardId,
+    p_from_column: input.fromColumn,
+    p_to_column: input.toColumn,
     p_expected_quantity: input.expectedQuantity,
     p_output: output,
+  });
+  return movementResult(error);
+}
+
+export async function saveProductionColumn(
+  input:
+    | { action: "add"; title: string; stage: ProductionColumn["stage"] }
+    | { action: "rename"; id: string; title: string }
+    | { action: "move"; id: string; target: string },
+) {
+  const access = await getAccess();
+  if (access.status !== "ready") return { error: "Acesso não autorizado." };
+  if (
+    (input.action !== "add" && !isUuid(input.id)) ||
+    (input.action === "move" && !isUuid(input.target)) ||
+    (input.action === "add" && !productionStages.includes(input.stage))
+  )
+    return { error: "Confira os dados da coluna." };
+
+  const { error } = await access.supabase.rpc("save_production_board_column", {
+    p_column_id: input.action === "add" ? null : input.id,
+    p_title: input.action === "move" ? null : input.title,
+    p_stage: input.action === "add" ? input.stage : null,
+    p_target_id: input.action === "move" ? input.target : null,
   });
   if (error)
     return {
       error:
         error.code === "P0001"
           ? error.message
-          : "Não foi possível movimentar este lote. Confira os dados e tente de novo.",
+          : "Não foi possível salvar a coluna.",
     };
-
-  revalidatePath("/dashboard", "layout");
+  revalidatePath("/dashboard/esteira");
   return { error: null };
 }

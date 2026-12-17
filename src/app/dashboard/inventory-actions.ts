@@ -1,7 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { requireStaff } from "@/lib/auth";
-import { moveStockBoard } from "./esteira/actions";
 import { receiptPhotoMaxBytes } from "@/lib/inventory/receipt-photo";
 import {
   externalDestinations,
@@ -183,19 +182,17 @@ export async function registerLotOperation(
     const requestId = uuidField(data, "request_id");
     const lotId = uuidField(data, "lot_id");
     if (kind === "preparation") {
-      const result = await moveStockBoard({
-        requestId,
-        lotId,
-        from: 1,
-        to: 2,
-        productionId: null,
-        expectedQuantity: null,
+      const { error } = await supabase.rpc("move_stock_board", {
+        p_request_id: requestId,
+        p_lot_id: lotId,
+        p_from_stage: 1,
+        p_to_stage: 2,
+        p_production_id: null,
+        p_expected_quantity: null,
+        p_output: null,
       });
-      if (result.error) return failure(new ValidationError(result.error), data);
-      return {
-        success: "Lote enviado para preparação.",
-        successId: crypto.randomUUID(),
-      };
+      if (error) return failure(error, data);
+      return saved("Lote enviado para preparação.");
     }
     const reason =
       kind === "external_dispatch"

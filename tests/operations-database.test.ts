@@ -313,8 +313,70 @@ test("operations: migration replay, atomic business rules and authorization", as
         (await board()).cards.find((card) => card.id === source);
       assert.equal((await raw())?.stage, 1);
 
+      type Column = { id: string; title: string; stage: number };
+      const pipeline = () =>
+        scalar<{
+          columns: Column[];
+          cards: (Card & { column_id: string })[];
+          stats: {
+            column_id: string;
+            samples: number;
+            average_seconds: number;
+          }[];
+        }>("select production_board_snapshot()");
+      const saveColumn = (
+        id: string | null,
+        title: string | null,
+        stage: number | null,
+        target: string | null = null,
+      ) =>
+        db.query("select save_production_board_column($1,$2,$3::smallint,$4)", [
+          id,
+          title,
+          stage,
+          target,
+        ]);
+      const transfer = (
+        card: string,
+        from: string,
+        to: string | null,
+        id = randomUUID(),
+      ) =>
+        db.query("select move_production_board_card($1,$2,$3,$4,null,null)", [
+          id,
+          card,
+          from,
+          to,
+        ]);
+      const stockCount = () =>
+        scalar(
+          "select count(*)::int from available_inventory_lots where id=$1",
+          [source],
+        );
+      const [preparation, waiting, production, freezer] = (await pipeline())
+        .columns;
+      assert.deepEqual(
+        (await pipeline()).columns.map((column) => column.stage),
+        [2, 3, 4, 5],
+      );
+      assert.equal(
+        (await pipeline()).cards.some((card) => card.id === source),
+        false,
+      );
+      assert.equal(await stockCount(), 1);
+
       await user(collaborator);
       await assert.rejects(board, /Acesso não autorizado/);
+      await assert.rejects(pipeline, /Acesso não autorizado/);
+      await assert.rejects(
+        () => saveColumn(null, "Conferência", 2),
+        /Acesso não autorizado/,
+      );
+      await assert.rejects(
+        () => transfer(source, preparation.id, waiting.id),
+        /Acesso não autorizado/,
+      );
+      assert.equal(await stockCount(), 0);
       await assert.rejects(() => move(1, 2), /Acesso não autorizado/);
       await user(null);
       await assert.rejects(board);
@@ -328,8 +390,45 @@ test("operations: migration replay, atomic business rules and authorization", as
         /já foi registrada/,
       );
       assert.equal((await raw())?.quantity, 3);
+      assert.equal(await stockCount(), 0);
+      assert.equal(
+        (await pipeline()).cards.find((card) => card.id === source)?.column_id,
+        preparation.id,
+      );
       await user(approver);
-      await move(2, 3);
+      await saveColumn(null, " Conferência ", 2);
+      const inspection = (await pipeline()).columns.find(
+        (column) => column.title === "Conferência",
+      )!;
+      await saveColumn(inspection.id, null, null, preparation.id);
+      assert.equal((await pipeline()).columns[0].id, inspection.id);
+      const moveColumn = randomUUID();
+      await transfer(source, preparation.id, inspection.id, moveColumn);
+      await transfer(source, preparation.id, inspection.id, moveColumn);
+      await assert.rejects(
+        () => transfer(source, preparation.id, waiting.id, moveColumn),
+        /já foi registrada/,
+      );
+      await assert.rejects(
+        () => transfer(source, preparation.id, waiting.id),
+        /mudou de coluna/,
+      );
+      await assert.rejects(
+        () => transfer(source, inspection.id, production.id),
+        /etapa anterior ou a próxima/,
+      );
+      await saveColumn(inspection.id, "Em conferência", null);
+      assert.equal(
+        (await pipeline()).cards.find((card) => card.id === source)?.column_id,
+        inspection.id,
+      );
+      assert.equal((await raw())?.quantity, 3);
+      assert.equal(await stockCount(), 0);
+      await transfer(source, inspection.id, waiting.id);
+      assert.equal(
+        (await pipeline()).cards.find((card) => card.id === source)?.column_id,
+        waiting.id,
+      );
       assert.equal((await raw())?.stage, 3);
       await assert.rejects(() => move(3, 4, { expected: 2 }), /saldo mudou/);
       const startCommand = randomUUID();
@@ -426,6 +525,37 @@ test("operations: migration replay, atomic business rules and authorization", as
           .slice(0, 4)
           .every((event) => event.seconds !== null && event.seconds >= 0),
       );
+      type PipelineEvent = (typeof history)[number] & {
+        from_column_title: string | null;
+        to_column_title: string | null;
+      };
+      const pipelineHistory = (id: string) =>
+        scalar<PipelineEvent[]>("select production_board_history($1)", [id]);
+      const timeline = await pipelineHistory(finished);
+      assert.equal(timeline.length, 6);
+      assert.equal(timeline[2].from_column_title, "Em conferência");
+      assert.equal(timeline[3].to_column_title, "Conferência");
+      assert.equal(timeline[3].actor_name, "Aprovador Teste");
+      assert.equal(timeline[3].from_stage, 2);
+      assert.equal(timeline[3].to_stage, 2);
+      assert.ok(
+        (await pipeline()).stats.some(
+          (stat) =>
+            stat.column_id === inspection.id &&
+            stat.samples === 1 &&
+            stat.average_seconds >= 0,
+        ),
+      );
+      await saveColumn(null, "Freezer conferido", 5);
+      const checkedFreezer = (await pipeline()).columns.find(
+        (column) => column.title === "Freezer conferido",
+      )!;
+      await transfer(finished, freezer.id, checkedFreezer.id);
+      assert.equal(
+        (await pipeline()).cards.find((card) => card.id === finished)
+          ?.column_id,
+        checkedFreezer.id,
+      );
       await assert.rejects(() =>
         db.query("delete from private.stock_board_events"),
       );
@@ -445,10 +575,43 @@ test("operations: migration replay, atomic business rules and authorization", as
       assert.equal(exits[0].to_stage, null);
       assert.equal(exits[0].actor_name, "Aprovador Teste");
       assert.equal(
+        (await pipelineHistory(finished))[0].from_column_title,
+        "Freezer conferido",
+      );
+      assert.ok(
+        (await pipeline()).stats.some(
+          (stat) => stat.column_id === checkedFreezer.id && stat.samples === 1,
+        ),
+      );
+      assert.equal(
         afterExit.cards.some((card) => card.id === finished),
         false,
       );
       await user(admin);
+      const remaining = await scalar(
+        "select quantity::int from lots where id=$1",
+        [lot],
+      );
+      await db.query(
+        "select move_stock_board($1,$2,null,1::smallint,2::smallint,null,null)",
+        [randomUUID(), lot],
+      );
+      assert.equal(
+        (await pipeline()).cards.find((card) => card.id === lot)?.column_id,
+        preparation.id,
+      );
+      await transfer(lot, preparation.id, null);
+      assert.equal(
+        (await pipeline()).cards.some((card) => card.id === lot),
+        false,
+      );
+      assert.equal(
+        await scalar(
+          "select quantity::int from available_inventory_lots where id=$1",
+          [lot],
+        ),
+        remaining,
+      );
     },
   );
 

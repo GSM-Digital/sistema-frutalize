@@ -8,10 +8,10 @@ export const stockStages = {
   5: "Estoque congelado",
 } as const;
 
-export const stockStageOrder = [1, 2, 3, 4, 5] as const;
-export type StockStage = (typeof stockStageOrder)[number];
+export type StockStage = keyof typeof stockStages;
 
-export type StockBoardCard = {
+export type ProductionCard = {
+  column_id: string;
   id: string;
   history_lot_id: string;
   detail_lot_id: string;
@@ -28,10 +28,20 @@ export type StockBoardCard = {
   can_return: boolean;
 };
 
+export const productionStages = [2, 3, 4, 5] as const;
+
+export type ProductionColumn = {
+  id: string;
+  title: string;
+  stage: (typeof productionStages)[number];
+  is_default: boolean;
+};
+
 export type StockBoardData = {
   server_time: number;
-  cards: StockBoardCard[];
-  stats: { stage: StockStage; average_seconds: number; samples: number }[];
+  columns: ProductionColumn[];
+  cards: ProductionCard[];
+  stats: { column_id: string; average_seconds: number; samples: number }[];
 };
 
 export type StockBoardEvent = {
@@ -42,6 +52,8 @@ export type StockBoardEvent = {
   seconds: number | null;
   actor_name: string;
   output_lot_id: string | null;
+  from_column_title: string | null;
+  to_column_title: string | null;
 };
 
 export function stockStageDuration(seconds: number) {

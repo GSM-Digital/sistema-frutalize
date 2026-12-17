@@ -33,7 +33,7 @@ export default async function LotsPage({
       : "";
   const includeEmpty = search.zerados === "1";
   let query = access.supabase
-    .from("inventory_lots")
+    .from("available_inventory_lots")
     .select("*", { count: "exact" })
     .order("expires_on", { ascending: true, nullsFirst: false })
     .order("created_at")
@@ -56,7 +56,11 @@ export default async function LotsPage({
     <>
       <PageHeading
         title={allItems ? "Estoque de todos os itens" : fruitStockArea.label}
-        description="Saldos por tamanho/embalagem e local. Os lotes com menor validade aparecem primeiro."
+        description={
+          allItems
+            ? "Saldos por tamanho, embalagem e local."
+            : "Lotes de frutas que ainda estão no estoque. Os lotes enviados para preparação ficam na Esteira."
+        }
       >
         <div className="flex flex-wrap gap-2">
           <Link className="btn btn-secondary" href={productionBoardArea.href}>

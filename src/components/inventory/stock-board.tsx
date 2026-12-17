@@ -2,49 +2,50 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { moveStockBoard } from "@/app/dashboard/esteira/actions";
+import {
+  moveProductionCard,
+  saveProductionColumn,
+} from "@/app/dashboard/esteira/actions";
 import { Icon } from "@/components/inventory/icon";
 import { quantity, shortDate } from "@/lib/inventory/format";
 import {
   stockStageDuration,
-  stockStageOrder,
+  productionStages,
   stockStages,
-  type StockBoardCard,
+  type ProductionCard,
+  type ProductionColumn,
   type StockBoardData,
-  type StockStage,
 } from "@/lib/inventory/stock-board";
-import { lotOperations, units } from "@/lib/inventory/types";
+import { units } from "@/lib/inventory/types";
 import styles from "./stock-board.module.css";
 
 type Choice = { id: string; name: string };
 
 const nextLabels = {
-  1: lotOperations.preparation,
   2: "Concluir preparo",
   3: "Iniciar produção",
   4: "Registrar polpa pronta",
 } as const;
 
 type PendingMove = {
-  card: StockBoardCard;
-  to: StockStage;
+  card: ProductionCard;
+  target: ProductionColumn | null;
   requestId: string;
 };
 
-function canDrop(card: StockBoardCard, to: StockStage, today: string) {
-  if (!card.can_move || Math.abs(to - card.stage) !== 1) return false;
-  if (to < card.stage) return Boolean(card.can_return);
-  return card.stage === 4 || !card.expires_on || card.expires_on >= today;
-}
+type Dragged = { card: ProductionCard } | { column: ProductionColumn };
 
-function cardOptions(card: StockBoardCard, today: string) {
-  const next = stockStageOrder.find(
-    (stage) => stage > card.stage && canDrop(card, stage, today),
-  );
-  const previous = stockStageOrder.find(
-    (stage) => stage < card.stage && canDrop(card, stage, today),
-  );
-  return { next, previous };
+function canMove(
+  card: ProductionCard,
+  target: ProductionColumn | null,
+  today: string,
+) {
+  const stage = target?.stage ?? 1;
+  if (target?.id === card.column_id) return false;
+  if (stage === card.stage) return true;
+  if (!card.can_move || Math.abs(stage - card.stage) !== 1) return false;
+  if (stage < card.stage) return card.can_return;
+  return card.stage === 4 || !card.expires_on || card.expires_on >= today;
 }
 
 export function StockBoard({
@@ -60,12 +61,16 @@ export function StockBoard({
 }) {
   const [clock, setClock] = useState(data.server_time);
   const [message, setMessage] = useState<string | null>(null);
-  const [dragging, setDragging] = useState<StockBoardCard | null>(null);
-  const [highlight, setHighlight] = useState<StockStage | null>(null);
+  const [dragging, setDragging] = useState<Dragged | null>(null);
+  const [highlight, setHighlight] = useState<string | null>(null);
   const [dialogMove, setDialogMove] = useState<PendingMove | null>(null);
+  const [columnEditor, setColumnEditor] = useState<{
+    column?: ProductionColumn;
+  } | null>(null);
   const [busy, startTransition] = useTransition();
   const inFlight = useRef(false);
   const dialog = useRef<HTMLDialogElement>(null);
+  const editor = useRef<HTMLDialogElement>(null);
   const columns = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -77,41 +82,33 @@ export function StockBoard({
     if (dialogMove && !dialog.current?.open) dialog.current?.showModal();
   }, [dialogMove]);
 
+  useEffect(() => {
+    if (columnEditor && !editor.current?.open) editor.current?.showModal();
+  }, [columnEditor]);
+
   function closeDialog() {
     dialog.current?.close();
+    editor.current?.close();
     setDialogMove(null);
+    setColumnEditor(null);
     setMessage(null);
   }
 
-  function submit(move: PendingMove, form?: FormData) {
+  function run(
+    save: () => Promise<{ error: string | null }>,
+    onSuccess: () => void,
+  ) {
     if (inFlight.current) return;
     inFlight.current = true;
     setMessage(null);
     startTransition(async () => {
       try {
-        const result = await moveStockBoard(
-          {
-            requestId: move.requestId,
-            lotId: move.card.history_lot_id,
-            productionId: move.card.production_id,
-            from: move.card.stage,
-            to: move.to,
-            expectedQuantity: move.to === 4 ? move.card.quantity : null,
-          },
-          form,
-        );
-        if (result.error) {
-          setMessage(result.error);
-          return;
-        }
-        if (dialogMove) closeDialog();
-        setMessage(`Lote movimentado para ${stockStages[move.to]}.`);
-        columns.current
-          ?.querySelector(`[data-stage="${move.to}"]`)
-          ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+        const result = await save();
+        if (result.error) setMessage(result.error);
+        else onSuccess();
       } catch {
         setMessage(
-          "Não foi possível confirmar a mudança. Atualize o quadro e confira a etapa do lote.",
+          "Não foi possível confirmar a alteração. Atualize o quadro e confira.",
         );
       } finally {
         inFlight.current = false;
@@ -119,36 +116,111 @@ export function StockBoard({
     });
   }
 
-  function choose(card: StockBoardCard, to: StockStage) {
-    if (busy || !canDrop(card, to, today)) return;
-    const move = { card, to, requestId: crypto.randomUUID() };
-    setMessage(null);
-    if (to === 4 || to === 5) setDialogMove(move);
-    else submit(move);
+  function submit(move: PendingMove, form?: FormData) {
+    run(
+      () =>
+        moveProductionCard(
+          {
+            requestId: move.requestId,
+            cardId: move.card.id,
+            fromColumn: move.card.column_id,
+            toColumn: move.target?.id ?? null,
+            expectedQuantity:
+              move.target?.stage === 4 ? move.card.quantity : null,
+          },
+          form,
+        ),
+      () => {
+        closeDialog();
+        setMessage(
+          move.target
+            ? `Lote movimentado para ${move.target.title}.`
+            : "Lote devolvido ao estoque de frutas.",
+        );
+        if (move.target)
+          columns.current
+            ?.querySelector(`[data-column="${move.target.id}"]`)
+            ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+      },
+    );
+  }
+
+  function choose(card: ProductionCard, target: ProductionColumn | null) {
+    if (busy || !canMove(card, target, today)) return;
+    const move = { card, target, requestId: crypto.randomUUID() };
+    if (target && target.stage >= 4 && target.stage > card.stage) {
+      setMessage(null);
+      setDialogMove(move);
+    } else {
+      submit(move);
+    }
+  }
+
+  function reorder(column: ProductionColumn, target: ProductionColumn) {
+    if (column.id === target.id) return;
+    run(
+      () =>
+        saveProductionColumn({
+          action: "move",
+          id: column.id,
+          target: target.id,
+        }),
+      () => {
+        setMessage("Ordem das colunas atualizada.");
+        columns.current
+          ?.querySelector(`[data-column="${column.id}"]`)
+          ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+      },
+    );
+  }
+
+  function endDrag() {
+    setDragging(null);
+    setHighlight(null);
   }
 
   return (
     <section aria-label="Quadro da esteira de produção" aria-busy={busy}>
-      <p className={styles.feedback} role="status">
-        {busy ? "Registrando movimentação…" : !dialogMove && message}
-      </p>
+      <div className={styles.toolbar}>
+        <button
+          className="btn btn-secondary"
+          type="button"
+          disabled={busy}
+          onClick={() => {
+            setMessage(null);
+            setColumnEditor({});
+          }}
+        >
+          ＋ Adicionar coluna
+        </button>
+        <p className={styles.feedback} role="status">
+          {busy ? "Salvando…" : !dialogMove && !columnEditor && message}
+        </p>
+      </div>
       <div className={styles.board} ref={columns}>
-        {stockStageOrder.map((stage) => {
-          const cards = data.cards.filter((card) => card.stage === stage);
-          const stat = data.stats.find((entry) => entry.stage === stage);
+        {data.columns.map((column, index) => {
+          const { id, stage, title } = column;
+          const cards = data.cards.filter((card) => card.column_id === id);
+          const stat = data.stats.find((entry) => entry.column_id === id);
           return (
             <section
               className={styles.column}
-              key={stage}
+              key={id}
+              data-column={id}
               data-stage={stage}
-              data-drop={highlight === stage || undefined}
-              aria-labelledby={`stock-stage-${stage}`}
+              data-drop={highlight === id || undefined}
+              aria-labelledby={`stock-column-${id}`}
               onDragOver={(event) => {
-                if (busy || !dragging || !canDrop(dragging, stage, today))
+                if (busy || !dragging) return;
+                if (
+                  "card" in dragging
+                    ? !canMove(dragging.card, column, today)
+                    : dragging.column.id === id
+                )
                   return;
                 event.preventDefault();
                 event.dataTransfer.dropEffect = "move";
-                setHighlight(stage);
+                setHighlight(id);
               }}
               onDragLeave={(event) => {
                 if (
@@ -160,21 +232,73 @@ export function StockBoard({
               }}
               onDrop={(event) => {
                 event.preventDefault();
-                const id = event.dataTransfer.getData("text/plain");
-                if (dragging && dragging.id === id) choose(dragging, stage);
-                setDragging(null);
-                setHighlight(null);
+                const draggedId = event.dataTransfer.getData("text/plain");
+                if (
+                  dragging &&
+                  "card" in dragging &&
+                  dragging.card.id === draggedId
+                ) {
+                  choose(dragging.card, column);
+                } else if (
+                  dragging &&
+                  "column" in dragging &&
+                  dragging.column.id === draggedId
+                ) {
+                  reorder(dragging.column, column);
+                }
+                endDrag();
               }}
             >
               <header className={styles.columnHeader}>
                 <div>
-                  <h2 id={`stock-stage-${stage}`}>{stockStages[stage]}</h2>
+                  <h2 id={`stock-column-${id}`}>{title}</h2>
                   <span
                     className={styles.count}
                     aria-label={`${cards.length} ${cards.length === 1 ? "lote" : "lotes"}`}
                   >
                     {cards.length}
                   </span>
+                </div>
+                {title !== stockStages[stage] && <p>{stockStages[stage]}</p>}
+                <div className={styles.columnActions}>
+                  <button
+                    className={styles.columnGrip}
+                    draggable={!busy}
+                    type="button"
+                    disabled={busy}
+                    aria-label={`Editar coluna ${title}`}
+                    title="Editar título ou arrastar a coluna"
+                    onClick={() => {
+                      setMessage(null);
+                      setColumnEditor({ column });
+                    }}
+                    onDragStart={(event) => {
+                      event.dataTransfer.setData("text/plain", id);
+                      event.dataTransfer.effectAllowed = "move";
+                      setDragging({ column });
+                    }}
+                    onDragEnd={endDrag}
+                  >
+                    <span aria-hidden="true">⠿</span> Editar
+                  </button>
+                  <div>
+                    <button
+                      type="button"
+                      aria-label={`Mover ${title} para a esquerda`}
+                      disabled={busy || index === 0}
+                      onClick={() => reorder(column, data.columns[index - 1])}
+                    >
+                      ←
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Mover ${title} para a direita`}
+                      disabled={busy || index === data.columns.length - 1}
+                      onClick={() => reorder(column, data.columns[index + 1])}
+                    >
+                      →
+                    </button>
+                  </div>
                 </div>
                 <p
                   title={
@@ -191,33 +315,38 @@ export function StockBoard({
               {cards.length ? (
                 <ul className={styles.cards}>
                   {cards.map((card) => {
-                    const { next, previous } = cardOptions(card, today);
+                    const targets = data.columns.filter((target) =>
+                      canMove(card, target, today),
+                    );
+                    const next = targets.find(
+                      (target) =>
+                        target.is_default && target.stage === card.stage + 1,
+                    );
+                    const canReturn = canMove(card, null, today);
+                    const canDrag = targets.length > 0;
                     const expired = card.expires_on && card.expires_on < today;
                     return (
                       <li
                         key={card.id}
                         className={styles.card}
-                        draggable={Boolean((next || previous) && !busy)}
+                        draggable={canDrag && !busy}
                         onDragStart={(event) => {
-                          if (busy || (!next && !previous)) {
+                          if (busy || !canDrag) {
                             event.preventDefault();
                             return;
                           }
                           event.dataTransfer.setData("text/plain", card.id);
                           event.dataTransfer.effectAllowed = "move";
-                          setDragging(card);
+                          setDragging({ card });
                         }}
-                        onDragEnd={() => {
-                          setDragging(null);
-                          setHighlight(null);
-                        }}
+                        onDragEnd={endDrag}
                       >
                         <div className={styles.cardTop}>
                           <Link href={`/dashboard/lotes/${card.detail_lot_id}`}>
                             <strong>{card.product_name}</strong>
                             <span>{card.code}</span>
                           </Link>
-                          {(next || previous) && (
+                          {canDrag && (
                             <span className={styles.grip} aria-hidden="true">
                               ⠿
                             </span>
@@ -257,19 +386,40 @@ export function StockBoard({
                             disabled={busy}
                             onClick={() => choose(card, next)}
                           >
-                            {nextLabels[card.stage]}
+                            {nextLabels[stage as keyof typeof nextLabels]}
                           </button>
                         )}
-                        {previous && (
-                          <button
-                            type="button"
-                            className={styles.back}
+                        {(targets.length > 0 || canReturn) && (
+                          <select
+                            className={styles.moveSelect}
+                            aria-label={`Mover lote ${card.code} para outra coluna`}
                             disabled={busy}
-                            onClick={() => choose(card, previous)}
-                            aria-label={`Voltar para ${stockStages[previous]}`}
+                            value=""
+                            onChange={(event) => {
+                              const destination = event.target.value;
+                              if (destination === "stock") choose(card, null);
+                              else {
+                                const target = targets.find(
+                                  (item) => item.id === destination,
+                                );
+                                if (target) choose(card, target);
+                              }
+                            }}
                           >
-                            Voltar etapa
-                          </button>
+                            <option value="" disabled>
+                              Mover para…
+                            </option>
+                            {targets.map((target) => (
+                              <option value={target.id} key={target.id}>
+                                {target.title}
+                              </option>
+                            ))}
+                            {canReturn && (
+                              <option value="stock">
+                                Voltar ao estoque de frutas
+                              </option>
+                            )}
+                          </select>
                         )}
                         {stage === 4 &&
                           !card.can_move &&
@@ -286,12 +436,95 @@ export function StockBoard({
                   })}
                 </ul>
               ) : (
-                <p className={styles.empty}>Nenhum lote nesta etapa</p>
+                <p className={styles.empty}>Nenhum lote nesta coluna</p>
               )}
             </section>
           );
         })}
       </div>
+      {columnEditor && (
+        <dialog
+          className={styles.dialog}
+          ref={editor}
+          aria-labelledby="production-column-heading"
+          onCancel={(event) => {
+            event.preventDefault();
+            if (!busy) closeDialog();
+          }}
+        >
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              const form = new FormData(event.currentTarget);
+              const title = String(form.get("title") ?? "");
+              const column = columnEditor.column;
+              const stage = productionStages.find(
+                (value) => value === Number(form.get("stage")),
+              );
+              const input = column
+                ? { action: "rename" as const, id: column.id, title }
+                : stage && { action: "add" as const, title, stage };
+              if (!input) return;
+              run(
+                () => saveProductionColumn(input),
+                () => {
+                  closeDialog();
+                  setMessage(
+                    column ? "Título da coluna salvo." : "Coluna adicionada.",
+                  );
+                },
+              );
+            }}
+          >
+            <h2 id="production-column-heading">
+              {columnEditor.column ? "Editar coluna" : "Adicionar coluna"}
+            </h2>
+            <label>
+              Título
+              <input
+                name="title"
+                maxLength={60}
+                required
+                defaultValue={columnEditor.column?.title}
+              />
+            </label>
+            {columnEditor.column ? (
+              <p className="muted">
+                Etapa de produção · {stockStages[columnEditor.column.stage]}
+              </p>
+            ) : (
+              <label>
+                Etapa de produção
+                <select name="stage" required defaultValue="2">
+                  {productionStages.map((stage) => (
+                    <option value={stage} key={stage}>
+                      {stockStages[stage]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {message && (
+              <p className="notice" role="alert">
+                {message}
+              </p>
+            )}
+            <footer>
+              <button
+                className="btn btn-secondary"
+                type="button"
+                disabled={busy}
+                onClick={closeDialog}
+              >
+                Cancelar
+              </button>
+              <button className="btn btn-primary" type="submit" disabled={busy}>
+                Salvar coluna
+              </button>
+            </footer>
+          </form>
+        </dialog>
+      )}
       {dialogMove && (
         <dialog
           className={styles.dialog}
@@ -310,7 +543,7 @@ export function StockBoard({
           >
             <header>
               <h2 id="stock-move-heading">
-                {dialogMove.to === 4
+                {dialogMove.target?.stage === 4
                   ? "Iniciar produção"
                   : "Registrar polpa pronta"}
               </h2>
@@ -318,7 +551,7 @@ export function StockBoard({
                 {dialogMove.card.product_name} · {dialogMove.card.code}
               </p>
             </header>
-            {dialogMove.to === 4 ? (
+            {dialogMove.target?.stage === 4 ? (
               <p>
                 Será usado todo o saldo deste lote (
                 {quantity(dialogMove.card.quantity, dialogMove.card.unit)}).
@@ -430,13 +663,13 @@ export function StockBoard({
                 type="submit"
                 disabled={
                   busy ||
-                  (dialogMove.to === 5 &&
+                  (dialogMove.target?.stage === 5 &&
                     (!products.length || !freezers.length))
                 }
               >
                 {busy
                   ? "Registrando…"
-                  : dialogMove.to === 4
+                  : dialogMove.target?.stage === 4
                     ? "Confirmar início"
                     : "Registrar no freezer"}
               </button>

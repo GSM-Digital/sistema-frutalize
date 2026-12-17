@@ -103,27 +103,30 @@ end;
 $$;
 revoke all on function private.stock_board_actor() from public, anon, authenticated;
 
+create view private.stock_board_cards with (security_invoker = true) as
+select id, id as history_lot_id, id as detail_lot_id,
+  null::uuid as production_id, code, product_name, location_name,
+  expires_on, quantity, unit, stage, entered_at, true as can_move,
+  preparation_batch_id is null as can_return
+from private.stock_board_fruit
+union all
+select id, source_lot_id, source_lot_id, id, code, product_name,
+  null, null, quantity, unit, 4, entered_at, can_finish, false
+from private.stock_board_runs
+union all
+select id, history_lot_id, id, null, code, product_name, location_name,
+  expires_on, quantity, unit, 5, entered_at, false, false
+from private.stock_board_frozen where quantity > 0;
+
+revoke all on private.stock_board_cards from public, anon, authenticated;
+
 create function private.stock_board_snapshot()
 returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 begin
   perform private.stock_board_actor();
   return (
-    with cards as (
-      select id, id as history_lot_id, id as detail_lot_id,
-        null::uuid as production_id, code, product_name, location_name,
-        expires_on, quantity, unit, stage, entered_at, true as can_move,
-        preparation_batch_id is null as can_return
-      from private.stock_board_fruit
-      union all
-      select id, source_lot_id, source_lot_id, id, code, product_name,
-        null, null, quantity, unit, 4, entered_at, can_finish, false
-      from private.stock_board_runs
-      union all
-      select id, history_lot_id, id, null, code, product_name, location_name,
-        expires_on, quantity, unit, 5, entered_at, false, false
-      from private.stock_board_frozen where quantity > 0
-    ), visits as (
+    with visits as (
       select from_stage as stage,
         extract(epoch from entered_at - previous_entered_at) as seconds
       from private.stock_board_events
@@ -135,7 +138,7 @@ begin
     )
     select jsonb_build_object(
       'server_time', floor(extract(epoch from statement_timestamp()) * 1000),
-      'cards', coalesce((select jsonb_agg(to_jsonb(c) order by c.entered_at, c.id) from cards c), '[]'),
+      'cards', coalesce((select jsonb_agg(to_jsonb(c) order by c.entered_at, c.id) from private.stock_board_cards c), '[]'),
       'stats', coalesce((select jsonb_agg(to_jsonb(s)) from stats s), '[]')
     )
   );

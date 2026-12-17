@@ -6,7 +6,7 @@ import {
 } from "@/lib/inventory/stock-board";
 import { notFound } from "next/navigation";
 import { getAccess } from "@/lib/auth";
-import { fruitStockArea, productionBoardArea } from "@/lib/navigation";
+import { stockArea, productionBoardArea } from "@/lib/navigation";
 import {
   businessDate,
   businessDateTime,
@@ -154,12 +154,7 @@ export default async function LotPage({
         title={lot.product_name}
         description={`Lote interno ${lot.code}`}
       >
-        <Link
-          className="btn btn-secondary"
-          href={
-            fruitLot ? fruitStockArea.href : `${fruitStockArea.href}?todos=1`
-          }
-        >
+        <Link className="btn btn-secondary" href={stockArea.href}>
           Voltar ao estoque
         </Link>
       </PageHeading>

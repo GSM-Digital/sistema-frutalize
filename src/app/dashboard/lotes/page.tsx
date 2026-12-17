@@ -11,7 +11,7 @@ import {
   Panel,
 } from "@/components/inventory/ui";
 import { LotsTable } from "@/components/inventory/lots-table";
-import { fruitStockArea, productionBoardArea } from "@/lib/navigation";
+import { stockArea, productionBoardArea } from "@/lib/navigation";
 export const instant = false;
 export default async function LotsPage({
   searchParams,
@@ -21,10 +21,6 @@ export default async function LotsPage({
   const access = await getAccess();
   if (access.status !== "ready") return null;
   const search = await searchParams;
-  const allItems = search.todos === "1";
-  const stockPath = allItems
-    ? `${fruitStockArea.href}?todos=1`
-    : fruitStockArea.href;
   const { q, page, from, to, pattern } = listParams(search);
   const today = businessDate();
   const expiry =
@@ -33,16 +29,12 @@ export default async function LotsPage({
       : "";
   const includeEmpty = search.zerados === "1";
   let query = access.supabase
-    .from("available_inventory_lots")
+    .from("inventory_lots")
     .select("*", { count: "exact" })
     .order("expires_on", { ascending: true, nullsFirst: false })
     .order("created_at")
     .order("id")
     .range(from, to);
-  if (!allItems)
-    query = query.or(
-      "category_name.ilike.Frutas,category_name.ilike.Frutas recebidas",
-    );
   if (q) query = query.ilike("search_text", pattern);
   if (!includeEmpty) query = query.gt("quantity", 0);
   if (expiry === "proximos")
@@ -54,14 +46,7 @@ export default async function LotsPage({
   if (error) return <DataNotice />;
   return (
     <>
-      <PageHeading
-        title={allItems ? "Estoque de todos os itens" : fruitStockArea.label}
-        description={
-          allItems
-            ? "Saldos por tamanho, embalagem e local."
-            : "Lotes de frutas que ainda estão no estoque. Os lotes enviados para preparação ficam na Esteira."
-        }
-      >
+      <PageHeading title={stockArea.label}>
         <div className="flex flex-wrap gap-2">
           <Link className="btn btn-secondary" href={productionBoardArea.href}>
             {productionBoardArea.label}
@@ -74,31 +59,17 @@ export default async function LotsPage({
           </Link>
         </div>
       </PageHeading>
-      <Panel
-        title="Posição do estoque"
-        action={
-          <Link
-            className="text-link text-sm"
-            href={
-              allItems ? fruitStockArea.href : `${fruitStockArea.href}?todos=1`
-            }
-          >
-            {allItems ? "Ver apenas frutas" : "Ver todos os itens"}
-          </Link>
-        }
-      >
+      <Panel title="Posição do estoque">
         <FilterForm
-          action={fruitStockArea.href}
+          action={stockArea.href}
           label="Filtrar lotes"
           values={{
-            todos: allItems ? "1" : "",
             q,
             validade: expiry,
             zerados: includeEmpty ? "1" : "",
           }}
           page={page}
         >
-          {allItems && <input type="hidden" name="todos" value="1" />}
           <div className="filter-search">
             <label htmlFor="lot-search" className="sr-only">
               Buscar item, SKU, lote, fornecedor ou local
@@ -132,14 +103,17 @@ export default async function LotsPage({
             Incluir sem saldo
           </label>
           {(q || expiry || includeEmpty) && (
-            <Link className="filter-clear text-link text-sm" href={stockPath}>
+            <Link
+              className="filter-clear text-link text-sm"
+              href={stockArea.href}
+            >
               Limpar
             </Link>
           )}
         </FilterForm>
         {data.length ? (
           <LotsTable
-            key={`${allItems}:${q}:${page}:${expiry}:${includeEmpty}`}
+            key={`${q}:${page}:${expiry}:${includeEmpty}`}
             lots={data}
             today={today}
           />
@@ -154,7 +128,7 @@ export default async function LotsPage({
         <Pagination
           count={count ?? 0}
           page={page}
-          path={fruitStockArea.href}
+          path={stockArea.href}
           params={search}
         />
       </Panel>

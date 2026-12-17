@@ -146,13 +146,13 @@ test("recebe um rascunho revisável do Assistente e rejeita horários inválidos
   assert.equal(state.hasAction, true);
 });
 
-test("o Início separa Estoque de frutas da Esteira de produção", () => {
+test("o Início separa Estoque da Esteira de produção", () => {
   assert.deepEqual(
     dashboardAreas.map(({ label, href }) => [label, href]),
     [
       ["Receber mercadoria", "/dashboard/recebimentos/novo"],
       ["Assistente", "/dashboard/assistente"],
-      ["Estoque de frutas", "/dashboard/lotes"],
+      ["Estoque", "/dashboard/lotes"],
       ["Esteira de produção", "/dashboard/esteira"],
     ],
   );
@@ -163,7 +163,7 @@ test("o menu lateral separa os atalhos gerais, operação, cadastros e equipe", 
     dashboardSidebarGroups.map(({ links }) => links.map(({ label }) => label)),
     [
       ["Início", "Assistente"],
-      ["Receber mercadoria", "Estoque de frutas", "Esteira de produção"],
+      ["Receber mercadoria", "Estoque", "Esteira de produção"],
       ["Itens de estoque", "Tamanhos e embalagens"],
       ["Equipes e usuários"],
     ],

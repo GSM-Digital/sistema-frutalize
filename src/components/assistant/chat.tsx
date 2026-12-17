@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { productionBoardArea } from "@/lib/navigation";
 import { logout } from "@/app/dashboard/actions";
 import {
   Fragment,
@@ -186,8 +187,8 @@ function ActionCard({
           }}
         >
           {paused && isAdmin && (
-            <Link href="/dashboard/lotes" className="btn btn-primary">
-              Abrir estoque
+            <Link href={productionBoardArea.href} className="btn btn-primary">
+              Abrir esteira de produção
             </Link>
           )}
           {current.card.needsPin && !paused && (

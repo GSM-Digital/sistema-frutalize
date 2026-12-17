@@ -1750,7 +1750,7 @@ export function MovementForm({
       </fieldset>
       {kind === "preparation" && (
         <p className="muted text-sm">
-          O lote inteiro vai para a coluna Preparação do estoque.
+          O lote inteiro vai para a coluna Preparação da Esteira de produção.
         </p>
       )}
       {kind === "loss" && (

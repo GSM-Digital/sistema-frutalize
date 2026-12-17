@@ -6,6 +6,7 @@ import {
 } from "@/lib/inventory/stock-board";
 import { notFound } from "next/navigation";
 import { getAccess } from "@/lib/auth";
+import { fruitStockArea, productionBoardArea } from "@/lib/navigation";
 import {
   businessDate,
   businessDateTime,
@@ -77,10 +78,11 @@ export default async function LotPage({
   const latestStage = history?.find(
     (event) => event.from_stage !== null && event.to_stage !== null,
   )?.to_stage;
+  const fruitLot = isFruitCategory(lot.category_name);
   const canSendToPreparation =
     !historyResult.error &&
     lot.origin === "supplier" &&
-    isFruitCategory(lot.category_name) &&
+    fruitLot &&
     lot.quantity > 0 &&
     (!lot.expires_on || lot.expires_on >= today) &&
     latestStage !== 2 &&
@@ -151,7 +153,12 @@ export default async function LotPage({
         title={lot.product_name}
         description={`Lote interno ${lot.code}`}
       >
-        <Link className="btn btn-secondary" href="/dashboard/lotes">
+        <Link
+          className="btn btn-secondary"
+          href={
+            fruitLot ? fruitStockArea.href : `${fruitStockArea.href}?todos=1`
+          }
+        >
           Voltar ao estoque
         </Link>
       </PageHeading>
@@ -201,17 +208,15 @@ export default async function LotPage({
         description="Envie uma fruta para preparação, registre uma saída externa ou dê baixa por perda."
       >
         <div className="panel-inset">
-          {isFruitCategory(lot.category_name) &&
-            lot.quantity > 0 &&
-            !canSendToPreparation && (
-              <p className="notice mb-4">
-                Para preparar ou produzir, movimente este lote no{" "}
-                <Link className="text-link" href="/dashboard/lotes">
-                  quadro de estoque
-                </Link>
-                .
-              </p>
-            )}
+          {fruitLot && lot.quantity > 0 && !canSendToPreparation && (
+            <p className="notice mb-4">
+              Para preparar ou produzir, movimente este lote na{" "}
+              <Link className="text-link" href={productionBoardArea.href}>
+                {productionBoardArea.label}
+              </Link>
+              .
+            </p>
+          )}
           <MovementForm
             lot={lot}
             requestId={crypto.randomUUID()}
@@ -223,7 +228,7 @@ export default async function LotPage({
       </Panel>
       {(Boolean(history?.length) || historyResult.error) && (
         <div id="historico-do-quadro" className="scroll-mt-4">
-          <Panel title="Histórico do quadro">
+          <Panel title="Histórico da esteira">
             {historyResult.error ? (
               <p className="panel-inset muted text-sm">
                 Não foi possível consultar as mudanças de etapa.

@@ -143,21 +143,22 @@ test("recebe um rascunho revisável do Assistente e rejeita horários inválidos
   assert.equal(state.hasAction, true);
 });
 
-test("Início oferece somente Receber mercadoria, Assistente e Estoque", () => {
+test("o Início separa Estoque de frutas da Esteira de produção", () => {
   assert.deepEqual(
     dashboardAreas.map(({ label, href }) => [label, href]),
     [
       ["Receber mercadoria", "/dashboard/recebimentos/novo"],
       ["Assistente", "/dashboard/assistente"],
-      ["Estoque", "/dashboard/lotes"],
+      ["Estoque de frutas", "/dashboard/lotes"],
+      ["Esteira de produção", "/dashboard/esteira"],
     ],
   );
 });
 
 test("o menu lateral oferece Início antes das áreas e o destaca somente na home", () => {
   assert.deepEqual(
-    dashboardSidebarLinks.map(({ label }) => label),
-    ["Início", "Receber mercadoria", "Assistente", "Estoque"],
+    dashboardSidebarLinks.slice(1, dashboardAreas.length + 1),
+    dashboardAreas,
   );
   const home = dashboardSidebarLinks[0];
   assert.equal(home.icon, "overview");
@@ -181,6 +182,7 @@ test("exibe os três atalhos em ordem para o papel liberado pelo dashboard", () 
   assert.equal(mobileActiveIndex(items, "/dashboard", false), 0);
   assert.equal(mobileActiveIndex(items, "/dashboard/assistente", false), 2);
   assert.equal(mobileActiveIndex(items, "/dashboard/assistente", true), 1);
+  assert.equal(mobileActiveIndex(items, "/dashboard/esteira", false), 1);
   assert.equal(mobileActiveIndex(items, "/dashboard/lotes", false), 1);
 });
 

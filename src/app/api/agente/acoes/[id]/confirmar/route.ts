@@ -34,7 +34,7 @@ export async function POST(
     return NextResponse.json(
       {
         error:
-          "O preparo pelo Assistente está em pausa. Abra o quadro de estoque.",
+          "O preparo pelo Assistente está em pausa. Abra a Esteira de produção.",
       },
       { status: 409, headers: noStore },
     );

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { moveStockBoard } from "@/app/dashboard/lotes/stock-board-actions";
+import { moveStockBoard } from "@/app/dashboard/esteira/actions";
 import { Icon } from "@/components/inventory/icon";
 import { quantity, shortDate } from "@/lib/inventory/format";
 import {
@@ -128,7 +128,7 @@ export function StockBoard({
   }
 
   return (
-    <section aria-label="Quadro de estoque" aria-busy={busy}>
+    <section aria-label="Quadro da esteira de produção" aria-busy={busy}>
       <p className={styles.feedback} role="status">
         {busy ? "Registrando movimentação…" : !dialogMove && message}
       </p>

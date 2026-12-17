@@ -11,9 +11,7 @@ import {
   Panel,
 } from "@/components/inventory/ui";
 import { LotsTable } from "@/components/inventory/lots-table";
-import { StockBoard } from "@/components/inventory/stock-board";
-import { stockBoardOptions } from "@/lib/inventory/queries";
-import type { StockBoardData } from "@/lib/inventory/stock-board";
+import { fruitStockArea, productionBoardArea } from "@/lib/navigation";
 export const instant = false;
 export default async function LotsPage({
   searchParams,
@@ -23,37 +21,10 @@ export default async function LotsPage({
   const access = await getAccess();
   if (access.status !== "ready") return null;
   const search = await searchParams;
-  const showBalances =
-    search.visualizacao === "saldos" ||
-    Boolean(search.q || search.validade || search.zerados || search.pagina);
-  if (!showBalances) {
-    const [board, catalog] = await Promise.all([
-      access.supabase.rpc("stock_board_snapshot"),
-      stockBoardOptions(access.supabase).catch(() => null),
-    ]);
-    if (board.error || !board.data || !catalog) return <DataNotice />;
-    return (
-      <>
-        <PageHeading title="Estoque">
-          <Link
-            className="btn btn-secondary"
-            href="/dashboard/lotes?visualizacao=saldos"
-          >
-            Ver todos os saldos
-          </Link>
-          <Link className="btn btn-primary" href="/dashboard/recebimentos/novo">
-            ＋ Novo recebimento
-          </Link>
-        </PageHeading>
-        <StockBoard
-          data={board.data as unknown as StockBoardData}
-          today={businessDate()}
-          products={catalog.products}
-          freezers={catalog.freezers}
-        />
-      </>
-    );
-  }
+  const allItems = search.todos === "1";
+  const stockPath = allItems
+    ? `${fruitStockArea.href}?todos=1`
+    : fruitStockArea.href;
   const { q, page, from, to, pattern } = listParams(search);
   const today = businessDate();
   const expiry =
@@ -68,6 +39,10 @@ export default async function LotsPage({
     .order("created_at")
     .order("id")
     .range(from, to);
+  if (!allItems)
+    query = query.or(
+      "category_name.ilike.Frutas,category_name.ilike.Frutas recebidas",
+    );
   if (q) query = query.ilike("search_text", pattern);
   if (!includeEmpty) query = query.gt("quantity", 0);
   if (expiry === "proximos")
@@ -80,12 +55,12 @@ export default async function LotsPage({
   return (
     <>
       <PageHeading
-        title="Estoque e lotes"
+        title={allItems ? "Estoque de todos os itens" : fruitStockArea.label}
         description="Saldos por tamanho/embalagem e local. Os lotes com menor validade aparecem primeiro."
       >
         <div className="flex flex-wrap gap-2">
-          <Link className="btn btn-secondary" href="/dashboard/lotes">
-            Voltar ao quadro
+          <Link className="btn btn-secondary" href={productionBoardArea.href}>
+            {productionBoardArea.label}
           </Link>
           <Link className="btn btn-secondary" href="/dashboard/movimentacoes">
             Ver movimentações
@@ -97,20 +72,29 @@ export default async function LotsPage({
       </PageHeading>
       <Panel
         title="Posição do estoque"
-        description="Cada saldo mantém a unidade informada no recebimento."
+        action={
+          <Link
+            className="text-link text-sm"
+            href={
+              allItems ? fruitStockArea.href : `${fruitStockArea.href}?todos=1`
+            }
+          >
+            {allItems ? "Ver apenas frutas" : "Ver todos os itens"}
+          </Link>
+        }
       >
         <FilterForm
-          action="/dashboard/lotes"
+          action={fruitStockArea.href}
           label="Filtrar lotes"
           values={{
-            visualizacao: "saldos",
+            todos: allItems ? "1" : "",
             q,
             validade: expiry,
             zerados: includeEmpty ? "1" : "",
           }}
           page={page}
         >
-          <input type="hidden" name="visualizacao" value="saldos" />
+          {allItems && <input type="hidden" name="todos" value="1" />}
           <div className="filter-search">
             <label htmlFor="lot-search" className="sr-only">
               Buscar item, SKU, lote, fornecedor ou local
@@ -144,17 +128,14 @@ export default async function LotsPage({
             Incluir sem saldo
           </label>
           {(q || expiry || includeEmpty) && (
-            <Link
-              className="filter-clear text-link text-sm"
-              href="/dashboard/lotes?visualizacao=saldos"
-            >
+            <Link className="filter-clear text-link text-sm" href={stockPath}>
               Limpar
             </Link>
           )}
         </FilterForm>
         {data.length ? (
           <LotsTable
-            key={`${q}:${page}:${expiry}:${includeEmpty}`}
+            key={`${allItems}:${q}:${page}:${expiry}:${includeEmpty}`}
             lots={data}
             today={today}
           />
@@ -169,7 +150,7 @@ export default async function LotsPage({
         <Pagination
           count={count ?? 0}
           page={page}
-          path="/dashboard/lotes"
+          path={fruitStockArea.href}
           params={search}
         />
       </Panel>

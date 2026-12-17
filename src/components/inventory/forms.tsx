@@ -13,6 +13,7 @@ import {
 } from "@/app/dashboard/inventory-actions";
 import { money, quantityInWords } from "@/lib/inventory/format";
 import { addDays } from "@/lib/inventory/validation";
+import { productionBoardArea } from "@/lib/navigation";
 import {
   externalDestinations,
   isFruitCategory,
@@ -179,14 +180,29 @@ export function CatalogForm({
   options,
   skuSuggestion,
   cancelHref,
+  productionOrder,
+  presetCategory,
+  presetProduct,
 }: {
   entity: CatalogEntity;
   record?: CatalogRecord;
   options: CatalogOptions;
   skuSuggestion: string;
   cancelHref: string;
+  productionOrder?: string;
+  presetCategory?: string;
+  presetProduct?: string;
 }) {
   const [state, action, pending] = useActionState(saveCatalog, {});
+  const savedPackagedProduct =
+    productionOrder && entity === "products" && state.success
+      ? options.products.find(
+          (product) =>
+            product.id === state.catalogId &&
+            product.has_variants &&
+            product.active,
+        )
+      : undefined;
   const v = (key: string, fallback = "") =>
     state.values?.[key] ?? String(record?.[key] ?? fallback);
   const initialValues = record
@@ -247,7 +263,7 @@ export function CatalogForm({
                 label="Categoria"
                 name="category_id"
                 required
-                value={v("category_id")}
+                value={v("category_id", presetCategory)}
               >
                 <option value="">Selecione</option>
                 {options.categories.map((c) => (
@@ -282,7 +298,7 @@ export function CatalogForm({
                 label="Produto principal"
                 name="product_id"
                 required
-                value={v("product_id")}
+                value={v("product_id", presetProduct)}
               >
                 <option value="">Selecione</option>
                 {options.products
@@ -365,6 +381,26 @@ export function CatalogForm({
         </div>
       </fieldset>
       <Result state={state} />
+      {productionOrder && state.success && (
+        <div className="flex flex-wrap gap-2">
+          {savedPackagedProduct ? (
+            <Link
+              href={`/dashboard/cadastros/apresentacoes?novo=1&produto=${savedPackagedProduct.id}&ordem=${productionOrder}`}
+              className="btn btn-secondary"
+            >
+              Cadastrar tamanho ou embalagem
+            </Link>
+          ) : (
+            <Link
+              href={`${productionBoardArea.href}?finalizar=${productionOrder}`}
+              prefetch={false}
+              className="btn btn-secondary"
+            >
+              Voltar à finalização
+            </Link>
+          )}
+        </div>
+      )}
     </EditForm>
   );
 }

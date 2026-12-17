@@ -334,7 +334,7 @@ export function Navigation({ account }: { account: AccountMenuProfile }) {
           <AccountMenu
             account={account}
             onClose={() => setMenuOpen(false)}
-            showTeamLink
+            showManagementLinks
           />
         </div>
       </div>

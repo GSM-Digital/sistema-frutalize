@@ -17,6 +17,7 @@ import {
   type StockBoardData,
 } from "@/lib/inventory/stock-board";
 import { units } from "@/lib/inventory/types";
+import { stockItemsNavigationLink } from "@/lib/navigation";
 import styles from "./stock-board.module.css";
 
 type Choice = { id: string; name: string };
@@ -30,7 +31,7 @@ const nextLabels = {
 type PendingMove = {
   card: ProductionCard;
   target: ProductionColumn | null;
-  requestId: string;
+  requestId: string | null;
 };
 
 type Dragged = { card: ProductionCard } | { column: ProductionColumn };
@@ -66,18 +67,34 @@ export function StockBoard({
   data,
   today,
   products,
+  productsWithoutPackaging,
   freezers,
+  requestedOrder,
 }: {
   data: StockBoardData;
   today: string;
   products: Choice[];
+  productsWithoutPackaging: Choice[];
   freezers: Choice[];
+  requestedOrder?: string;
 }) {
   const [clock, setClock] = useState(data.server_time);
   const [message, setMessage] = useState<string | null>(null);
   const [dragging, setDragging] = useState<Dragged | null>(null);
   const [highlight, setHighlight] = useState<string | null>(null);
-  const [dialogMove, setDialogMove] = useState<PendingMove | null>(null);
+  const [dialogMove, setDialogMove] = useState<PendingMove | null>(() => {
+    if (!requestedOrder) return null;
+    const card = data.cards.find(
+      (entry) =>
+        entry.production_id === requestedOrder &&
+        entry.stage === 4 &&
+        entry.can_move,
+    );
+    const target = data.columns.find(
+      (column) => column.stage === 5 && column.is_default,
+    );
+    return card && target ? { card, target, requestId: null } : null;
+  });
   const [columnEditor, setColumnEditor] = useState<{
     column?: ProductionColumn;
   } | null>(null);
@@ -131,11 +148,14 @@ export function StockBoard({
   }
 
   function submit(move: PendingMove, form?: FormData) {
+    if (inFlight.current) return;
+    const requestId = move.requestId ?? crypto.randomUUID();
+    if (!move.requestId) setDialogMove({ ...move, requestId });
     run(
       () =>
         moveProductionCard(
           {
-            requestId: move.requestId,
+            requestId,
             cardId: move.card.id,
             fromColumn: move.card.column_id,
             toColumn: move.target?.id ?? null,
@@ -529,30 +549,31 @@ export function StockBoard({
             <h2 id="production-column-heading">
               {columnEditor.column ? "Editar coluna" : "Adicionar coluna"}
             </h2>
-            <label>
-              Título
+            <div className="field">
+              <label htmlFor="board-title">Título</label>
               <input
+                id="board-title"
                 name="title"
                 maxLength={60}
                 required
                 defaultValue={columnEditor.column?.title}
               />
-            </label>
+            </div>
             {columnEditor.column ? (
               <p className="muted">
                 Etapa de produção · {stockStages[columnEditor.column.stage]}
               </p>
             ) : (
-              <label>
-                Etapa de produção
-                <select name="stage" required defaultValue="2">
+              <div className="field">
+                <label htmlFor="board-stage">Etapa de produção</label>
+                <select id="board-stage" name="stage" required defaultValue="2">
                   {productionStages.map((stage) => (
                     <option value={stage} key={stage}>
                       {stockStages[stage]}
                     </option>
                   ))}
                 </select>
-              </label>
+              </div>
             )}
             {message && (
               <p className="notice" role="alert">
@@ -608,34 +629,60 @@ export function StockBoard({
               </p>
             ) : (
               <fieldset disabled={busy}>
-                {!products.length && (
+                {productsWithoutPackaging.length > 0 ? (
+                  <div className="notice grid gap-2">
+                    <p>
+                      Estas polpas usam tamanhos ou embalagens separados.
+                      Cadastre uma apresentação para disponibilizá-las na lista.
+                    </p>
+                    {productsWithoutPackaging.map(({ id, name }) => (
+                      <Link
+                        key={id}
+                        className="text-link"
+                        href={`/dashboard/cadastros/apresentacoes?novo=1&produto=${id}&ordem=${dialogMove.card.production_id}`}
+                        onClick={closeDialog}
+                      >
+                        Cadastrar tamanho ou embalagem de {name}
+                      </Link>
+                    ))}
+                  </div>
+                ) : !products.length ? (
                   <p className="notice">
-                    Cadastre um produto na categoria Polpas prontas para
-                    registrar este lote.{" "}
+                    Cadastre uma polpa pronta para registrar o lote.{" "}
                     <Link
                       className="text-link"
-                      href="/dashboard/cadastros/produtos?novo=1"
+                      href={`${stockItemsNavigationLink.href}?novo=1&ordem=${dialogMove.card.production_id}`}
+                      onClick={closeDialog}
                     >
-                      Cadastrar produto
+                      Cadastrar polpa
                     </Link>
                   </p>
-                )}
+                ) : null}
                 {!freezers.length && (
                   <p className="notice">
                     O estoque congelado precisa de um freezer ativo.{" "}
                     <Link
                       className="text-link"
-                      href="/dashboard/cadastros/locais?novo=1"
+                      href={`/dashboard/cadastros/locais?novo=1&ordem=${dialogMove.card.production_id}`}
+                      onClick={closeDialog}
                     >
                       Cadastrar local
                     </Link>
                   </p>
                 )}
-                <label>
-                  Polpa pronta
-                  <select name="variant_id" required defaultValue="">
+                <div className="field">
+                  <label htmlFor="board-variant_id">Polpa pronta</label>
+                  <select
+                    id="board-variant_id"
+                    name="variant_id"
+                    required
+                    disabled={products.length === 0}
+                    defaultValue=""
+                  >
                     <option value="" disabled>
-                      Selecione
+                      {products.length
+                        ? "Selecione"
+                        : "Nenhuma opção disponível"}
                     </option>
                     {products.map((item) => (
                       <option key={item.id} value={item.id}>
@@ -643,33 +690,57 @@ export function StockBoard({
                       </option>
                     ))}
                   </select>
-                </label>
+                </div>
                 <div className={styles.fields}>
-                  <label>
-                    Quantidade produzida
-                    <input name="quantity" inputMode="decimal" required />
-                  </label>
-                  <label>
-                    Unidade
-                    <select name="unit" defaultValue="kg" required>
+                  <div className="field">
+                    <label htmlFor="board-quantity">Quantidade produzida</label>
+                    <input
+                      id="board-quantity"
+                      name="quantity"
+                      inputMode="decimal"
+                      required
+                    />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="board-unit">Unidade</label>
+                    <select
+                      id="board-unit"
+                      name="unit"
+                      defaultValue="kg"
+                      required
+                    >
                       {Object.entries(units).map(([unit, label]) => (
                         <option key={unit} value={unit}>
                           {label}
                         </option>
                       ))}
                     </select>
-                  </label>
+                  </div>
                 </div>
                 <div className={styles.fields}>
-                  <label>
-                    Validade
-                    <input name="expires_on" type="date" min={today} required />
-                  </label>
-                  <label>
-                    Freezer
-                    <select name="location_id" required defaultValue="">
+                  <div className="field">
+                    <label htmlFor="board-expires_on">Validade</label>
+                    <input
+                      id="board-expires_on"
+                      name="expires_on"
+                      type="date"
+                      min={today}
+                      required
+                    />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="board-location_id">Freezer</label>
+                    <select
+                      id="board-location_id"
+                      name="location_id"
+                      required
+                      disabled={freezers.length === 0}
+                      defaultValue=""
+                    >
                       <option value="" disabled>
-                        Selecione
+                        {freezers.length
+                          ? "Selecione"
+                          : "Nenhum freezer disponível"}
                       </option>
                       {freezers.map((item) => (
                         <option key={item.id} value={item.id}>
@@ -677,21 +748,28 @@ export function StockBoard({
                         </option>
                       ))}
                     </select>
-                  </label>
+                  </div>
                 </div>
-                <label>
-                  Peso líquido em kg (opcional)
-                  <input name="net_weight_kg" inputMode="decimal" />
-                </label>
-                <label>
-                  Observações (opcional)
+                <div className="field">
+                  <label htmlFor="board-net_weight_kg">
+                    Peso líquido em kg (opcional)
+                  </label>
+                  <input
+                    id="board-net_weight_kg"
+                    name="net_weight_kg"
+                    inputMode="decimal"
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="board-notes">Observações (opcional)</label>
                   <textarea
+                    id="board-notes"
                     name="notes"
                     rows={2}
                     maxLength={1000}
                     placeholder="Descreva brevemente."
                   />
-                </label>
+                </div>
               </fieldset>
             )}
             {message && (

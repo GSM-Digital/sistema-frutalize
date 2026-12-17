@@ -6,6 +6,8 @@
  * Versão condensada e ajustada ao código atual: onde a skill diverge do banco,
  * vale o banco (ex.: recebimento e baixa hoje exigem papel admin).
  */
+import { productionTerminalPaused } from "../../production/status";
+
 export const agentSkills = {
   "receber-mercadoria": {
     when: "Dar entrada em fruta, embalagem ou material recebido de fornecedor.",
@@ -35,15 +37,21 @@ export const agentSkills = {
     ],
   },
   "enviar-fruta-para-preparo": {
-    when: "Iniciar ou concluir o preparo de fruta de um lote, gerando baldes.",
-    tool: "preparar_fruta",
-    steps: [
-      "Iniciar reserva a quantidade do lote; concluir cria um lote por balde ligado à origem; o não preparado volta ao lote.",
-      "A fruta precisa de guia de preparo aprovado. Sem guia, avise e não prossiga.",
-      "Para concluir: quantidade processada, número de baldes, destino (freezer ou pulping), local e, só se medidos, os pesos dos baldes. Não invente pesos.",
-      "PIN nunca entra no chat. Se o usuário digitar um PIN na conversa, não use, não repita e oriente a trocá-lo.",
-      "Não dê instrução sanitária nem técnica: o POP aprovado é a referência.",
-    ],
+    when: "Registrar o início ou a conclusão do preparo de um lote de fruta.",
+    tool: productionTerminalPaused ? null : "preparar_fruta",
+    steps: productionTerminalPaused
+      ? [
+          "Oriente o administrador a abrir Esteira de produção e usar Enviar para preparação no cartão da fruta.",
+          "Quando terminar, use Concluir preparo. O lote ficará em Aguardando produção.",
+          "O histórico do cartão registra o usuário e o tempo em cada etapa.",
+        ]
+      : [
+          "Iniciar reserva a quantidade do lote; concluir cria um lote por balde ligado à origem; o não preparado volta ao lote.",
+          "A fruta precisa de guia de preparo aprovado. Sem guia, avise e não prossiga.",
+          "Para concluir: quantidade processada, número de baldes, destino (freezer ou pulping), local e, só se medidos, os pesos dos baldes. Não invente pesos.",
+          "PIN nunca entra no chat. Se o usuário digitar um PIN na conversa, não use, não repita e oriente a trocá-lo.",
+          "Não dê instrução sanitária nem técnica: o POP aprovado é a referência.",
+        ],
   },
   "consultar-saldo-de-estoque": {
     when: "Quanto há de um produto, fruta, embalagem ou local; quais lotes existem.",

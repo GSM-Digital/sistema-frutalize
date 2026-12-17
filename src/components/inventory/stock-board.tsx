@@ -1,0 +1,682 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useRef, useState, useTransition } from "react";
+import {
+  moveProductionCard,
+  saveProductionColumn,
+} from "@/app/dashboard/esteira/actions";
+import { Icon } from "@/components/inventory/icon";
+import { quantity, shortDate } from "@/lib/inventory/format";
+import {
+  stockStageDuration,
+  productionStages,
+  stockStages,
+  type ProductionCard,
+  type ProductionColumn,
+  type StockBoardData,
+} from "@/lib/inventory/stock-board";
+import { units } from "@/lib/inventory/types";
+import styles from "./stock-board.module.css";
+
+type Choice = { id: string; name: string };
+
+const nextLabels = {
+  2: "Concluir preparo",
+  3: "Iniciar produção",
+  4: "Registrar polpa pronta",
+} as const;
+
+type PendingMove = {
+  card: ProductionCard;
+  target: ProductionColumn | null;
+  requestId: string;
+};
+
+type Dragged = { card: ProductionCard } | { column: ProductionColumn };
+
+function canMove(
+  card: ProductionCard,
+  target: ProductionColumn | null,
+  today: string,
+) {
+  const stage = target?.stage ?? 1;
+  if (target?.id === card.column_id) return false;
+  if (stage === card.stage) return true;
+  if (!card.can_move || Math.abs(stage - card.stage) !== 1) return false;
+  if (stage < card.stage) return card.can_return;
+  return card.stage === 4 || !card.expires_on || card.expires_on >= today;
+}
+
+export function StockBoard({
+  data,
+  today,
+  products,
+  freezers,
+}: {
+  data: StockBoardData;
+  today: string;
+  products: Choice[];
+  freezers: Choice[];
+}) {
+  const [clock, setClock] = useState(data.server_time);
+  const [message, setMessage] = useState<string | null>(null);
+  const [dragging, setDragging] = useState<Dragged | null>(null);
+  const [highlight, setHighlight] = useState<string | null>(null);
+  const [dialogMove, setDialogMove] = useState<PendingMove | null>(null);
+  const [columnEditor, setColumnEditor] = useState<{
+    column?: ProductionColumn;
+  } | null>(null);
+  const [busy, startTransition] = useTransition();
+  const inFlight = useRef(false);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const editor = useRef<HTMLDialogElement>(null);
+  const columns = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setClock(Date.now()), 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    if (dialogMove && !dialog.current?.open) dialog.current?.showModal();
+  }, [dialogMove]);
+
+  useEffect(() => {
+    if (columnEditor && !editor.current?.open) editor.current?.showModal();
+  }, [columnEditor]);
+
+  function closeDialog() {
+    dialog.current?.close();
+    editor.current?.close();
+    setDialogMove(null);
+    setColumnEditor(null);
+    setMessage(null);
+  }
+
+  function run(
+    save: () => Promise<{ error: string | null }>,
+    onSuccess: () => void,
+  ) {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setMessage(null);
+    startTransition(async () => {
+      try {
+        const result = await save();
+        if (result.error) setMessage(result.error);
+        else onSuccess();
+      } catch {
+        setMessage(
+          "Não foi possível confirmar a alteração. Atualize o quadro e confira.",
+        );
+      } finally {
+        inFlight.current = false;
+      }
+    });
+  }
+
+  function submit(move: PendingMove, form?: FormData) {
+    run(
+      () =>
+        moveProductionCard(
+          {
+            requestId: move.requestId,
+            cardId: move.card.id,
+            fromColumn: move.card.column_id,
+            toColumn: move.target?.id ?? null,
+            expectedQuantity:
+              move.target?.stage === 4 ? move.card.quantity : null,
+          },
+          form,
+        ),
+      () => {
+        closeDialog();
+        setMessage(
+          move.target
+            ? `Lote movimentado para ${move.target.title}.`
+            : "Lote devolvido ao estoque de frutas.",
+        );
+        if (move.target)
+          columns.current
+            ?.querySelector(`[data-column="${move.target.id}"]`)
+            ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+      },
+    );
+  }
+
+  function choose(card: ProductionCard, target: ProductionColumn | null) {
+    if (busy || !canMove(card, target, today)) return;
+    const move = { card, target, requestId: crypto.randomUUID() };
+    if (target && target.stage >= 4 && target.stage > card.stage) {
+      setMessage(null);
+      setDialogMove(move);
+    } else {
+      submit(move);
+    }
+  }
+
+  function reorder(column: ProductionColumn, target: ProductionColumn) {
+    if (column.id === target.id) return;
+    run(
+      () =>
+        saveProductionColumn({
+          action: "move",
+          id: column.id,
+          target: target.id,
+        }),
+      () => {
+        setMessage("Ordem das colunas atualizada.");
+        columns.current
+          ?.querySelector(`[data-column="${column.id}"]`)
+          ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+      },
+    );
+  }
+
+  function endDrag() {
+    setDragging(null);
+    setHighlight(null);
+  }
+
+  return (
+    <section aria-label="Quadro da esteira de produção" aria-busy={busy}>
+      <div className={styles.toolbar}>
+        <button
+          className="btn btn-secondary"
+          type="button"
+          disabled={busy}
+          onClick={() => {
+            setMessage(null);
+            setColumnEditor({});
+          }}
+        >
+          ＋ Adicionar coluna
+        </button>
+        <p className={styles.feedback} role="status">
+          {busy ? "Salvando…" : !dialogMove && !columnEditor && message}
+        </p>
+      </div>
+      <div className={styles.board} ref={columns}>
+        {data.columns.map((column, index) => {
+          const { id, stage, title } = column;
+          const cards = data.cards.filter((card) => card.column_id === id);
+          const stat = data.stats.find((entry) => entry.column_id === id);
+          return (
+            <section
+              className={styles.column}
+              key={id}
+              data-column={id}
+              data-stage={stage}
+              data-drop={highlight === id || undefined}
+              aria-labelledby={`stock-column-${id}`}
+              onDragOver={(event) => {
+                if (busy || !dragging) return;
+                if (
+                  "card" in dragging
+                    ? !canMove(dragging.card, column, today)
+                    : dragging.column.id === id
+                )
+                  return;
+                event.preventDefault();
+                event.dataTransfer.dropEffect = "move";
+                setHighlight(id);
+              }}
+              onDragLeave={(event) => {
+                if (
+                  event.relatedTarget instanceof Node &&
+                  event.currentTarget.contains(event.relatedTarget)
+                )
+                  return;
+                setHighlight(null);
+              }}
+              onDrop={(event) => {
+                event.preventDefault();
+                const draggedId = event.dataTransfer.getData("text/plain");
+                if (
+                  dragging &&
+                  "card" in dragging &&
+                  dragging.card.id === draggedId
+                ) {
+                  choose(dragging.card, column);
+                } else if (
+                  dragging &&
+                  "column" in dragging &&
+                  dragging.column.id === draggedId
+                ) {
+                  reorder(dragging.column, column);
+                }
+                endDrag();
+              }}
+            >
+              <header className={styles.columnHeader}>
+                <div>
+                  <h2 id={`stock-column-${id}`}>{title}</h2>
+                  <span
+                    className={styles.count}
+                    aria-label={`${cards.length} ${cards.length === 1 ? "lote" : "lotes"}`}
+                  >
+                    {cards.length}
+                  </span>
+                </div>
+                {title !== stockStages[stage] && <p>{stockStages[stage]}</p>}
+                <div className={styles.columnActions}>
+                  <button
+                    className={styles.columnGrip}
+                    draggable={!busy}
+                    type="button"
+                    disabled={busy}
+                    aria-label={`Editar coluna ${title}`}
+                    title="Editar título ou arrastar a coluna"
+                    onClick={() => {
+                      setMessage(null);
+                      setColumnEditor({ column });
+                    }}
+                    onDragStart={(event) => {
+                      event.dataTransfer.setData("text/plain", id);
+                      event.dataTransfer.effectAllowed = "move";
+                      setDragging({ column });
+                    }}
+                    onDragEnd={endDrag}
+                  >
+                    <span aria-hidden="true">⠿</span> Editar
+                  </button>
+                  <div>
+                    <button
+                      type="button"
+                      aria-label={`Mover ${title} para a esquerda`}
+                      disabled={busy || index === 0}
+                      onClick={() => reorder(column, data.columns[index - 1])}
+                    >
+                      ←
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Mover ${title} para a direita`}
+                      disabled={busy || index === data.columns.length - 1}
+                      onClick={() => reorder(column, data.columns[index + 1])}
+                    >
+                      →
+                    </button>
+                  </div>
+                </div>
+                <p
+                  title={
+                    stat
+                      ? `${stat.samples} ${stat.samples === 1 ? "passagem concluída" : "passagens concluídas"}`
+                      : undefined
+                  }
+                >
+                  {stat
+                    ? `Tempo médio de ${stockStageDuration(stat.average_seconds)}`
+                    : "Sem média registrada"}
+                </p>
+              </header>
+              {cards.length ? (
+                <ul className={styles.cards}>
+                  {cards.map((card) => {
+                    const targets = data.columns.filter((target) =>
+                      canMove(card, target, today),
+                    );
+                    const next = targets.find(
+                      (target) =>
+                        target.is_default && target.stage === card.stage + 1,
+                    );
+                    const canReturn = canMove(card, null, today);
+                    const canDrag = targets.length > 0;
+                    const expired = card.expires_on && card.expires_on < today;
+                    return (
+                      <li
+                        key={card.id}
+                        className={styles.card}
+                        draggable={canDrag && !busy}
+                        onDragStart={(event) => {
+                          if (busy || !canDrag) {
+                            event.preventDefault();
+                            return;
+                          }
+                          event.dataTransfer.setData("text/plain", card.id);
+                          event.dataTransfer.effectAllowed = "move";
+                          setDragging({ card });
+                        }}
+                        onDragEnd={endDrag}
+                      >
+                        <div className={styles.cardTop}>
+                          <Link href={`/dashboard/lotes/${card.detail_lot_id}`}>
+                            <strong>{card.product_name}</strong>
+                            <span>{card.code}</span>
+                          </Link>
+                          {canDrag && (
+                            <span className={styles.grip} aria-hidden="true">
+                              ⠿
+                            </span>
+                          )}
+                        </div>
+                        <div className={styles.cardInfo}>
+                          <strong>{quantity(card.quantity, card.unit)}</strong>
+                          {card.location_name && (
+                            <span>{card.location_name}</span>
+                          )}
+                          {expired ? (
+                            <span className="badge badge-danger">Vencido</span>
+                          ) : card.expires_on ? (
+                            <span>Validade {shortDate(card.expires_on)}</span>
+                          ) : null}
+                        </div>
+                        <div className={styles.cardFooter}>
+                          <span>
+                            Há{" "}
+                            {stockStageDuration(
+                              (clock - Date.parse(card.entered_at)) / 1000,
+                            )}
+                          </span>
+                          <Link
+                            className="text-link"
+                            href={`/dashboard/lotes/${card.detail_lot_id}#historico-do-quadro`}
+                            aria-label={`Histórico de ${card.code}`}
+                          >
+                            <Icon name="history" size={17} />
+                            Histórico
+                          </Link>
+                        </div>
+                        {next && card.stage !== 5 && (
+                          <button
+                            className="btn btn-secondary"
+                            type="button"
+                            disabled={busy}
+                            onClick={() => choose(card, next)}
+                          >
+                            {nextLabels[stage as keyof typeof nextLabels]}
+                          </button>
+                        )}
+                        {(targets.length > 0 || canReturn) && (
+                          <select
+                            className={styles.moveSelect}
+                            aria-label={`Mover lote ${card.code} para outra coluna`}
+                            disabled={busy}
+                            value=""
+                            onChange={(event) => {
+                              const destination = event.target.value;
+                              if (destination === "stock") choose(card, null);
+                              else {
+                                const target = targets.find(
+                                  (item) => item.id === destination,
+                                );
+                                if (target) choose(card, target);
+                              }
+                            }}
+                          >
+                            <option value="" disabled>
+                              Mover para…
+                            </option>
+                            {targets.map((target) => (
+                              <option value={target.id} key={target.id}>
+                                {target.title}
+                              </option>
+                            ))}
+                            {canReturn && (
+                              <option value="stock">
+                                Voltar ao estoque de frutas
+                              </option>
+                            )}
+                          </select>
+                        )}
+                        {stage === 4 &&
+                          !card.can_move &&
+                          card.production_id && (
+                            <Link
+                              className="text-link text-sm"
+                              href={`/dashboard/producao/${card.production_id}`}
+                            >
+                              Ver ordem com procedimento
+                            </Link>
+                          )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : (
+                <p className={styles.empty}>Nenhum lote nesta coluna</p>
+              )}
+            </section>
+          );
+        })}
+      </div>
+      {columnEditor && (
+        <dialog
+          className={styles.dialog}
+          ref={editor}
+          aria-labelledby="production-column-heading"
+          onCancel={(event) => {
+            event.preventDefault();
+            if (!busy) closeDialog();
+          }}
+        >
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              const form = new FormData(event.currentTarget);
+              const title = String(form.get("title") ?? "");
+              const column = columnEditor.column;
+              const stage = productionStages.find(
+                (value) => value === Number(form.get("stage")),
+              );
+              const input = column
+                ? { action: "rename" as const, id: column.id, title }
+                : stage && { action: "add" as const, title, stage };
+              if (!input) return;
+              run(
+                () => saveProductionColumn(input),
+                () => {
+                  closeDialog();
+                  setMessage(
+                    column ? "Título da coluna salvo." : "Coluna adicionada.",
+                  );
+                },
+              );
+            }}
+          >
+            <h2 id="production-column-heading">
+              {columnEditor.column ? "Editar coluna" : "Adicionar coluna"}
+            </h2>
+            <label>
+              Título
+              <input
+                name="title"
+                maxLength={60}
+                required
+                defaultValue={columnEditor.column?.title}
+              />
+            </label>
+            {columnEditor.column ? (
+              <p className="muted">
+                Etapa de produção · {stockStages[columnEditor.column.stage]}
+              </p>
+            ) : (
+              <label>
+                Etapa de produção
+                <select name="stage" required defaultValue="2">
+                  {productionStages.map((stage) => (
+                    <option value={stage} key={stage}>
+                      {stockStages[stage]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {message && (
+              <p className="notice" role="alert">
+                {message}
+              </p>
+            )}
+            <footer>
+              <button
+                className="btn btn-secondary"
+                type="button"
+                disabled={busy}
+                onClick={closeDialog}
+              >
+                Cancelar
+              </button>
+              <button className="btn btn-primary" type="submit" disabled={busy}>
+                Salvar coluna
+              </button>
+            </footer>
+          </form>
+        </dialog>
+      )}
+      {dialogMove && (
+        <dialog
+          className={styles.dialog}
+          ref={dialog}
+          aria-labelledby="stock-move-heading"
+          onCancel={(event) => {
+            event.preventDefault();
+            if (!busy) closeDialog();
+          }}
+        >
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              submit(dialogMove, new FormData(event.currentTarget));
+            }}
+          >
+            <header>
+              <h2 id="stock-move-heading">
+                {dialogMove.target?.stage === 4
+                  ? "Iniciar produção"
+                  : "Registrar polpa pronta"}
+              </h2>
+              <p className="muted">
+                {dialogMove.card.product_name} · {dialogMove.card.code}
+              </p>
+            </header>
+            {dialogMove.target?.stage === 4 ? (
+              <p>
+                Será usado todo o saldo deste lote (
+                {quantity(dialogMove.card.quantity, dialogMove.card.unit)}).
+              </p>
+            ) : (
+              <fieldset disabled={busy}>
+                {!products.length && (
+                  <p className="notice">
+                    Cadastre um produto na categoria Polpas prontas para
+                    registrar este lote.{" "}
+                    <Link
+                      className="text-link"
+                      href="/dashboard/cadastros/produtos?novo=1"
+                    >
+                      Cadastrar produto
+                    </Link>
+                  </p>
+                )}
+                {!freezers.length && (
+                  <p className="notice">
+                    O estoque congelado precisa de um freezer ativo.{" "}
+                    <Link
+                      className="text-link"
+                      href="/dashboard/cadastros/locais?novo=1"
+                    >
+                      Cadastrar local
+                    </Link>
+                  </p>
+                )}
+                <label>
+                  Polpa pronta
+                  <select name="variant_id" required defaultValue="">
+                    <option value="" disabled>
+                      Selecione
+                    </option>
+                    {products.map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <div className={styles.fields}>
+                  <label>
+                    Quantidade produzida
+                    <input name="quantity" inputMode="decimal" required />
+                  </label>
+                  <label>
+                    Unidade
+                    <select name="unit" defaultValue="kg" required>
+                      {Object.entries(units).map(([unit, label]) => (
+                        <option key={unit} value={unit}>
+                          {label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+                <div className={styles.fields}>
+                  <label>
+                    Validade
+                    <input name="expires_on" type="date" min={today} required />
+                  </label>
+                  <label>
+                    Freezer
+                    <select name="location_id" required defaultValue="">
+                      <option value="" disabled>
+                        Selecione
+                      </option>
+                      {freezers.map((item) => (
+                        <option key={item.id} value={item.id}>
+                          {item.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+                <label>
+                  Peso líquido em kg (opcional)
+                  <input name="net_weight_kg" inputMode="decimal" />
+                </label>
+                <label>
+                  Observações (opcional)
+                  <textarea
+                    name="notes"
+                    rows={2}
+                    maxLength={1000}
+                    placeholder="Descreva brevemente."
+                  />
+                </label>
+              </fieldset>
+            )}
+            {message && (
+              <p className="notice" role="alert">
+                {message}
+              </p>
+            )}
+            <footer>
+              <button
+                className="btn btn-secondary"
+                type="button"
+                disabled={busy}
+                onClick={closeDialog}
+              >
+                Cancelar
+              </button>
+              <button
+                className="btn btn-primary"
+                type="submit"
+                disabled={
+                  busy ||
+                  (dialogMove.target?.stage === 5 &&
+                    (!products.length || !freezers.length))
+                }
+              >
+                {busy
+                  ? "Registrando…"
+                  : dialogMove.target?.stage === 4
+                    ? "Confirmar início"
+                    : "Registrar no freezer"}
+              </button>
+            </footer>
+          </form>
+        </dialog>
+      )}
+    </section>
+  );
+}

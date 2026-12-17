@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getAgentContext } from "@/lib/agent/access";
 import { confirmAgentAction } from "@/lib/agent/confirm-action";
+import { productionTerminalPaused } from "@/lib/production/status";
 import { isUuid } from "@/lib/inventory/validation";
 
 const noStore = { "Cache-Control": "private, no-store" };
@@ -29,6 +30,14 @@ export async function POST(
   } catch {
     // corpo vazio: ação sem PIN
   }
+  if (pin !== null && productionTerminalPaused)
+    return NextResponse.json(
+      {
+        error:
+          "O preparo pelo Assistente está em pausa. Abra a Esteira de produção.",
+      },
+      { status: 409, headers: noStore },
+    );
   if (pin !== null && !/^[0-9]{4}$/.test(pin))
     return NextResponse.json(
       { error: "PIN inválido." },

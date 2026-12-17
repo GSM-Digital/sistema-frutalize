@@ -167,7 +167,8 @@ test("admin can use operational tools while other roles stay restricted", () => 
   const collaborator = allowedToolNames("collaborator", { writeEnabled: true });
   assert.ok(!collaborator.includes("receber_mercadoria"));
   assert.ok(!collaborator.includes("consultar_saldos_estoque"));
-  assert.ok(collaborator.includes("preparar_fruta"));
+  assert.ok(!collaborator.includes("preparar_fruta"));
+  assert.ok(!admin.includes("preparar_fruta"));
   assert.ok(collaborator.includes("ler_skill"));
   assert.ok(!collaborator.includes("consultar_cerebro"));
   const readOnly = allowedToolNames("admin", { writeEnabled: false });

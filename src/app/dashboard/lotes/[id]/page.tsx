@@ -1,7 +1,12 @@
 import Link from "next/link";
-import type { PreparationSnapshot } from "@/lib/preparation/types";
+import {
+  stockStageDuration,
+  stockStages,
+  type StockBoardEvent,
+} from "@/lib/inventory/stock-board";
 import { notFound } from "next/navigation";
 import { getAccess } from "@/lib/auth";
+import { fruitStockArea, productionBoardArea } from "@/lib/navigation";
 import {
   businessDate,
   businessDateTime,
@@ -9,7 +14,7 @@ import {
   listParams,
 } from "@/lib/inventory/validation";
 import { dateTime, money, quantity, shortDate } from "@/lib/inventory/format";
-import type { SearchParams } from "@/lib/inventory/types";
+import { isFruitCategory, type SearchParams } from "@/lib/inventory/types";
 import { MovementForm } from "@/components/inventory/forms";
 import {
   DataNotice,
@@ -33,7 +38,7 @@ export default async function LotPage({
   if (access.status !== "ready") return null;
   const search = await searchParams;
   const { page, from, to } = listParams(search);
-  const [lotResult, movements, preparation] = await Promise.all([
+  const [lotResult, movements, historyResult] = await Promise.all([
     access.supabase
       .from("inventory_lots")
       .select("*")
@@ -46,12 +51,12 @@ export default async function LotPage({
       .order("created_at", { ascending: false })
       .order("id")
       .range(from, to),
-    access.supabase.rpc("preparation_snapshot"),
+    access.supabase.rpc("production_board_history", { p_lot_id: id }),
   ]);
-  if (lotResult.error || movements.error || preparation.error)
-    return <DataNotice />;
+  if (lotResult.error || movements.error) return <DataNotice />;
   if (!lotResult.data) notFound();
   const lot = lotResult.data;
+  const history = historyResult.data as unknown as StockBoardEvent[] | null;
   const receiptAudit =
     lot.origin === "supplier" && lot.receipt_id
       ? await access.supabase
@@ -68,19 +73,20 @@ export default async function LotPage({
       ? await access.supabase.rpc("receipt_quality_photo", { p_lot_id: id })
       : { data: null };
   const receivedBy = receiptAudit?.data?.actor_name?.trim() || "Não informado";
-  const preparationData = preparation.data as unknown as PreparationSnapshot;
-  const needsPreparation =
-    lot.origin === "supplier" &&
-    preparationData.rawLots.some(
-      (source) =>
-        source.id === lot.id &&
-        preparationData.guides.some(
-          (guide) =>
-            guide.productId === source.productId && guide.status === "approved",
-        ),
-    );
   const today = businessDate();
   const now = businessDateTime();
+  const latestStage = history?.find(
+    (event) => event.from_stage !== null && event.to_stage !== null,
+  )?.to_stage;
+  const fruitLot = isFruitCategory(lot.category_name);
+  const canSendToPreparation =
+    !historyResult.error &&
+    lot.origin === "supplier" &&
+    fruitLot &&
+    lot.quantity > 0 &&
+    (!lot.expires_on || lot.expires_on >= today) &&
+    latestStage !== 2 &&
+    latestStage !== 3;
   const details = [
     ...(lot.is_default
       ? []
@@ -147,7 +153,12 @@ export default async function LotPage({
         title={lot.product_name}
         description={`Lote interno ${lot.code}`}
       >
-        <Link className="btn btn-secondary" href="/dashboard/lotes">
+        <Link
+          className="btn btn-secondary"
+          href={
+            fruitLot ? fruitStockArea.href : `${fruitStockArea.href}?todos=1`
+          }
+        >
           Voltar ao estoque
         </Link>
       </PageHeading>
@@ -194,12 +205,16 @@ export default async function LotPage({
       </Panel>
       <Panel
         title="Movimentar este lote"
-        description="Envie para produção, registre uma saída externa ou dê baixa por perda."
+        description="Envie uma fruta para preparação, registre uma saída externa ou dê baixa por perda."
       >
         <div className="panel-inset">
-          {needsPreparation && (
+          {fruitLot && lot.quantity > 0 && !canSendToPreparation && (
             <p className="notice mb-4">
-              Esta fruta passa pelo preparo antes da despolpa.
+              Para preparar ou produzir, movimente este lote na{" "}
+              <Link className="text-link" href={productionBoardArea.href}>
+                {productionBoardArea.label}
+              </Link>
+              .
             </p>
           )}
           <MovementForm
@@ -207,10 +222,56 @@ export default async function LotPage({
             requestId={crypto.randomUUID()}
             now={now}
             today={today}
-            needsPreparation={needsPreparation}
+            canSendToPreparation={canSendToPreparation}
           />
         </div>
       </Panel>
+      {(Boolean(history?.length) || historyResult.error) && (
+        <div id="historico-do-quadro" className="scroll-mt-4">
+          <Panel title="Histórico da esteira">
+            {historyResult.error ? (
+              <p className="panel-inset muted text-sm">
+                Não foi possível consultar as mudanças de etapa.
+              </p>
+            ) : (
+              <ol className="panel-inset grid gap-4">
+                {history?.map((event) => (
+                  <li
+                    key={event.id}
+                    className="grid gap-1 border-b border-line pb-4 last:border-b-0 last:pb-0"
+                  >
+                    <strong>
+                      {event.to_stage === null
+                        ? "Saída do estoque congelado"
+                        : event.from_stage
+                          ? `${event.from_column_title ?? stockStages[event.from_stage]} → ${event.to_column_title ?? stockStages[event.to_stage]}`
+                          : `Entrada em ${stockStages[event.to_stage]}`}
+                    </strong>
+                    <p className="muted text-sm">
+                      {event.actor_name} · {dateTime(event.entered_at)}
+                    </p>
+                    {event.seconds !== null && event.from_stage && (
+                      <p className="muted text-sm">
+                        {event.from_column_title ??
+                          stockStages[event.from_stage]}{" "}
+                        · {stockStageDuration(event.seconds)}
+                      </p>
+                    )}
+                    {event.output_lot_id && event.output_lot_id !== id && (
+                      <Link
+                        href={`/dashboard/lotes/${event.output_lot_id}`}
+                        className="text-link text-sm"
+                      >
+                        Ver lote de polpa pronta
+                      </Link>
+                    )}
+                  </li>
+                ))}
+              </ol>
+            )}
+          </Panel>
+        </div>
+      )}
       <Panel
         title="Histórico deste lote"
         description="A data operacional e a data real de cada registro são mantidas separadamente."

@@ -1,3 +1,4 @@
+import { productionTerminalPaused } from "../../production/status";
 import type { AgentRole } from "../context";
 
 /** Quais tools cada papel enxerga. O banco continua sendo a barreira final. */
@@ -32,7 +33,9 @@ export function allowedToolNames(
   return Object.entries(toolAccess)
     .filter(
       ([name, roles]) =>
-        roles.includes(role) && (options.writeEnabled || !writeTools.has(name)),
+        roles.includes(role) &&
+        (options.writeEnabled || !writeTools.has(name)) &&
+        (!productionTerminalPaused || name !== "preparar_fruta"),
     )
     .map(([name]) => name);
 }

@@ -35,7 +35,7 @@ export const movementKinds = {
 } as const;
 export type MovementKind = keyof typeof movementKinds;
 export const lotOperations = {
-  production: "Enviar para produção",
+  preparation: "Enviar para preparação",
   external_dispatch: "Registrar saída externa",
   loss: "Registrar perda / descarte",
 } as const;
@@ -298,6 +298,7 @@ export type Database = {
     Views: {
       inventory_variants: View<InventoryVariant>;
       inventory_lots: View<InventoryLot>;
+      available_inventory_lots: View<InventoryLot>;
       inventory_movements: View<InventoryMovement>;
       inventory_production_runs: View<InventoryProductionRun>;
       inventory_production_inputs: View<InventoryProductionInput>;
@@ -386,6 +387,43 @@ export type Database = {
         };
         receive_delivery_with_photos: {
           Args: { p_request_id: string; p_data: Json };
+          Returns: string;
+        };
+        production_board_snapshot: {
+          Args: Record<string, never>;
+          Returns: Json;
+        };
+        production_board_history: { Args: { p_lot_id: string }; Returns: Json };
+        save_production_board_column: {
+          Args: {
+            p_column_id: string | null;
+            p_title: string | null;
+            p_stage: number | null;
+            p_target_id: string | null;
+          };
+          Returns: undefined;
+        };
+        move_production_board_card: {
+          Args: {
+            p_request_id: string;
+            p_card_id: string;
+            p_from_column: string;
+            p_to_column: string | null;
+            p_expected_quantity: number | null;
+            p_output: Json;
+          };
+          Returns: undefined;
+        };
+        move_stock_board: {
+          Args: {
+            p_request_id: string;
+            p_lot_id: string;
+            p_production_id: string | null;
+            p_from_stage: number;
+            p_to_stage: number;
+            p_expected_quantity: number | null;
+            p_output: Json;
+          };
           Returns: string;
         };
         receipt_quality_photo: {

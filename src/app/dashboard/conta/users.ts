@@ -10,7 +10,6 @@ export type AdminUser = {
   role: "admin" | "manager" | "collaborator";
   active: boolean;
   created_at: string;
-  pin_configured: boolean;
 };
 
 export const roleName = (role: AdminUser["role"]) =>

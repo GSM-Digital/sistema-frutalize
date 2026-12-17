@@ -1,3 +1,19 @@
+export const fruitStockArea = {
+  href: "/dashboard/lotes",
+  label: "Estoque de frutas",
+  shortLabel: "Estoque",
+  icon: "inventory",
+  description: "Consulte lotes de frutas, saldos, validades e locais.",
+} as const;
+
+export const productionBoardArea = {
+  href: "/dashboard/esteira",
+  label: "Esteira de produção",
+  shortLabel: "Esteira",
+  icon: "production",
+  description: "Mova os lotes entre as etapas, do estoque ao congelamento.",
+} as const;
+
 export const dashboardAreas = [
   {
     href: "/dashboard/recebimentos/novo",
@@ -13,13 +29,8 @@ export const dashboardAreas = [
     icon: "bot",
     description: "Pergunte à Liza sobre a Frutalize e organize seus lembretes.",
   },
-  {
-    href: "/dashboard/lotes",
-    label: "Estoque",
-    shortLabel: "Estoque",
-    icon: "inventory",
-    description: "Consulte saldos, lotes, validades e locais de armazenamento.",
-  },
+  fruitStockArea,
+  productionBoardArea,
 ] as const;
 
 export const dashboardSidebarLinks = [

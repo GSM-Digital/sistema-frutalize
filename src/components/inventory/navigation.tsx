@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "./icon";
 import {
-  dashboardSidebarLinks,
+  dashboardSidebarGroups,
   isNavActive,
   mobileActiveIndex,
   mobileBarItems,
@@ -161,27 +161,36 @@ export function Navigation({ account }: { account: AccountMenuProfile }) {
   return (
     <>
       <nav className="main-nav" aria-label="Menu principal">
-        <div className="nav-section-items">
-          {dashboardSidebarLinks.map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              title={item.label}
-              aria-current={isActive(item.href) ? "page" : undefined}
-              className={`nav-item${isActive(item.href) ? " nav-active" : ""}`}
-            >
-              <span aria-hidden="true" className="nav-icon">
-                <Icon name={item.icon} />
-              </span>
-              <span className="nav-item-label nav-label-full">
-                {item.label}
-              </span>
-              <span className="nav-item-label nav-label-short">
-                {item.shortLabel}
-              </span>
-            </Link>
-          ))}
-        </div>
+        {dashboardSidebarGroups.map(({ label, links }) => (
+          <div
+            key={label}
+            className="nav-section"
+            role="group"
+            aria-label={label}
+          >
+            <div className="nav-section-items">
+              {links.map((item) => (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  title={item.label}
+                  aria-current={isActive(item.href) ? "page" : undefined}
+                  className={`nav-item${isActive(item.href) ? " nav-active" : ""}`}
+                >
+                  <span aria-hidden="true" className="nav-icon">
+                    <Icon name={item.icon} />
+                  </span>
+                  <span className="nav-item-label nav-label-full">
+                    {item.label}
+                  </span>
+                  <span className="nav-item-label nav-label-short">
+                    {item.shortLabel}
+                  </span>
+                </Link>
+              ))}
+            </div>
+          </div>
+        ))}
       </nav>
       <nav className="mobile-nav" aria-label="Menu móvel">
         <span

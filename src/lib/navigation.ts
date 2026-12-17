@@ -14,21 +14,25 @@ export const productionBoardArea = {
   description: "Mova os lotes entre as etapas, do estoque ao congelamento.",
 } as const;
 
+const receivingArea = {
+  href: "/dashboard/recebimentos/novo",
+  label: "Receber mercadoria",
+  shortLabel: "Receber",
+  icon: "receive",
+  description: "Registre a entrada de frutas, embalagens e outros materiais.",
+} as const;
+
+const assistantArea = {
+  href: "/dashboard/assistente",
+  label: "Assistente",
+  shortLabel: "Assistente",
+  icon: "bot",
+  description: "Pergunte à Liza sobre a Frutalize e organize seus lembretes.",
+} as const;
+
 export const dashboardAreas = [
-  {
-    href: "/dashboard/recebimentos/novo",
-    label: "Receber mercadoria",
-    shortLabel: "Receber",
-    icon: "receive",
-    description: "Registre a entrada de frutas, embalagens e outros materiais.",
-  },
-  {
-    href: "/dashboard/assistente",
-    label: "Assistente",
-    shortLabel: "Assistente",
-    icon: "bot",
-    description: "Pergunte à Liza sobre a Frutalize e organize seus lembretes.",
-  },
+  receivingArea,
+  assistantArea,
   fruitStockArea,
   productionBoardArea,
 ] as const;
@@ -60,15 +64,31 @@ export const managementMenuLinks = [
   teamNavigationLink,
 ] as const;
 
-export const dashboardSidebarLinks = [
+export const dashboardSidebarGroups = [
   {
-    href: "/dashboard",
-    label: "Início",
-    shortLabel: "Início",
-    icon: "overview",
+    label: "Geral",
+    links: [
+      {
+        href: "/dashboard",
+        label: "Início",
+        shortLabel: "Início",
+        icon: "overview",
+      },
+      assistantArea,
+    ],
   },
-  ...dashboardAreas,
-  ...managementMenuLinks,
+  {
+    label: "Operação",
+    links: [receivingArea, fruitStockArea, productionBoardArea],
+  },
+  {
+    label: "Cadastros de estoque",
+    links: [stockItemsNavigationLink, stockPackagingNavigationLink],
+  },
+  {
+    label: "Equipe",
+    links: [teamNavigationLink],
+  },
 ] as const;
 
 // Itens do menu inferior mobile. Lógica pura para ser testada sem React.
@@ -85,9 +105,9 @@ const mobileBar: MobileBarItem[] = [
   { id: "menu", label: "Menu", icon: "overview" },
   {
     id: "assistant",
-    label: dashboardAreas[1].label,
-    icon: dashboardAreas[1].icon,
-    href: dashboardAreas[1].href,
+    label: assistantArea.label,
+    icon: assistantArea.icon,
+    href: assistantArea.href,
   },
 ];
 

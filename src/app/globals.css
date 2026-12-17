@@ -169,6 +169,13 @@ textarea {
 .btn-primary:hover:not(:disabled) {
   background: #164a2a;
 }
+.btn-danger {
+  background: #b42318;
+  color: white;
+}
+.btn-danger:hover:not(:disabled) {
+  background: #912018;
+}
 .btn-secondary {
   border-color: light-dark(#d5ddd2, var(--dark-line));
   background: var(--surface);
@@ -577,6 +584,9 @@ textarea {
   display: grid;
   gap: 1rem;
   margin-top: 1.25rem;
+}
+.account-password-form > .btn-danger {
+  justify-self: start;
 }
 .account-password-form label {
   display: grid;

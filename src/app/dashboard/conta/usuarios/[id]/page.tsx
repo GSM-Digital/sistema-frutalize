@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Icon } from "@/components/inventory/icon";
 import { EditForm } from "@/components/edit-form";
 import { SubmitButton } from "@/components/submit-button";
 import { getAdminUsers, getOnboardingDetails, roleName } from "../../users";
@@ -137,9 +138,14 @@ export default async function UserAccountPage({
         >
           <input type="hidden" name="user_id" value={user.id} />
           <input type="hidden" name="active" value={String(!user.active)} />
-          <SubmitButton>
-            {user.active ? "Bloquear acesso" : "Reativar acesso"}
-          </SubmitButton>
+          {user.active ? (
+            <SubmitButton variant="danger">
+              <Icon name="lock" size={16} />
+              Bloquear acesso
+            </SubmitButton>
+          ) : (
+            <SubmitButton>Reativar acesso</SubmitButton>
+          )}
         </form>
         <EditForm
           key={user.email ?? ""}

@@ -48,6 +48,20 @@ function canMove(
   return card.stage === 4 || !card.expires_on || card.expires_on >= today;
 }
 
+function positionColumnMenu(trigger: HTMLButtonElement, menuId: string) {
+  const menu = document.getElementById(menuId);
+  if (!menu) return;
+
+  const { right, top, bottom } = trigger.getBoundingClientRect();
+  const viewportHeight = document.documentElement.clientHeight;
+  const spaceBelow = viewportHeight - bottom;
+  const openAbove = spaceBelow < 156 && top > spaceBelow;
+  menu.style.setProperty("--trigger-right", `${right}px`);
+  menu.style.top = openAbove ? "auto" : `${bottom + 6}px`;
+  menu.style.bottom = openAbove ? `${viewportHeight - top + 6}px` : "auto";
+  menu.style.maxHeight = `${(openAbove ? top : spaceBelow) - 14}px`;
+}
+
 export function StockBoard({
   data,
   today,
@@ -197,9 +211,18 @@ export function StockBoard({
           {busy ? "Salvando…" : !dialogMove && !columnEditor && message}
         </p>
       </div>
-      <div className={styles.board} ref={columns}>
+      <div
+        className={styles.board}
+        ref={columns}
+        onScroll={(event) =>
+          event.currentTarget
+            .querySelector<HTMLElement>("[popover]:popover-open")
+            ?.hidePopover()
+        }
+      >
         {data.columns.map((column, index) => {
           const { id, stage, title } = column;
+          const menuId = `column-options-${id}`;
           const cards = data.cards.filter((card) => card.column_id === id);
           const stat = data.stats.find((entry) => entry.column_id === id);
           return (
@@ -250,56 +273,83 @@ export function StockBoard({
               }}
             >
               <header className={styles.columnHeader}>
-                <div>
-                  <h2 id={`stock-column-${id}`}>{title}</h2>
-                  <span
-                    className={styles.count}
-                    aria-label={`${cards.length} ${cards.length === 1 ? "lote" : "lotes"}`}
-                  >
-                    {cards.length}
-                  </span>
-                </div>
-                {title !== stockStages[stage] && <p>{stockStages[stage]}</p>}
-                <div className={styles.columnActions}>
-                  <button
-                    className={styles.columnGrip}
+                <div className={styles.columnHeading}>
+                  <h2
+                    id={`stock-column-${id}`}
                     draggable={!busy}
-                    type="button"
-                    disabled={busy}
-                    aria-label={`Editar coluna ${title}`}
-                    title="Editar título ou arrastar a coluna"
-                    onClick={() => {
-                      setMessage(null);
-                      setColumnEditor({ column });
-                    }}
                     onDragStart={(event) => {
+                      const menu = document.getElementById(menuId);
+                      if (menu?.matches(":popover-open")) menu.hidePopover();
                       event.dataTransfer.setData("text/plain", id);
                       event.dataTransfer.effectAllowed = "move";
                       setDragging({ column });
                     }}
                     onDragEnd={endDrag}
                   >
-                    <span aria-hidden="true">⠿</span> Editar
+                    {title}
+                  </h2>
+                  <span
+                    className={styles.count}
+                    aria-label={`${cards.length} ${cards.length === 1 ? "lote" : "lotes"}`}
+                  >
+                    {cards.length}
+                  </span>
+                  <button
+                    className={styles.columnOptions}
+                    type="button"
+                    disabled={busy}
+                    aria-label={`Opções da coluna ${title}`}
+                    title="Opções da coluna"
+                    popoverTarget={menuId}
+                    onClick={(event) =>
+                      positionColumnMenu(event.currentTarget, menuId)
+                    }
+                  >
+                    <Icon name="more" size={20} />
                   </button>
-                  <div>
+                  <div
+                    className={styles.columnMenu}
+                    id={menuId}
+                    popover="auto"
+                    onToggle={(event) => {
+                      if (event.newState === "open")
+                        event.currentTarget
+                          .querySelector("button")
+                          ?.focus({ preventScroll: true });
+                    }}
+                  >
                     <button
                       type="button"
-                      aria-label={`Mover ${title} para a esquerda`}
-                      disabled={busy || index === 0}
-                      onClick={() => reorder(column, data.columns[index - 1])}
+                      popoverTarget={menuId}
+                      popoverTargetAction="hide"
+                      onClick={() => {
+                        setMessage(null);
+                        setColumnEditor({ column });
+                      }}
                     >
-                      ←
+                      Editar título
                     </button>
                     <button
                       type="button"
-                      aria-label={`Mover ${title} para a direita`}
-                      disabled={busy || index === data.columns.length - 1}
+                      disabled={index === 0}
+                      popoverTarget={menuId}
+                      popoverTargetAction="hide"
+                      onClick={() => reorder(column, data.columns[index - 1])}
+                    >
+                      Mover para a esquerda
+                    </button>
+                    <button
+                      type="button"
+                      disabled={index === data.columns.length - 1}
+                      popoverTarget={menuId}
+                      popoverTargetAction="hide"
                       onClick={() => reorder(column, data.columns[index + 1])}
                     >
-                      →
+                      Mover para a direita
                     </button>
                   </div>
                 </div>
+                {title !== stockStages[stage] && <p>{stockStages[stage]}</p>}
                 <p
                   title={
                     stat

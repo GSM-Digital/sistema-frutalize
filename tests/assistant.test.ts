@@ -157,14 +157,8 @@ test("Início oferece somente Receber mercadoria, Assistente e Estoque", () => {
 
 test("o menu lateral oferece Início antes das áreas e o destaca somente na home", () => {
   assert.deepEqual(
-    dashboardSidebarLinks.map(({ label }) => label),
-    [
-      "Início",
-      "Receber mercadoria",
-      "Assistente",
-      "Estoque",
-      "Equipes e usuários",
-    ],
+    dashboardSidebarLinks.slice(1, dashboardAreas.length + 1),
+    dashboardAreas,
   );
   const home = dashboardSidebarLinks[0];
   assert.equal(home.icon, "overview");
@@ -183,6 +177,12 @@ test("o menu lateral oferece Início antes das áreas e o destaca somente na hom
     false,
   );
   assert.equal(isNavActive("/dashboard/conta", teamNavigationLink.href), false);
+});
+
+test("o atalho administrativo vem depois das áreas de operação", () => {
+  assert.deepEqual(dashboardSidebarLinks.slice(dashboardAreas.length + 1), [
+    teamNavigationLink,
+  ]);
 });
 
 test("exibe os três atalhos em ordem para o papel liberado pelo dashboard", () => {

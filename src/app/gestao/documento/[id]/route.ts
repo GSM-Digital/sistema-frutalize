@@ -18,7 +18,10 @@ export async function GET(
   const attachment = snapshot?.attachments?.find((row) => row.id === id);
   if (error || !attachment || typeof attachment.object_name !== "string")
     return new NextResponse("Documento indisponível.", { status: 404 });
-  // Stream after fresh authorization instead of exposing a reusable public URL.
+  const isQualityPhoto = typeof attachment.lot_id === "string";
+  if (isQualityPhoto && attachment.mime_type !== "image/jpeg")
+    return new NextResponse("Foto indisponível.", { status: 404 });
+  // Serve the private file after fresh authorization.
   const { data: file, error: downloadError } = await access.supabase.storage
     .from("frutalize-receipts")
     .download(attachment.object_name);
@@ -27,10 +30,9 @@ export async function GET(
   return new NextResponse(file, {
     headers: {
       "Content-Type": String(attachment.mime_type),
-      "Content-Disposition":
-        typeof attachment.lot_id === "string"
-          ? 'attachment; filename="foto-da-conferencia.jpg"'
-          : 'attachment; filename="documento-frutalize"',
+      "Content-Disposition": isQualityPhoto
+        ? 'inline; filename="foto-da-conferencia.jpg"'
+        : 'attachment; filename="documento-frutalize"',
       "Cache-Control": "private, no-store",
       "X-Content-Type-Options": "nosniff",
     },

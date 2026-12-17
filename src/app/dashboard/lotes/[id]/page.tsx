@@ -16,6 +16,7 @@ import {
 import { dateTime, money, quantity, shortDate } from "@/lib/inventory/format";
 import { isFruitCategory, type SearchParams } from "@/lib/inventory/types";
 import { MovementForm } from "@/components/inventory/forms";
+import { ReceiptPhotoViewer } from "@/components/inventory/receipt-photo-viewer";
 import {
   DataNotice,
   LotBadge,
@@ -194,12 +195,7 @@ export default async function LotPage({
             {lot.inspection_notes}
           </p>
           {qualityPhotoId && (
-            <a
-              className="text-link mt-3 inline-block"
-              href={`/dashboard/gestao/documento/${qualityPhotoId}`}
-            >
-              Baixar foto da conferência
-            </a>
+            <ReceiptPhotoViewer photoId={qualityPhotoId} lotCode={lot.code} />
           )}
         </div>
       </Panel>

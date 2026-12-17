@@ -353,17 +353,24 @@ test("operations: migration replay, atomic business rules and authorization", as
           "select count(*)::int from available_inventory_lots where id=$1",
           [source],
         );
-      const [preparation, waiting, production, freezer] = (await pipeline())
-        .columns;
+      const listedBalance = (id: string) =>
+        scalar<number>("select quantity::int from inventory_lots where id=$1", [
+          id,
+        ]);
+      const [fruitStock, preparation, waiting, production, freezer] = (
+        await pipeline()
+      ).columns;
       assert.deepEqual(
         (await pipeline()).columns.map((column) => column.stage),
-        [2, 3, 4, 5],
+        [1, 2, 3, 4, 5],
       );
+      assert.equal(fruitStock.title, "Estoque de frutas");
       assert.equal(
-        (await pipeline()).cards.some((card) => card.id === source),
-        false,
+        (await pipeline()).cards.find((card) => card.id === source)?.column_id,
+        fruitStock.id,
       );
       assert.equal(await stockCount(), 1);
+      assert.equal(await listedBalance(source), 3);
 
       await user(collaborator);
       await assert.rejects(board, /Acesso não autorizado/);
@@ -381,15 +388,28 @@ test("operations: migration replay, atomic business rules and authorization", as
       await user(null);
       await assert.rejects(board);
       await user(admin);
-      await assert.rejects(() => move(1, 3), /etapa anterior ou a próxima/);
-      const prepCommand = randomUUID();
-      assert.equal(await move(1, 2, { id: prepCommand }), source);
-      assert.equal(await move(1, 2, { id: prepCommand }), source);
       await assert.rejects(
-        () => move(2, 3, { id: prepCommand }),
+        () => transfer(source, fruitStock.id, waiting.id),
+        /etapa anterior ou a próxima/,
+      );
+      await assert.rejects(
+        () => saveColumn(preparation.id, null, null, fruitStock.id),
+        /primeira coluna/,
+      );
+      await assert.rejects(
+        () => saveColumn(fruitStock.id, null, null, preparation.id),
+        /primeira coluna/,
+      );
+      const prepCommand = randomUUID();
+      await transfer(source, fruitStock.id, preparation.id, prepCommand);
+      await transfer(source, fruitStock.id, preparation.id, prepCommand);
+      await assert.rejects(
+        () => transfer(source, preparation.id, waiting.id, prepCommand),
         /já foi registrada/,
       );
+      await assert.rejects(() => move(1, 2), /lote mudou de etapa/);
       assert.equal((await raw())?.quantity, 3);
+      assert.equal(await listedBalance(source), 3);
       assert.equal(await stockCount(), 0);
       assert.equal(
         (await pipeline()).cards.find((card) => card.id === source)?.column_id,
@@ -401,7 +421,8 @@ test("operations: migration replay, atomic business rules and authorization", as
         (column) => column.title === "Conferência",
       )!;
       await saveColumn(inspection.id, null, null, preparation.id);
-      assert.equal((await pipeline()).columns[0].id, inspection.id);
+      assert.equal((await pipeline()).columns[0].id, fruitStock.id);
+      assert.equal((await pipeline()).columns[1].id, inspection.id);
       const moveColumn = randomUUID();
       await transfer(source, preparation.id, inspection.id, moveColumn);
       await transfer(source, preparation.id, inspection.id, moveColumn);
@@ -439,10 +460,7 @@ test("operations: migration replay, atomic business rules and authorization", as
         (await board()).cards.find((card) => card.id === run)?.stage,
         4,
       );
-      assert.equal(
-        await scalar("select quantity::int from lots where id=$1", [source]),
-        0,
-      );
+      assert.equal(await listedBalance(source), 0);
 
       const output = {
         variant_id: pulpVariant,
@@ -580,6 +598,13 @@ test("operations: migration replay, atomic business rules and authorization", as
       assert.equal(timeline[3].actor_name, "Aprovador Teste");
       assert.equal(timeline[3].from_stage, 2);
       assert.equal(timeline[3].to_stage, 2);
+      assert.equal(timeline[4].from_column_title, "Estoque de frutas");
+      assert.equal(timeline[4].to_column_title, "Preparação");
+      assert.ok(
+        (await pipeline()).stats.some(
+          (stat) => stat.column_id === fruitStock.id && stat.samples === 1,
+        ),
+      );
       assert.ok(
         (await pipeline()).stats.some(
           (stat) =>
@@ -642,17 +667,28 @@ test("operations: migration replay, atomic business rules and authorization", as
         (await pipeline()).cards.find((card) => card.id === lot)?.column_id,
         preparation.id,
       );
-      await transfer(lot, preparation.id, null);
+      await transfer(lot, preparation.id, fruitStock.id);
       assert.equal(
-        (await pipeline()).cards.some((card) => card.id === lot),
-        false,
+        (await pipeline()).cards.find((card) => card.id === lot)?.column_id,
+        fruitStock.id,
       );
+      assert.equal(await listedBalance(lot), remaining);
       assert.equal(
         await scalar(
           "select quantity::int from available_inventory_lots where id=$1",
           [lot],
         ),
         remaining,
+      );
+      const [returnEvent] = await pipelineHistory(lot);
+      assert.equal(returnEvent.to_stage, 1);
+      assert.equal(returnEvent.to_column_title, "Estoque de frutas");
+      // Older callers still return the lot using a null destination.
+      await transfer(lot, fruitStock.id, preparation.id);
+      await transfer(lot, preparation.id, null);
+      assert.equal(
+        (await pipeline()).cards.find((card) => card.id === lot)?.column_id,
+        fruitStock.id,
       );
     },
   );

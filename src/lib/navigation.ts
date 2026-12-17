@@ -1,9 +1,9 @@
-export const fruitStockArea = {
+export const stockArea = {
   href: "/dashboard/lotes",
-  label: "Estoque de frutas",
+  label: "Estoque",
   shortLabel: "Estoque",
   icon: "inventory",
-  description: "Consulte lotes de frutas, saldos, validades e locais.",
+  description: "Consulte lotes, saldos, validades e movimentações.",
 } as const;
 
 export const productionBoardArea = {
@@ -33,7 +33,7 @@ const assistantArea = {
 export const dashboardAreas = [
   receivingArea,
   assistantArea,
-  fruitStockArea,
+  stockArea,
   productionBoardArea,
 ] as const;
 
@@ -79,7 +79,7 @@ export const dashboardSidebarGroups = [
   },
   {
     label: "Operação",
-    links: [receivingArea, fruitStockArea, productionBoardArea],
+    links: [receivingArea, stockArea, productionBoardArea],
   },
   {
     label: "Cadastros de estoque",

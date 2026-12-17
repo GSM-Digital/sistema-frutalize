@@ -6,7 +6,7 @@ import { stockBoardOptions } from "@/lib/inventory/queries";
 import type { StockBoardData } from "@/lib/inventory/stock-board";
 import type { SearchParams } from "@/lib/inventory/types";
 import { businessDate, isUuid } from "@/lib/inventory/validation";
-import { fruitStockArea, productionBoardArea } from "@/lib/navigation";
+import { stockArea, productionBoardArea } from "@/lib/navigation";
 
 export const instant = false;
 
@@ -32,8 +32,8 @@ export default async function ProductionBoardPage({
   return (
     <>
       <PageHeading title={productionBoardArea.label}>
-        <Link className="btn btn-secondary" href={fruitStockArea.href}>
-          {fruitStockArea.label}
+        <Link className="btn btn-secondary" href={stockArea.href}>
+          {stockArea.label}
         </Link>
         <Link className="btn btn-primary" href="/dashboard/recebimentos/novo">
           ＋ Novo recebimento

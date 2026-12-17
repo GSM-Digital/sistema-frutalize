@@ -11,10 +11,7 @@ import {
   ValidationError,
   uuidField,
 } from "@/lib/inventory/validation";
-import {
-  productionStages,
-  type ProductionColumn,
-} from "@/lib/inventory/stock-board";
+import { customizableProductionStages } from "@/lib/inventory/stock-board";
 
 function movementResult(error: { code: string; message: string } | null) {
   if (error)
@@ -87,7 +84,11 @@ export async function moveProductionCard(
 
 export async function saveProductionColumn(
   input:
-    | { action: "add"; title: string; stage: ProductionColumn["stage"] }
+    | {
+        action: "add";
+        title: string;
+        stage: (typeof customizableProductionStages)[number];
+      }
     | { action: "rename"; id: string; title: string }
     | { action: "move"; id: string; target: string },
 ) {
@@ -96,7 +97,8 @@ export async function saveProductionColumn(
   if (
     (input.action !== "add" && !isUuid(input.id)) ||
     (input.action === "move" && !isUuid(input.target)) ||
-    (input.action === "add" && !productionStages.includes(input.stage))
+    (input.action === "add" &&
+      !customizableProductionStages.includes(input.stage))
   )
     return { error: "Confira os dados da coluna." };
 

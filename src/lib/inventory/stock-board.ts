@@ -28,12 +28,12 @@ export type ProductionCard = {
   can_return: boolean;
 };
 
-export const productionStages = [2, 3, 4, 5] as const;
+export const customizableProductionStages = [2, 3, 4, 5] as const;
 
 export type ProductionColumn = {
   id: string;
   title: string;
-  stage: (typeof productionStages)[number];
+  stage: StockStage;
   is_default: boolean;
 };
 

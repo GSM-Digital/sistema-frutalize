@@ -47,8 +47,16 @@ export const stockItemsNavigationLink = {
   icon: "product",
 } as const;
 
+export const stockPackagingNavigationLink = {
+  href: "/dashboard/cadastros/apresentacoes",
+  label: "Tamanhos e embalagens",
+  shortLabel: "Embalagens",
+  icon: "variant",
+} as const;
+
 export const managementMenuLinks = [
   stockItemsNavigationLink,
+  stockPackagingNavigationLink,
   teamNavigationLink,
 ] as const;
 

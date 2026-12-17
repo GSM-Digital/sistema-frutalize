@@ -254,10 +254,21 @@ textarea {
   .sidebar .main-nav {
     flex: 1;
     min-height: 0;
+    gap: 0.6rem;
     overflow-y: auto;
     overscroll-behavior: contain;
     padding-right: 0.25rem;
     scrollbar-width: none;
+  }
+  .main-nav .nav-section + .nav-section {
+    position: relative;
+    padding-top: 0.6rem;
+  }
+  .main-nav .nav-section + .nav-section::before {
+    position: absolute;
+    inset: 0 0.75rem auto;
+    border-top: 1px solid var(--line);
+    content: "";
   }
   .sidebar .main-nav::-webkit-scrollbar {
     display: none;
@@ -4240,14 +4251,10 @@ tbody tr:hover {
     padding-right: 0;
   }
   .sidebar-collapsed .nav-section + .nav-section {
-    position: relative;
     padding-top: 0.45rem;
   }
   .sidebar-collapsed .nav-section + .nav-section::before {
-    position: absolute;
-    inset: 0 0.65rem auto;
-    border-top: 1px solid var(--line);
-    content: "";
+    inset-inline: 0.65rem;
   }
   .sidebar-collapsed .nav-section-items {
     gap: 0.05rem;

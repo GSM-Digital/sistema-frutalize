@@ -24,7 +24,7 @@ import { personalProfileReply } from "../src/lib/agent/personal-profile";
 import { replyWithReadableLabels } from "../src/lib/agent/reply-labels";
 import {
   dashboardAreas,
-  dashboardSidebarLinks,
+  dashboardSidebarGroups,
   isNavActive,
   mobileActiveIndex,
   mobileBarItems,
@@ -158,12 +158,20 @@ test("o Início separa Estoque de frutas da Esteira de produção", () => {
   );
 });
 
-test("o menu lateral oferece Início antes das áreas e o destaca somente na home", () => {
+test("o menu lateral separa os atalhos gerais, operação, cadastros e equipe", () => {
   assert.deepEqual(
-    dashboardSidebarLinks.slice(1, dashboardAreas.length + 1),
-    dashboardAreas,
+    dashboardSidebarGroups.map(({ links }) => links.map(({ label }) => label)),
+    [
+      ["Início", "Assistente"],
+      ["Receber mercadoria", "Estoque de frutas", "Esteira de produção"],
+      ["Itens de estoque", "Tamanhos e embalagens"],
+      ["Equipes e usuários"],
+    ],
   );
-  const home = dashboardSidebarLinks[0];
+});
+
+test("o menu lateral destaca o atalho correspondente à página", () => {
+  const home = dashboardSidebarGroups[0].links[0];
   assert.equal(home.icon, "overview");
   assert.equal(isNavActive("/dashboard", home.href), true);
   assert.equal(isNavActive("/dashboard/assistente", home.href), false);
@@ -182,12 +190,7 @@ test("o menu lateral oferece Início antes das áreas e o destaca somente na hom
   assert.equal(isNavActive("/dashboard/conta", teamNavigationLink.href), false);
 });
 
-test("os atalhos de cadastros vêm depois das áreas de operação", () => {
-  assert.deepEqual(dashboardSidebarLinks.slice(dashboardAreas.length + 1), [
-    stockItemsNavigationLink,
-    stockPackagingNavigationLink,
-    teamNavigationLink,
-  ]);
+test("os atalhos de estoque apontam para catálogos distintos", () => {
   assert.equal(stockItemsNavigationLink.label, "Itens de estoque");
   assert.equal(stockItemsNavigationLink.href, "/dashboard/cadastros/produtos");
   assert.equal(stockPackagingNavigationLink.label, "Tamanhos e embalagens");

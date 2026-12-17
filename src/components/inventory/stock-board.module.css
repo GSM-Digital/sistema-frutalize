@@ -62,7 +62,7 @@
   padding: 0.15rem 0.05rem 0.8rem;
 }
 
-.columnHeader > div,
+.columnHeading,
 .cardTop,
 .cardFooter {
   display: flex;
@@ -79,37 +79,81 @@
   overflow-wrap: anywhere;
 }
 
-.columnHeader > .columnActions {
+.columnHeading {
   align-items: center;
 }
 
-.columnActions > div {
-  display: flex;
-  gap: 0.2rem;
+.columnHeading h2 {
+  flex: 1;
 }
 
-.columnActions button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.3rem;
-  padding: 0.25rem 0.4rem;
-  min-height: 2rem;
-  min-width: 2rem;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 0.45rem;
+.columnOptions {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 1px solid transparent;
+  border-radius: 0.5rem;
   color: var(--brand-dark);
-  font-size: 0.75rem;
-  font-weight: 650;
 }
 
-.columnActions button:disabled {
+.columnOptions svg {
+  pointer-events: none;
+  stroke-width: 3;
+}
+
+.columnOptions:hover,
+.columnHeading:has(.columnMenu:popover-open) .columnOptions,
+.columnMenu button:hover:enabled {
+  background: var(--brand-soft);
+}
+
+@media (pointer: fine) {
+  .columnHeading h2[draggable="true"] {
+    cursor: grab;
+    user-select: none;
+  }
+
+  .columnHeading h2[draggable="true"]:active {
+    cursor: grabbing;
+  }
+}
+
+.columnMenu {
+  --menu-width: min(13rem, calc(100vw - 16px));
+  position: fixed;
+  inset: auto;
+  left: clamp(
+    8px,
+    calc(var(--trigger-right) - var(--menu-width)),
+    calc(100vw - var(--menu-width) - 8px)
+  );
+  width: var(--menu-width);
+  margin: 0;
+  padding: 0.25rem;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 0.65rem;
+  background: var(--surface);
+  color: var(--foreground);
+  box-shadow: 0 0.55rem 1.5rem rgb(13 30 20 / 14%);
+}
+
+.columnMenu button {
+  display: block;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.45rem 0.65rem;
+  border-radius: 0.4rem;
+  text-align: start;
+  font-size: 0.85rem;
+  line-height: 1.25;
+}
+
+.columnOptions:disabled,
+.columnMenu button:disabled {
   opacity: 0.45;
-}
-
-.columnGrip[draggable="true"] {
-  cursor: grab;
 }
 
 .columnHeader p,
@@ -275,13 +319,13 @@
   }
 
   .card :global(.btn),
-  .moveSelect,
-  .columnActions button {
+  .moveSelect {
     min-height: 2.75rem;
   }
 
-  .columnActions button {
-    min-width: 2.75rem;
+  .columnOptions {
+    width: 2.75rem;
+    height: 2.75rem;
   }
 
   .moveSelect {

@@ -277,23 +277,10 @@
 
 .dialog form,
 .dialog fieldset,
-.fields,
-.dialog label {
+.fields {
   display: grid;
   min-width: 0;
   gap: 0.6rem;
-}
-
-.dialog label {
-  gap: 0.35rem;
-  font-size: 0.9rem;
-  font-weight: 600;
-}
-
-.dialog label :is(input, select, textarea) {
-  width: 100%;
-  min-width: 0;
-  max-width: 100%;
 }
 
 .dialog h2 {
@@ -337,7 +324,7 @@
   }
 }
 
-@media (max-width: 360px) {
+@media (max-width: 480px) {
   .fields {
     grid-template-columns: minmax(0, 1fr);
   }

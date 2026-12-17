@@ -4,20 +4,30 @@ import { DataNotice, PageHeading } from "@/components/inventory/ui";
 import { getAccess } from "@/lib/auth";
 import { stockBoardOptions } from "@/lib/inventory/queries";
 import type { StockBoardData } from "@/lib/inventory/stock-board";
-import { businessDate } from "@/lib/inventory/validation";
+import type { SearchParams } from "@/lib/inventory/types";
+import { businessDate, isUuid } from "@/lib/inventory/validation";
 import { fruitStockArea, productionBoardArea } from "@/lib/navigation";
 
 export const instant = false;
 
-export default async function ProductionBoardPage() {
+export default async function ProductionBoardPage({
+  searchParams,
+}: {
+  searchParams: Promise<SearchParams>;
+}) {
   const access = await getAccess();
   if (access.status !== "ready") return null;
 
-  const [board, catalog] = await Promise.all([
+  const [board, catalog, search] = await Promise.all([
     access.supabase.rpc("production_board_snapshot"),
     stockBoardOptions(access.supabase).catch(() => null),
+    searchParams,
   ]);
   if (board.error || !board.data || !catalog) return <DataNotice />;
+
+  const requestedOrder = isUuid(search.finalizar)
+    ? search.finalizar
+    : undefined;
 
   return (
     <>
@@ -30,9 +40,12 @@ export default async function ProductionBoardPage() {
         </Link>
       </PageHeading>
       <StockBoard
+        key={requestedOrder ?? "board"}
+        requestedOrder={requestedOrder}
         data={board.data as unknown as StockBoardData}
         today={businessDate()}
         products={catalog.products}
+        productsWithoutPackaging={catalog.productsWithoutPackaging}
         freezers={catalog.freezers}
       />
     </>

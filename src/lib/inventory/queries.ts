@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { CatalogOptions, Database } from "./types";
+import { finishedPulpCategory } from "./catalog";
 
 // PostgREST caps response sizes. Paginate selectors too, avoiding silent loss
 // of catalog options after the first thousand records.
@@ -67,12 +68,12 @@ export async function catalogOptions(
 }
 
 export async function stockBoardOptions(client: SupabaseClient<Database>) {
-  const [variants, locations] = await Promise.all([
+  const [variants, freezers, categories] = await Promise.all([
     readAll((from, to) =>
       client
         .from("inventory_variants")
-        .select("id, name, product_name, is_default, has_variants")
-        .ilike("category_name", "polpas prontas")
+        .select("id, name, product_id, product_name, is_default, has_variants")
+        .ilike("category_name", finishedPulpCategory)
         .eq("active", true)
         .eq("product_active", true)
         .eq("category_active", true)
@@ -91,16 +92,48 @@ export async function stockBoardOptions(client: SupabaseClient<Database>) {
         .order("id")
         .range(from, to),
     ),
+    readAll((from, to) =>
+      client
+        .from("categories")
+        .select("id")
+        .ilike("name", finishedPulpCategory)
+        .eq("active", true)
+        .order("id")
+        .range(from, to),
+    ),
   ]);
+  const eligible = variants.filter(
+    (variant) => variant.has_variants !== variant.is_default,
+  );
+  const availableProductIds = new Set(
+    eligible.map((variant) => variant.product_id),
+  );
+  const packagedProducts = categories.length
+    ? await readAll((from, to) =>
+        client
+          .from("products")
+          .select("id, name")
+          .in(
+            "category_id",
+            categories.map(({ id }) => id),
+          )
+          .eq("active", true)
+          .eq("has_variants", true)
+          .order("name")
+          .order("id")
+          .range(from, to),
+      )
+    : [];
   return {
-    products: variants
-      .filter((variant) => variant.has_variants !== variant.is_default)
-      .map((variant) => ({
-        id: variant.id,
-        name: variant.is_default
-          ? variant.product_name
-          : `${variant.product_name} · ${variant.name}`,
-      })),
-    freezers: locations,
+    products: eligible.map((variant) => ({
+      id: variant.id,
+      name: variant.is_default
+        ? variant.product_name
+        : `${variant.product_name} · ${variant.name}`,
+    })),
+    productsWithoutPackaging: packagedProducts.filter(
+      (product) => !availableProductIds.has(product.id),
+    ),
+    freezers,
   };
 }

@@ -1,4 +1,6 @@
 import type { CatalogEntity } from "./types";
+
+export const finishedPulpCategory = "Polpas prontas";
 export const catalogs = {
   produtos: {
     entity: "products",

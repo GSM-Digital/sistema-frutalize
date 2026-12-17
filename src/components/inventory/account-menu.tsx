@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { logout } from "@/app/dashboard/actions";
 import { ReportTrigger } from "@/components/support/report-dialog";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { isNavActive, teamNavigationLink } from "@/lib/navigation";
+import { isNavActive, managementMenuLinks } from "@/lib/navigation";
 import { Icon } from "./icon";
 
 export type AccountMenuProfile = { name: string; email: string; role: string };
@@ -15,11 +15,11 @@ const accountPath = "/dashboard/conta";
 export function AccountMenu({
   account,
   onClose,
-  showTeamLink = false,
+  showManagementLinks = false,
 }: {
   account: AccountMenuProfile;
   onClose: () => void;
-  showTeamLink?: boolean;
+  showManagementLinks?: boolean;
 }) {
   const pathname = usePathname();
 
@@ -51,17 +51,18 @@ export function AccountMenu({
       >
         Minha conta
       </Link>
-      {showTeamLink && account.role === "admin" && (
-        <Link
-          href={teamNavigationLink.href}
-          aria-current={
-            isNavActive(pathname, teamNavigationLink.href) ? "page" : undefined
-          }
-          onClick={onClose}
-        >
-          {teamNavigationLink.label}
-        </Link>
-      )}
+      {showManagementLinks &&
+        account.role === "admin" &&
+        managementMenuLinks.map(({ href, label }) => (
+          <Link
+            key={href}
+            href={href}
+            aria-current={isNavActive(pathname, href) ? "page" : undefined}
+            onClick={onClose}
+          >
+            {label}
+          </Link>
+        ))}
       <form action={logout}>
         <button type="submit">Sair</button>
       </form>

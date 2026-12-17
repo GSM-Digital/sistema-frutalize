@@ -40,6 +40,18 @@ export const teamNavigationLink = {
   icon: "users",
 } as const;
 
+export const stockItemsNavigationLink = {
+  href: "/dashboard/cadastros/produtos",
+  label: "Itens de estoque",
+  shortLabel: "Itens",
+  icon: "product",
+} as const;
+
+export const managementMenuLinks = [
+  stockItemsNavigationLink,
+  teamNavigationLink,
+] as const;
+
 export const dashboardSidebarLinks = [
   {
     href: "/dashboard",
@@ -48,7 +60,7 @@ export const dashboardSidebarLinks = [
     icon: "overview",
   },
   ...dashboardAreas,
-  teamNavigationLink,
+  ...managementMenuLinks,
 ] as const;
 
 // Itens do menu inferior mobile. Lógica pura para ser testada sem React.

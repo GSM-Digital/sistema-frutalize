@@ -28,6 +28,7 @@ import {
   isNavActive,
   mobileActiveIndex,
   mobileBarItems,
+  stockItemsNavigationLink,
   teamNavigationLink,
 } from "../src/lib/navigation";
 import { dictationMediaType, transcribeDictation } from "../src/lib/voice";
@@ -180,10 +181,13 @@ test("o menu lateral oferece Início antes das áreas e o destaca somente na hom
   assert.equal(isNavActive("/dashboard/conta", teamNavigationLink.href), false);
 });
 
-test("o atalho administrativo vem depois das áreas de operação", () => {
+test("Itens de estoque e Equipes e usuários vêm depois das áreas de operação", () => {
   assert.deepEqual(dashboardSidebarLinks.slice(dashboardAreas.length + 1), [
+    stockItemsNavigationLink,
     teamNavigationLink,
   ]);
+  assert.equal(stockItemsNavigationLink.label, "Itens de estoque");
+  assert.equal(stockItemsNavigationLink.href, "/dashboard/cadastros/produtos");
 });
 
 test("exibe os três atalhos em ordem para o papel liberado pelo dashboard", () => {

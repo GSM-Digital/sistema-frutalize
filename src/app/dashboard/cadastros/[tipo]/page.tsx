@@ -2,12 +2,17 @@ import { FilterForm } from "@/components/filter-form";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getAccess } from "@/lib/auth";
-import { catalogs, isCatalogSlug } from "@/lib/inventory/catalog";
+import {
+  catalogs,
+  finishedPulpCategory,
+  isCatalogSlug,
+} from "@/lib/inventory/catalog";
 import { catalogOptions } from "@/lib/inventory/queries";
 import { isUuid, listParams } from "@/lib/inventory/validation";
 import { quantity } from "@/lib/inventory/format";
 import type { CatalogRecord, SearchParams } from "@/lib/inventory/types";
 import { CatalogForm } from "@/components/inventory/forms";
+import { productionBoardArea } from "@/lib/navigation";
 import {
   DataNotice,
   EmptyState,
@@ -63,6 +68,27 @@ export default async function CatalogPage({
     record = selected.data as CatalogRecord;
   }
   const showForm = search.novo === "1" || Boolean(record);
+  const orderId =
+    isUuid(search.ordem) &&
+    ["produtos", "apresentacoes", "locais"].includes(tipo)
+      ? search.ordem
+      : undefined;
+  const pulpCategory = orderId
+    ? options.categories.find(
+        ({ name, active }) =>
+          active && name.toLowerCase() === finishedPulpCategory.toLowerCase(),
+      )
+    : undefined;
+  const packagedProduct =
+    tipo === "apresentacoes" && pulpCategory
+      ? options.products.find(
+          (product) =>
+            product.id === search.produto &&
+            product.active &&
+            product.has_variants &&
+            product.category_id === pulpCategory.id,
+        )
+      : undefined;
   const nameFor = (key: string, id: unknown) =>
     (key === "category_id" ? options.categories : options.products).find(
       (x) => x.id === id,
@@ -75,6 +101,15 @@ export default async function CatalogPage({
         description={config.description}
       >
         <div className="flex flex-wrap gap-2">
+          {orderId && (
+            <Link
+              href={`${productionBoardArea.href}?finalizar=${orderId}`}
+              prefetch={false}
+              className="btn btn-secondary"
+            >
+              Voltar à finalização
+            </Link>
+          )}
           {tipo === "produtos" && (
             <Link
               href="/dashboard/cadastros/apresentacoes"
@@ -103,6 +138,9 @@ export default async function CatalogPage({
               entity={config.entity}
               record={record}
               options={options}
+              productionOrder={orderId}
+              presetCategory={pulpCategory?.id}
+              presetProduct={packagedProduct?.id}
               skuSuggestion={`FRU-${crypto.randomUUID().slice(0, 8).toUpperCase()}`}
               cancelHref={path}
             />

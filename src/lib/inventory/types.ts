@@ -63,6 +63,7 @@ export type Product = BaseCatalog & {
   category_id: string;
   requires_expiry: boolean;
   has_variants: boolean;
+  frozen_shelf_life_days: number | null;
 };
 export type Variant = BaseCatalog & {
   product_id: string;

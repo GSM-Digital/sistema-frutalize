@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { readFile, readdir } from "node:fs/promises";
 import test from "node:test";
 import { PGlite } from "@electric-sql/pglite";
-import { businessDate } from "../src/lib/inventory/validation";
+import { addDays, businessDate } from "../src/lib/inventory/validation";
 
 test("operations: migration replay, atomic business rules and authorization", async (t) => {
   const db = new PGlite();
@@ -447,10 +447,37 @@ test("operations: migration replay, atomic business rules and authorization", as
       const output = {
         variant_id: pulpVariant,
         location_id: location,
-        quantity: 7,
-        unit: "pct",
-        expires_on: tomorrow,
+        quantity_mode: "packages",
+        quantity: 1000,
       };
+      await assert.rejects(
+        () =>
+          move(4, 5, {
+            run,
+            output: { ...output, quantity_mode: undefined, unit: "l" },
+          }),
+        /Atualize a página/,
+      );
+      await assert.rejects(
+        () => move(4, 5, { run, output: { ...output, quantity: 1.5 } }),
+        /quantidade inteira de pacotes/,
+      );
+      await assert.rejects(
+        () => move(4, 5, { run, output }),
+        /Cadastre o peso por pacote/,
+      );
+      await scalar(
+        "select save_catalog('variants',$1,$2,'Peso da embalagem')",
+        [pulpVariant, JSON.stringify({ unit_weight_kg: 0.1 })],
+      );
+      await assert.rejects(
+        () => move(4, 5, { run, output }),
+        /data de validade aprovada/,
+      );
+      await scalar("select save_catalog('products',$1,$2,'Prazo de teste')", [
+        pulpProduct,
+        JSON.stringify({ frozen_shelf_life_days: 90 }),
+      ]);
       await assert.rejects(
         () => move(4, 5, { run, output: { ...output, variant_id: variant } }),
         /Polpas prontas/,
@@ -477,7 +504,22 @@ test("operations: migration replay, atomic business rules and authorization", as
       const after = await board();
       const finalCard = after.cards.find((card) => card.id === finished);
       assert.equal(finalCard?.stage, 5);
-      assert.equal(finalCard?.quantity, 7);
+      assert.equal(finalCard?.quantity, 1000);
+      const storedPulp = await scalar<{
+        unit: string;
+        weight: number;
+        manufactured_on: string;
+        expires_on: string;
+      }>(
+        "select jsonb_build_object('unit',unit,'weight',initial_weight_kg,'manufactured_on',manufactured_on,'expires_on',expires_on) from lots where id=$1",
+        [finished],
+      );
+      assert.equal(storedPulp.unit, "pct");
+      assert.equal(storedPulp.weight, 100);
+      assert.equal(
+        storedPulp.expires_on,
+        addDays(storedPulp.manufactured_on, 90),
+      );
       assert.equal(finalCard?.history_lot_id, source);
       assert.equal(
         after.cards.some((card) => card.id === run),
@@ -559,7 +601,7 @@ test("operations: migration replay, atomic business rules and authorization", as
       await assert.rejects(() =>
         db.query("delete from private.stock_board_events"),
       );
-      await db.query("select move_stock($1,$2,'loss',7,'',now())", [
+      await db.query("select move_stock($1,$2,'loss',1000,'',now())", [
         randomUUID(),
         finished,
       ]);

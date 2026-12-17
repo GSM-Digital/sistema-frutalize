@@ -2,12 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 import { getAccess } from "@/lib/auth";
-import { units, type Json, type Unit } from "@/lib/inventory/types";
+import type { Json } from "@/lib/inventory/types";
 import {
   dateField,
-  decimalField,
-  enumField,
   isUuid,
+  positiveIntegerField,
   textField,
   ValidationError,
   uuidField,
@@ -55,10 +54,14 @@ export async function moveProductionCard(
       output = {
         variant_id: uuidField(form, "variant_id"),
         location_id: uuidField(form, "location_id"),
-        quantity: decimalField(form, "quantity"),
-        unit: enumField(form, "unit", Object.keys(units) as Unit[]),
-        expires_on: dateField(form, "expires_on"),
-        net_weight_kg: decimalField(form, "net_weight_kg", 6, false, true),
+        quantity_mode: "packages",
+        quantity: positiveIntegerField(
+          form,
+          "quantity",
+          "Pacotes produzidos",
+          999999999,
+        ),
+        expires_on: dateField(form, "expires_on", true),
         notes: textField(form, "notes", "Observações", 0, 1000),
       };
     } catch (error) {

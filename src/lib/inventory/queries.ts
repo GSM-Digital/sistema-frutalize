@@ -72,7 +72,9 @@ export async function stockBoardOptions(client: SupabaseClient<Database>) {
     readAll((from, to) =>
       client
         .from("inventory_variants")
-        .select("id, name, product_id, product_name, is_default, has_variants")
+        .select("id, name, product_id, product_name, unit_weight_kg")
+        .eq("is_default", false)
+        .eq("has_variants", true)
         .ilike("category_name", finishedPulpCategory)
         .eq("active", true)
         .eq("product_active", true)
@@ -102,36 +104,37 @@ export async function stockBoardOptions(client: SupabaseClient<Database>) {
         .range(from, to),
     ),
   ]);
-  const eligible = variants.filter(
-    (variant) => variant.has_variants !== variant.is_default,
-  );
   const availableProductIds = new Set(
-    eligible.map((variant) => variant.product_id),
+    variants.map((variant) => variant.product_id),
   );
-  const packagedProducts = categories.length
+  const pulpProducts = categories.length
     ? await readAll((from, to) =>
         client
           .from("products")
-          .select("id, name")
+          .select("id, name, has_variants, frozen_shelf_life_days")
           .in(
             "category_id",
             categories.map(({ id }) => id),
           )
           .eq("active", true)
-          .eq("has_variants", true)
           .order("name")
           .order("id")
           .range(from, to),
       )
     : [];
+  const productsById = new Map(
+    pulpProducts.map((product) => [product.id, product]),
+  );
   return {
-    products: eligible.map((variant) => ({
+    products: variants.map((variant) => ({
       id: variant.id,
-      name: variant.is_default
-        ? variant.product_name
-        : `${variant.product_name} · ${variant.name}`,
+      name: `${variant.product_name} · ${variant.name}`,
+      productId: variant.product_id,
+      unitWeightKg: variant.unit_weight_kg,
+      shelfLifeDays:
+        productsById.get(variant.product_id)?.frozen_shelf_life_days ?? null,
     })),
-    productsWithoutPackaging: packagedProducts.filter(
+    productsWithoutPackaging: pulpProducts.filter(
       (product) => !availableProductIds.has(product.id),
     ),
     freezers,

@@ -41,7 +41,7 @@ export const agentSkills = {
     tool: productionTerminalPaused ? null : "preparar_fruta",
     steps: productionTerminalPaused
       ? [
-          "Oriente o administrador a abrir Estoque e usar Enviar para preparo no cartão da fruta.",
+          "Oriente o administrador a abrir Estoque e usar Enviar para preparação no cartão da fruta.",
           "Quando terminar, use Concluir preparo. O lote ficará em Aguardando produção.",
           "O histórico do cartão registra o usuário e o tempo em cada etapa.",
         ]

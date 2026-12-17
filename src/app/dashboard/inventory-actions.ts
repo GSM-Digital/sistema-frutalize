@@ -1,12 +1,15 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { requireStaff } from "@/lib/auth";
+import { moveStockBoard } from "./lotes/stock-board-actions";
 import { receiptPhotoMaxBytes } from "@/lib/inventory/receipt-photo";
 import {
   externalDestinations,
+  lotOperations,
   units,
   type ActionState,
   type Json,
+  type LotOperation,
 } from "@/lib/inventory/types";
 import {
   catalogInput,
@@ -171,54 +174,53 @@ export async function registerLotOperation(
   data: FormData,
 ): Promise<ActionState> {
   const { supabase } = await requireStaff();
-  let productionId: string | undefined;
   try {
-    const kind = enumField(data, "kind", [
-      "production",
-      "external_dispatch",
-      "loss",
-    ] as const);
-    const common = {
-      p_request_id: uuidField(data, "request_id"),
-      p_lot_id: uuidField(data, "lot_id"),
+    const kind = enumField(
+      data,
+      "kind",
+      Object.keys(lotOperations) as LotOperation[],
+    );
+    const requestId = uuidField(data, "request_id");
+    const lotId = uuidField(data, "lot_id");
+    if (kind === "preparation") {
+      const result = await moveStockBoard({
+        requestId,
+        lotId,
+        from: 1,
+        to: 2,
+        productionId: null,
+        expectedQuantity: null,
+      });
+      if (result.error) return failure(new ValidationError(result.error), data);
+      return {
+        success: "Lote enviado para preparação.",
+        successId: crypto.randomUUID(),
+      };
+    }
+    const reason =
+      kind === "external_dispatch"
+        ? externalDestinations[
+            enumField(
+              data,
+              "reason",
+              Object.keys(
+                externalDestinations,
+              ) as (keyof typeof externalDestinations)[],
+            )
+          ]
+        : "";
+    const { error } = await supabase.rpc("move_stock", {
+      p_request_id: requestId,
+      p_lot_id: lotId,
       p_quantity: decimalField(data, "quantity")!,
       p_operated_at: operationalDateField(data, "operated_at"),
-    };
-    if (kind === "production") {
-      const { data: id, error } = await supabase.rpc(
-        "start_production",
-        common,
-      );
-      if (error) return failure(error, data);
-      productionId = id;
-    } else {
-      const reason =
-        kind === "external_dispatch"
-          ? externalDestinations[
-              enumField(
-                data,
-                "reason",
-                Object.keys(
-                  externalDestinations,
-                ) as (keyof typeof externalDestinations)[],
-              )
-            ]
-          : "";
-      const { error } = await supabase.rpc("move_stock", {
-        ...common,
-        p_kind: kind,
-        p_reason: reason,
-      });
-      if (error) return failure(error, data);
-    }
+      p_kind: kind,
+      p_reason: reason,
+    });
+    if (error) return failure(error, data);
   } catch (error) {
     return failure(error, data);
   }
-  if (productionId)
-    return {
-      ...saved("Item enviado para a linha de produção."),
-      productionId,
-    };
   return saved("Movimentação registrada.");
 }
 

@@ -13,13 +13,13 @@ import {
   type StockBoardData,
   type StockStage,
 } from "@/lib/inventory/stock-board";
-import { units } from "@/lib/inventory/types";
+import { lotOperations, units } from "@/lib/inventory/types";
 import styles from "./stock-board.module.css";
 
 type Choice = { id: string; name: string };
 
 const nextLabels = {
-  1: "Enviar para preparo",
+  1: lotOperations.preparation,
   2: "Concluir preparo",
   3: "Iniciar produção",
   4: "Registrar polpa pronta",

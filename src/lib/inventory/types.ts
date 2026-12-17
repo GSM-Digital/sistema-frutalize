@@ -35,7 +35,7 @@ export const movementKinds = {
 } as const;
 export type MovementKind = keyof typeof movementKinds;
 export const lotOperations = {
-  production: "Enviar para produção",
+  preparation: "Enviar para preparação",
   external_dispatch: "Registrar saída externa",
   loss: "Registrar perda / descarte",
 } as const;

@@ -74,6 +74,17 @@ export default async function LotPage({
   const receivedBy = receiptAudit?.data?.actor_name?.trim() || "Não informado";
   const today = businessDate();
   const now = businessDateTime();
+  const latestStage = history?.find(
+    (event) => event.from_stage !== null && event.to_stage !== null,
+  )?.to_stage;
+  const canSendToPreparation =
+    !historyResult.error &&
+    lot.origin === "supplier" &&
+    isFruitCategory(lot.category_name) &&
+    lot.quantity > 0 &&
+    (!lot.expires_on || lot.expires_on >= today) &&
+    latestStage !== 2 &&
+    latestStage !== 3;
   const details = [
     ...(lot.is_default
       ? []
@@ -187,23 +198,26 @@ export default async function LotPage({
       </Panel>
       <Panel
         title="Movimentar este lote"
-        description="Registre uma saída externa ou dê baixa por perda."
+        description="Envie uma fruta para preparação, registre uma saída externa ou dê baixa por perda."
       >
         <div className="panel-inset">
-          {isFruitCategory(lot.category_name) && lot.quantity > 0 && (
-            <p className="notice mb-4">
-              Para preparar ou produzir, movimente este lote no{" "}
-              <Link className="text-link" href="/dashboard/lotes">
-                quadro de estoque
-              </Link>
-              .
-            </p>
-          )}
+          {isFruitCategory(lot.category_name) &&
+            lot.quantity > 0 &&
+            !canSendToPreparation && (
+              <p className="notice mb-4">
+                Para preparar ou produzir, movimente este lote no{" "}
+                <Link className="text-link" href="/dashboard/lotes">
+                  quadro de estoque
+                </Link>
+                .
+              </p>
+            )}
           <MovementForm
             lot={lot}
             requestId={crypto.randomUUID()}
             now={now}
             today={today}
+            canSendToPreparation={canSendToPreparation}
           />
         </div>
       </Panel>

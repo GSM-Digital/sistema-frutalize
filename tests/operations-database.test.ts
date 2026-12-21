@@ -211,6 +211,56 @@ test("operations: migration replay, atomic business rules and authorization", as
     receiptId,
   ]);
 
+  await t.test("polpa pronta não pode entrar pelo recebimento", async () => {
+    const pulpCategory = await scalar(
+      "select id from categories where name='Polpas prontas'",
+    );
+    const pulpProduct = await save("products", {
+      name: "Polpa sintética para bloqueio",
+      category_id: pulpCategory,
+      requires_expiry: true,
+      has_variants: true,
+    });
+    const pulpVariant = await save("variants", {
+      name: "Pacote 100 g",
+      product_id: pulpProduct,
+      sku: "PULP-RECEIPT-BLOCK",
+      unit_weight_kg: 0.1,
+    });
+    const request = randomUUID();
+    await assert.rejects(
+      () =>
+        db.query("select receive_delivery($1,$2)", [
+          request,
+          JSON.stringify({
+            supplier_id: supplier,
+            reference: "NF-POLPA-BLOQUEADA",
+            received_at: new Date(Date.now() - 60000).toISOString(),
+            items: [
+              {
+                variant_id: pulpVariant,
+                location_id: location,
+                quantity: 1,
+                unit: "pct",
+                total_cost: 5,
+                expires_on: tomorrow,
+                expiry_source: "supplier",
+                inspection_notes: "Conferência sintética",
+              },
+            ],
+          }),
+        ]),
+      /Polpas prontas são registradas na finalização da produção/,
+    );
+    assert.equal(
+      await scalar<number>(
+        "select count(*)::int from receipts where request_id=$1",
+        [request],
+      ),
+      0,
+    );
+  });
+
   await t.test(
     "o quadro rastreia cada etapa, consome a fruta uma vez e registra a polpa no freezer",
     async (boardTest) => {

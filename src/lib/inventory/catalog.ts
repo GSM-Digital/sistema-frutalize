@@ -8,7 +8,7 @@ export const catalogs = {
     title: "Itens de estoque",
     singular: "item",
     description:
-      "Cadastre tudo o que entra na fábrica: frutas, embalagens, limpeza, uniformes e produtos prontos.",
+      "Cadastre frutas, insumos e materiais recebidos, além das polpas prontas produzidas na fábrica.",
   },
   apresentacoes: {
     entity: "variants",

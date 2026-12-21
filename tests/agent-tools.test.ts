@@ -188,7 +188,6 @@ test("schemas match receive_delivery and never accept a PIN", () => {
         unit: "kg",
         total_cost: 100,
         expires_on: "2099-01-01",
-        expiry_source: "supplier",
         inspection_notes: "Conferido",
       },
     ],
@@ -196,6 +195,7 @@ test("schemas match receive_delivery and never accept a PIN", () => {
   const payload = toDeliveryPayload(input);
   assert.equal(payload.items[0].net_weight_kg, "");
   assert.equal(payload.items[0].manufactured_on, "");
+  assert.equal(payload.items[0].expiry_source, "internal");
   assert.ok(payload.received_at);
   assert.throws(() =>
     receiveDeliverySchema.parse({
@@ -203,11 +203,14 @@ test("schemas match receive_delivery and never accept a PIN", () => {
       items: [{ ...input.items[0], unit: "saco" }],
     }),
   );
-  assert.throws(() =>
-    receiveDeliverySchema.parse({
-      ...input,
-      items: [{ ...input.items[0], expires_on: undefined }],
-    }),
+  assert.equal(
+    toDeliveryPayload(
+      receiveDeliverySchema.parse({
+        ...input,
+        items: [{ ...input.items[0], expires_on: undefined }],
+      }),
+    ).items[0].expiry_source,
+    "not_applicable",
   );
   assert.throws(() =>
     moveStockSchema.parse({

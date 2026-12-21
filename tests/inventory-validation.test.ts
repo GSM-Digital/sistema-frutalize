@@ -114,7 +114,6 @@ test("receipt captures quantity, unit and weight independently without estimatin
     received_at: businessDateTime(new Date(Date.now() - 60000)),
     manufactured_on: "",
     expires_on: addDays(businessDate(), 30),
-    expiry_source: "supplier",
     unit: "un",
     quantity: "3",
     net_weight_kg: "1,25",
@@ -125,6 +124,12 @@ test("receipt captures quantity, unit and weight independently without estimatin
   assert.equal(result.p_data.quantity, 3);
   assert.equal(result.p_data.net_weight_kg, 1.25);
   assert.equal(result.p_data.total_cost, 12.5);
+  assert.equal(result.p_data.expiry_source, "internal");
+  assert.equal(
+    receiptInput(data({ ...values, expiry_source: "supplier" })).p_data
+      .expiry_source,
+    "internal",
+  );
   assert.equal(
     receiptInput(data({ ...values, net_weight_kg: "" })).p_data.net_weight_kg,
     null,
@@ -133,11 +138,8 @@ test("receipt captures quantity, unit and weight independently without estimatin
     () => receiptInput(data({ ...values, quantity: "1,5" })),
     ValidationError,
   );
-  assert.throws(
-    () =>
-      receiptInput(
-        data({ ...values, expires_on: "", expiry_source: "supplier" }),
-      ),
-    ValidationError,
+  assert.equal(
+    receiptInput(data({ ...values, expires_on: "" })).p_data.expiry_source,
+    "not_applicable",
   );
 });

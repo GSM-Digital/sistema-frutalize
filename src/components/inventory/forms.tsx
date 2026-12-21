@@ -444,7 +444,6 @@ type ReceiptDraft = {
   code: string;
   manufactured_on: string;
   expires_on: string;
-  expiry_source: "supplier" | "internal" | "not_applicable";
   unit: Unit;
   quantity: string;
   net_weight_kg: string;
@@ -462,7 +461,6 @@ function blankReceiptItem(key: string): ReceiptDraft {
     code: "",
     manufactured_on: "",
     expires_on: "",
-    expiry_source: "not_applicable",
     unit: "kg",
     quantity: "",
     net_weight_kg: "",
@@ -698,8 +696,7 @@ export function ReceiptForm({
       (!variant?.requires_expiry ||
         (Boolean(item.expires_on) &&
           item.expires_on >= today &&
-          item.expires_on >= receivedAt.slice(0, 10) &&
-          item.expiry_source !== "not_applicable"))
+          item.expires_on >= receivedAt.slice(0, 10)))
     );
   };
   const itemsComplete = items.length > 0 && items.every(itemComplete);
@@ -750,7 +747,7 @@ export function ReceiptForm({
     key: K,
     value: ReceiptDraft[K],
   ) => {
-    if ((key === "expires_on" || key === "expiry_source") && items[index])
+    if (key === "expires_on" && items[index])
       manuallyEditedExpiry.current.add(items[index].key);
     setItems((current) =>
       current.map((item, itemIndex) =>
@@ -779,9 +776,6 @@ export function ReceiptForm({
               ...item,
               variant_id: variantId,
               location_id: item.location_id || preferredLocation?.id || "",
-              expiry_source: variant?.requires_expiry
-                ? "internal"
-                : "not_applicable",
               expires_on: variant?.requires_expiry
                 ? suggestedExpiry(receivedAt)
                 : "",
@@ -1187,57 +1181,30 @@ export function ReceiptForm({
                               </p>
                             </div>
                             {selected?.requires_expiry && (
-                              <>
-                                <div className="field">
-                                  <label htmlFor={`${item.key}-expires`}>
-                                    Validade *
-                                  </label>
-                                  <input
-                                    id={`${item.key}-expires`}
-                                    type="date"
-                                    min={today}
-                                    required
-                                    aria-describedby={`${item.key}-expires-hint`}
-                                    value={item.expires_on}
-                                    onChange={(event) =>
-                                      changeItem(
-                                        index,
-                                        "expires_on",
-                                        event.target.value,
-                                      )
-                                    }
-                                  />
-                                  <p id={`${item.key}-expires-hint`}>
-                                    Sugerida para 5 dias após o recebimento.
-                                    Confirme ou altere a data antes de
-                                    registrar.
-                                  </p>
-                                </div>
-                                <div className="field">
-                                  <label htmlFor={`${item.key}-expiry-source`}>
-                                    Origem da validade *
-                                  </label>
-                                  <select
-                                    id={`${item.key}-expiry-source`}
-                                    value={item.expiry_source}
-                                    onChange={(event) =>
-                                      changeItem(
-                                        index,
-                                        "expiry_source",
-                                        event.target
-                                          .value as ReceiptDraft["expiry_source"],
-                                      )
-                                    }
-                                  >
-                                    <option value="supplier">
-                                      Informada pelo fornecedor
-                                    </option>
-                                    <option value="internal">
-                                      Definida internamente
-                                    </option>
-                                  </select>
-                                </div>
-                              </>
+                              <div className="field">
+                                <label htmlFor={`${item.key}-expires`}>
+                                  Validade *
+                                </label>
+                                <input
+                                  id={`${item.key}-expires`}
+                                  type="date"
+                                  min={today}
+                                  required
+                                  aria-describedby={`${item.key}-expires-hint`}
+                                  value={item.expires_on}
+                                  onChange={(event) =>
+                                    changeItem(
+                                      index,
+                                      "expires_on",
+                                      event.target.value,
+                                    )
+                                  }
+                                />
+                                <p id={`${item.key}-expires-hint`}>
+                                  Sugerida para 5 dias após o recebimento.
+                                  Confirme ou altere a data antes de registrar.
+                                </p>
+                              </div>
                             )}
                           </div>
                           <details className="receipt-more">

@@ -220,15 +220,7 @@ export function receiptInput(data: FormData) {
     throw new ValidationError(
       "Unidades, pacotes e caixas exigem quantidade inteira.",
     );
-  const expiry_source = enumField(data, "expiry_source", [
-    "supplier",
-    "internal",
-    "not_applicable",
-  ] as const);
-  if (!expires !== (expiry_source === "not_applicable"))
-    throw new ValidationError(
-      "Informe a validade e sua origem, ou marque não aplicável.",
-    );
+  const expiry_source = expires ? "internal" : "not_applicable";
   return {
     p_request_id: uuidField(data, "request_id"),
     p_data: {
@@ -370,19 +362,7 @@ export function deliveryInput(data: FormData) {
         "Unidades, pacotes e caixas exigem quantidade inteira.",
       );
 
-    const expiry_source = objectText(
-      item,
-      "expiry_source",
-      "Origem da validade",
-      8,
-      14,
-    );
-    if (!["supplier", "internal", "not_applicable"].includes(expiry_source))
-      throw new ValidationError("Selecione a origem da validade.");
-    if (!expires_on !== (expiry_source === "not_applicable"))
-      throw new ValidationError(
-        "Informe a validade e sua origem, ou marque não aplicável.",
-      );
+    const expiry_source = expires_on ? "internal" : "not_applicable";
 
     return {
       variant_id: objectUuid(item, "variant_id"),

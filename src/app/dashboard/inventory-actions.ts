@@ -177,7 +177,7 @@ export async function receiveDelivery(
     return failure(error, data);
   }
   return {
-    ...saved("Recebimento registrado e itens disponíveis no estoque."),
+    ...saved("Recebimento registrado com sucesso."),
     receiptId,
   };
 }

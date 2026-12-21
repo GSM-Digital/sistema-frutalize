@@ -657,6 +657,8 @@ export function ReceiptForm({
       item.active &&
       item.product_active &&
       item.category_active &&
+      item.category_name.trim().toLowerCase() !==
+        finishedPulpCategory.toLowerCase() &&
       ((item.has_variants && !item.is_default) ||
         (!item.has_variants && item.is_default)),
   );
@@ -1649,7 +1651,12 @@ export function ReceiptForm({
                     <Field label="Categoria" name="category_id" required>
                       <option value="">Selecione</option>
                       {options.categories
-                        .filter((item) => item.active)
+                        .filter(
+                          (item) =>
+                            item.active &&
+                            item.name.trim().toLowerCase() !==
+                              finishedPulpCategory.toLowerCase(),
+                        )
                         .map((item) => (
                           <option key={item.id} value={item.id}>
                             {item.name}

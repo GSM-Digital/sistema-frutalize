@@ -762,38 +762,36 @@ export function StockBoard({
                 </div>
                 <div className="field">
                   <label htmlFor="board-expires_on">Validade</label>
-                  {automaticExpiry ? (
-                    <input
-                      key="automatic"
-                      id="board-expires_on"
-                      value={shortDate(automaticExpiry)}
-                      readOnly
-                    />
-                  ) : (
-                    <input
-                      key={packaging?.productId ?? "choose-packaging"}
-                      id="board-expires_on"
-                      name="expires_on"
-                      type="date"
-                      min={productionDate}
-                      required
-                      disabled={!packaging}
-                      aria-describedby={
-                        packaging ? "board-expiry-hint" : undefined
-                      }
-                    />
-                  )}
-                  {packaging && !automaticExpiry && (
+                  <input
+                    key={packaging?.productId ?? "choose-packaging"}
+                    id="board-expires_on"
+                    name="expires_on"
+                    type="date"
+                    min={productionDate}
+                    defaultValue={automaticExpiry ?? ""}
+                    required
+                    disabled={!packaging}
+                    aria-describedby={
+                      packaging ? "board-expiry-hint" : undefined
+                    }
+                  />
+                  {packaging && (
                     <p id="board-expiry-hint">
-                      Informe a data aprovada para este lote ou{" "}
-                      <Link
-                        className="text-link"
-                        href={`${stockItemsNavigationLink.href}?editar=${packaging.productId}&ordem=${dialogMove.card.production_id}`}
-                        onClick={closeDialog}
-                      >
-                        cadastre o prazo de validade
-                      </Link>
-                      .
+                      {automaticExpiry ? (
+                        "Data sugerida pelo prazo cadastrado para a polpa. Confirme ou altere antes de registrar."
+                      ) : (
+                        <>
+                          Informe a data aprovada para este lote ou{" "}
+                          <Link
+                            className="text-link"
+                            href={`${stockItemsNavigationLink.href}?editar=${packaging.productId}&ordem=${dialogMove.card.production_id}`}
+                            onClick={closeDialog}
+                          >
+                            cadastre o prazo de validade
+                          </Link>
+                          .
+                        </>
+                      )}
                     </p>
                   )}
                 </div>

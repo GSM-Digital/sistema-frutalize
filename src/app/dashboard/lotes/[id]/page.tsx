@@ -123,14 +123,6 @@ export default async function LotPage({
       lot.manufactured_on ? shortDate(lot.manufactured_on) : "Não informada",
     ],
     ["Validade", lot.expires_on ? shortDate(lot.expires_on) : "Não se aplica"],
-    [
-      "Origem da validade",
-      lot.expiry_source === "supplier"
-        ? "Fornecedor"
-        : lot.expiry_source === "internal"
-          ? "Definida internamente"
-          : "Não se aplica",
-    ],
     ["Quantidade recebida", quantity(lot.initial_quantity, lot.unit)],
     [
       "Peso líquido recebido",

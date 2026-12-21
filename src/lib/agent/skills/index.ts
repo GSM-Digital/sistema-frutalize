@@ -14,9 +14,9 @@ export const agentSkills = {
     tool: "receber_mercadoria",
     steps: [
       "Papel exigido hoje: administrador (can_manage_inventory).",
-      "Colete fornecedor, referência (nota ou identificação da entrega) e, por item: produto/variante, local, quantidade, unidade, preço total em reais, validade e origem da validade.",
+      "Colete fornecedor, referência (nota ou identificação da entrega) e, por item: produto/variante, local, quantidade, unidade, preço total em reais e validade quando aplicável.",
       "Confirme os nomes com o usuário e resolva os identificadores apenas nas ferramentas. Use uma busca por tipo: o nome da fruta filtra os itens, o nome do fornecedor filtra os fornecedores e o nome do local filtra os locais. Se o fornecedor ainda não foi informado, pergunte o nome. Para opções parecidas, liste os nomes legíveis.",
-      "Aceite a validade em DD/MM/AAAA e pergunte se veio do fornecedor ou se foi definida pela Frutalize. Converta a data e a origem apenas ao chamar a ferramenta.",
+      "Aceite a validade em DD/MM/AAAA. Para frutas, sugira cinco dias após o recebimento e peça confirmação ou alteração antes de registrar. A validade é definida pela Frutalize; não pergunte a origem.",
       "Unidades: kg, g, l, un, pct, cx. Não existe 'saco': pergunte se é 1 un com peso líquido ou a quantidade em kg. un, pct e cx exigem inteiro.",
       "Se o usuário citou o peso, registre net_weight_kg: sem ele o rendimento do preparo não é medido depois.",
       "A conferência (inspection_notes) é obrigatória e vem do usuário. Nunca invente; se faltar, pergunte.",

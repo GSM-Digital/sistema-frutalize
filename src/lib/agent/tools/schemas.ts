@@ -26,11 +26,6 @@ export const deliveryItemSchema = z
       .describe(
         "Validade convertida para AAAA-MM-DD. Omita quando não se aplica.",
       ),
-    expiry_source: z
-      .enum(["supplier", "internal", "not_applicable"])
-      .describe(
-        "Mapeamento interno: do fornecedor = supplier, definida pela Frutalize = internal, não se aplica = not_applicable.",
-      ),
     manufactured_on: isoDate.optional(),
     supplier_lot: z.string().max(80).optional(),
     inspection_notes: z
@@ -40,15 +35,6 @@ export const deliveryItemSchema = z
       .max(1000)
       .describe("Conferência informada pelo usuário. Nunca invente."),
   })
-  .refine(
-    (item) =>
-      item.expires_on
-        ? item.expiry_source !== "not_applicable"
-        : item.expiry_source === "not_applicable",
-    {
-      message: "Validade e origem da validade incoerentes.",
-    },
-  )
   .refine(
     (item) =>
       !["un", "pct", "cx"].includes(item.unit) ||
@@ -101,7 +87,7 @@ export function toDeliveryPayload(
       net_weight_kg: item.net_weight_kg ?? "",
       total_cost: item.total_cost,
       expires_on: item.expires_on ?? "",
-      expiry_source: item.expiry_source,
+      expiry_source: item.expires_on ? "internal" : "not_applicable",
       manufactured_on: item.manufactured_on ?? "",
       supplier_lot: item.supplier_lot ?? "",
       inspection_notes: item.inspection_notes,

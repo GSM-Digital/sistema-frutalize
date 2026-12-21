@@ -740,6 +740,73 @@ test("operations: migration replay, atomic business rules and authorization", as
         (await pipeline()).cards.find((card) => card.id === lot)?.column_id,
         fruitStock.id,
       );
+      const overrideExpiry = addDays(businessDate(), 45);
+      const overrideReceipt = await scalar<string>(
+        "select receive_delivery($1,$2)",
+        [
+          randomUUID(),
+          JSON.stringify({
+            supplier_id: supplier,
+            reference: "NF-VALIDADE-EDITAVEL",
+            received_at: new Date(Date.now() - 60000).toISOString(),
+            items: [
+              {
+                variant_id: variant,
+                location_id: location,
+                quantity: 1,
+                unit: "un",
+                total_cost: 5,
+                expires_on: addDays(businessDate(), 5),
+                expiry_source: "internal",
+                inspection_notes: "Conferência sintética",
+              },
+            ],
+          }),
+        ],
+      );
+      const overrideSource = await scalar<string>(
+        "select id from lots where receipt_id=$1",
+        [overrideReceipt],
+      );
+      const step = (
+        from: number,
+        to: number,
+        run: string | null = null,
+        expected: number | null = null,
+        output: object | null = null,
+      ) =>
+        scalar<string>(
+          "select move_stock_board($1,$2,$3,$4::smallint,$5::smallint,$6,$7)",
+          [
+            randomUUID(),
+            overrideSource,
+            run,
+            from,
+            to,
+            expected,
+            output ? JSON.stringify(output) : null,
+          ],
+        );
+      await step(1, 2);
+      await step(2, 3);
+      assert.equal(
+        (await board()).cards.find((card) => card.id === overrideSource)?.stage,
+        3,
+      );
+      const overrideRun = await step(3, 4, null, 1);
+      const overridden = await step(4, 5, overrideRun, null, {
+        variant_id: pulpVariant,
+        location_id: location,
+        quantity_mode: "packages",
+        quantity: 10,
+        expires_on: overrideExpiry,
+      });
+      assert.equal(
+        await scalar<string>("select expires_on::text from lots where id=$1", [
+          overridden,
+        ]),
+        overrideExpiry,
+      );
     },
   );
 

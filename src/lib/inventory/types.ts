@@ -390,6 +390,10 @@ export type Database = {
           Args: { p_request_id: string; p_data: Json };
           Returns: string;
         };
+        receive_delivery_with_photos_many: {
+          Args: { p_request_id: string; p_data: Json };
+          Returns: string;
+        };
         production_board_snapshot: {
           Args: Record<string, never>;
           Returns: Json;
@@ -430,6 +434,10 @@ export type Database = {
         receipt_quality_photo: {
           Args: { p_lot_id: string };
           Returns: string | null;
+        };
+        receipt_quality_photos: {
+          Args: { p_lot_id: string };
+          Returns: string[];
         };
         move_stock: {
           Args: {

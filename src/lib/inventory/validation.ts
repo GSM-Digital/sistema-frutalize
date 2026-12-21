@@ -341,9 +341,16 @@ export function deliveryInput(data: FormData) {
     if (!rawItem || typeof rawItem !== "object" || Array.isArray(rawItem))
       throw new ValidationError("Confira os itens deste recebimento.");
     const item = rawItem as Record<string, unknown>;
-    if (!isUuid(item.inspection_photo_id))
+    if (
+      !Array.isArray(item.inspection_photo_ids) ||
+      item.inspection_photo_ids.length < 1 ||
+      item.inspection_photo_ids.length > 10 ||
+      !item.inspection_photo_ids.every(isUuid) ||
+      new Set(item.inspection_photo_ids).size !==
+        item.inspection_photo_ids.length
+    )
       throw new ValidationError(
-        `Adicione uma foto de conferência ao item ${index + 1}.`,
+        `Adicione de 1 a 10 fotos de conferência ao item ${index + 1}.`,
       );
     const manufactured_on = objectDate(item, "manufactured_on", true);
     const expires_on = objectDate(item, "expires_on", true);
@@ -395,7 +402,7 @@ export function deliveryInput(data: FormData) {
       quantity,
       net_weight_kg: objectDecimal(item, "net_weight_kg", 6, false, true),
       total_cost: objectDecimal(item, "total_cost", 2, true)!,
-      inspection_photo_id: item.inspection_photo_id,
+      inspection_photo_ids: item.inspection_photo_ids,
       inspection_notes: objectText(
         item,
         "inspection_notes",

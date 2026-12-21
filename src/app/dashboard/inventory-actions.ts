@@ -147,6 +147,16 @@ export async function uploadReceiptPhoto(data: FormData) {
   return { photoId };
 }
 
+export async function removeReceiptPhoto(requestId: string, photoId: string) {
+  const { supabase, user } = await requireStaff();
+  if (!isUuid(requestId) || !isUuid(photoId))
+    return { error: "Foto inválida para exclusão." };
+  const path = `quality/${user.id}/${requestId.toLowerCase()}/${photoId.toLowerCase()}.jpg`;
+  const { error } = await supabase.storage.from("frutalize-receipts").remove([path]);
+  if (error) return { error: "Não foi possível excluir a foto. Tente novamente." };
+  return {};
+}
+
 export async function receiveDelivery(
   _previous: ActionState,
   data: FormData,
@@ -155,7 +165,7 @@ export async function receiveDelivery(
   let receiptId: string;
   try {
     const { data: id, error } = await supabase.rpc(
-      "receive_delivery_with_photos",
+      "receive_delivery_with_photos_many",
       deliveryInput(data),
     );
     if (error) return failure(error, data);

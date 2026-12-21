@@ -651,6 +651,14 @@ export function ReceiptForm({
       setExpandedItemKey("item-1");
     },
   );
+  const successNotice = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (state.successId)
+      successNotice.current?.scrollIntoView({
+        block: "start",
+        behavior: "smooth",
+      });
+  }, [state.successId]);
   const v = (key: string, fallback = "") => state.values?.[key] ?? fallback;
   const receivable = options.variants.filter(
     (item) =>
@@ -846,6 +854,11 @@ export function ReceiptForm({
   }, 0);
   return (
     <>
+      {state.success && (
+        <p ref={successNotice} role="status" className="form-success">
+          {state.success}
+        </p>
+      )}
       <form action={action} className="inventory-form receipt-form">
         <input type="hidden" name="request_id" value={operationId} />
         <input type="hidden" name="items" value={JSON.stringify(items)} />
@@ -1465,7 +1478,11 @@ export function ReceiptForm({
             </div>
           </div>
         </section>
-        <Result state={state} />
+        {state.error && (
+          <p role="alert" className="form-error">
+            {state.error}
+          </p>
+        )}
       </form>
 
       {pickerTarget && (

@@ -52,6 +52,7 @@ export type StockBoardEvent = {
   seconds: number | null;
   actor_name: string;
   output_lot_id: string | null;
+  quantity: number | null;
   from_column_title: string | null;
   to_column_title: string | null;
 };

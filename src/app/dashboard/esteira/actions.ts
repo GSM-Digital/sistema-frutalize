@@ -5,6 +5,7 @@ import { getAccess } from "@/lib/auth";
 import type { Json } from "@/lib/inventory/types";
 import {
   dateField,
+  decimalField,
   isUuid,
   positiveIntegerField,
   textField,
@@ -46,6 +47,21 @@ export async function moveProductionCard(
     return { error: "Confira o lote e a coluna de destino." };
 
   let output: Json = null;
+  if (form?.has("move_quantity")) {
+    try {
+      const amount = decimalField(form, "move_quantity");
+      if (amount === null || amount > 999999999)
+        throw new ValidationError("Informe uma quantidade válida.");
+      input.expectedQuantity = amount;
+    } catch (error) {
+      return {
+        error:
+          error instanceof ValidationError
+            ? error.message
+            : "Confira a quantidade a enviar.",
+      };
+    }
+  }
   if (form?.has("variant_id")) {
     try {
       output = {

@@ -176,8 +176,9 @@ export function StockBoard({
             cardId: move.card.id,
             fromColumn: move.card.column_id,
             toColumn: move.target.id,
-            expectedQuantity:
-              move.target.stage === 4 ? move.card.quantity : null,
+            expectedQuantity: form?.has("move_quantity")
+              ? Number(String(form.get("move_quantity")).replace(",", "."))
+              : null,
           },
           form,
         ),
@@ -194,7 +195,7 @@ export function StockBoard({
   function choose(card: ProductionCard, target: ProductionColumn) {
     if (busy || !canMove(card, target, today)) return;
     const move = { card, target, requestId: crypto.randomUUID() };
-    if (target.stage >= 4 && target.stage > card.stage) {
+    if (target.stage > card.stage) {
       setMessage(null);
       setDialogMove(move);
     } else {
@@ -626,19 +627,37 @@ export function StockBoard({
           >
             <header>
               <h2 id="stock-move-heading">
-                {dialogMove.target.stage === 4
-                  ? "Iniciar produção"
-                  : "Registrar polpa pronta"}
+                {dialogMove.target.stage === 5
+                  ? "Registrar polpa pronta"
+                  : dialogMove.target.stage === 4
+                    ? "Iniciar produção"
+                    : `Enviar para ${dialogMove.target.title}`}
               </h2>
               <p className="muted">
                 {dialogMove.card.product_name} · {dialogMove.card.code}
               </p>
             </header>
-            {dialogMove.target.stage === 4 ? (
-              <p>
-                Será usado todo o saldo deste lote (
-                {quantity(dialogMove.card.quantity, dialogMove.card.unit)}).
-              </p>
+            {dialogMove.target.stage <= 4 ? (
+              <div className="field">
+                <label htmlFor="board-move-quantity">
+                  Quantidade a enviar ({dialogMove.card.unit})
+                </label>
+                <input
+                  id="board-move-quantity"
+                  name="move_quantity"
+                  type="text"
+                  inputMode="decimal"
+                  pattern="[0-9]+([,.][0-9]{1,3})?"
+                  required
+                  defaultValue={dialogMove.card.quantity}
+                  aria-describedby="board-move-available"
+                />
+                <p id="board-move-available" className="muted text-sm">
+                  Disponível:{" "}
+                  {quantity(dialogMove.card.quantity, dialogMove.card.unit)}.
+                  Para enviar tudo, mantenha esse valor.
+                </p>
+              </div>
             ) : (
               <fieldset disabled={busy}>
                 {productsWithoutPackaging.length > 0 ? (
@@ -836,10 +855,12 @@ export function StockBoard({
                 }
               >
                 {busy
-                  ? "Registrando…"
-                  : dialogMove.target.stage === 4
-                    ? "Confirmar início"
-                    : "Registrar no freezer"}
+                  ? "Salvando…"
+                  : dialogMove.target.stage === 5
+                    ? "Registrar no freezer"
+                    : dialogMove.target.stage === 4
+                      ? "Iniciar produção"
+                      : "Confirmar envio"}
               </button>
             </footer>
           </form>

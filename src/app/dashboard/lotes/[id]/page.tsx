@@ -6,16 +6,10 @@ import {
 } from "@/lib/inventory/stock-board";
 import { notFound } from "next/navigation";
 import { getAccess } from "@/lib/auth";
-import { stockArea, productionBoardArea } from "@/lib/navigation";
-import {
-  businessDate,
-  businessDateTime,
-  isUuid,
-  listParams,
-} from "@/lib/inventory/validation";
+import { stockArea } from "@/lib/navigation";
+import { businessDate, isUuid, listParams } from "@/lib/inventory/validation";
 import { dateTime, money, quantity, shortDate } from "@/lib/inventory/format";
-import { isFruitCategory, type SearchParams } from "@/lib/inventory/types";
-import { MovementForm } from "@/components/inventory/forms";
+import { type SearchParams } from "@/lib/inventory/types";
 import { ReceiptPhotoViewer } from "@/components/inventory/receipt-photo-viewer";
 import {
   DataNotice,
@@ -75,19 +69,6 @@ export default async function LotPage({
       : { data: [] };
   const receivedBy = receiptAudit?.data?.actor_name?.trim() || "Não informado";
   const today = businessDate();
-  const now = businessDateTime();
-  const latestStage = history?.find(
-    (event) => event.from_stage !== null && event.to_stage !== null,
-  )?.to_stage;
-  const fruitLot = isFruitCategory(lot.category_name);
-  const canSendToPreparation =
-    !historyResult.error &&
-    lot.origin === "supplier" &&
-    fruitLot &&
-    lot.quantity > 0 &&
-    (!lot.expires_on || lot.expires_on >= today) &&
-    latestStage !== 2 &&
-    latestStage !== 3;
   const details = [
     ...(lot.is_default
       ? []
@@ -186,29 +167,6 @@ export default async function LotPage({
           )}
         </div>
       </Panel>
-      <Panel
-        title="Movimentar este lote"
-        description="Envie uma fruta para preparação, registre uma saída externa ou dê baixa por perda."
-      >
-        <div className="panel-inset">
-          {fruitLot && lot.quantity > 0 && !canSendToPreparation && (
-            <p className="notice mb-4">
-              Para preparar ou produzir, movimente este lote na{" "}
-              <Link className="text-link" href={productionBoardArea.href}>
-                {productionBoardArea.label}
-              </Link>
-              .
-            </p>
-          )}
-          <MovementForm
-            lot={lot}
-            requestId={crypto.randomUUID()}
-            now={now}
-            today={today}
-            canSendToPreparation={canSendToPreparation}
-          />
-        </div>
-      </Panel>
       {(Boolean(history?.length) || historyResult.error) && (
         <div id="historico-do-quadro" className="scroll-mt-4">
           <Panel title="Histórico da esteira">
@@ -233,6 +191,12 @@ export default async function LotPage({
                     <p className="muted text-sm">
                       {event.actor_name} · {dateTime(event.entered_at)}
                     </p>
+                    {event.quantity !== null && (
+                      <p className="muted text-sm">
+                        Quantidade movimentada:{" "}
+                        {quantity(event.quantity, lot.unit)}
+                      </p>
+                    )}
                     {event.seconds !== null && event.from_stage && (
                       <p className="muted text-sm">
                         {event.from_column_title ??

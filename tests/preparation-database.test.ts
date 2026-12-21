@@ -276,6 +276,14 @@ test("fruit preparation keeps raw and prepared stock separate, with workers and 
   ).rows[0].snapshot;
   assert.ok(afterProduction.lots.some((item) => item.prepared));
   await db.exec("reset role");
+  const preparedCard = (
+    await db.query<{ stage: number; quantity: number }>(
+      "select stage, quantity from private.production_board_cards where id=$1",
+      [preparedLot],
+    )
+  ).rows[0];
+  assert.equal(preparedCard.stage, 3);
+  assert.equal(Number(preparedCard.quantity), 1);
   const movements = (
     await db.query<{ kind: string }>(
       "select kind from stock_movements where lot_id=$1",

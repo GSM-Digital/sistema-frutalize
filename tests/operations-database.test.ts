@@ -839,6 +839,79 @@ test("operations: migration replay, atomic business rules and authorization", as
   );
 
   await t.test(
+    "multiple receipt photos can be replaced before saving and remain linked",
+    async () => {
+      const request = randomUUID();
+      const removed = randomUUID();
+      const first = randomUUID();
+      const second = randomUUID();
+      const path = (id: string) => `quality/${admin}/${request}/${id}.jpg`;
+      const stage = (id: string) =>
+        db.query(
+          `insert into storage.objects(bucket_id,name,metadata) values ('frutalize-receipts',$1,'{"mimetype":"image/jpeg","size":128}')`,
+          [path(id)],
+        );
+      await stage(removed);
+      await db.query("delete from storage.objects where name=$1", [
+        path(removed),
+      ]);
+      assert.equal(
+        await scalar<number>(
+          "select count(*)::int from storage.objects where name=$1",
+          [path(removed)],
+        ),
+        0,
+      );
+      await stage(first);
+      await stage(second);
+      const item = {
+        variant_id: variant,
+        location_id: location,
+        quantity: 1,
+        unit: "un",
+        total_cost: 5,
+        expires_on: tomorrow,
+        expiry_source: "supplier",
+        inspection_notes: "Inspeção sintética",
+        inspection_photo_ids: [first, second],
+      };
+      const receive = (photoIds: string[]) =>
+        scalar<string>("select receive_delivery_with_photos_many($1,$2)", [
+          request,
+          JSON.stringify({
+            supplier_id: supplier,
+            reference: "NF-MULTIPLAS",
+            received_at: new Date(Date.now() - 60000).toISOString(),
+            items: [{ ...item, inspection_photo_ids: photoIds }],
+          }),
+        ]);
+      await assert.rejects(receive([first, first]), /uma única vez/);
+      const receipt = await receive([first, second]);
+      assert.equal(await receive([second, first]), receipt);
+      await assert.rejects(receive([first]), /já foi registrado/);
+      const lotId = await scalar<string>(
+        "select lot_id from stock_movements where request_id=md5($1::text || ':1')::uuid",
+        [request],
+      );
+      const photos = await scalar<string[]>(
+        "select receipt_quality_photos($1)",
+        [lotId],
+      );
+      assert.deepEqual(new Set(photos), new Set([first, second]));
+      await db.query("delete from storage.objects where name=$1", [
+        path(first),
+      ]);
+      assert.equal(
+        await scalar<number>(
+          "select count(*)::int from storage.objects where name=$1",
+          [path(first)],
+        ),
+        1,
+      );
+    },
+  );
+
+  await t.test(
     "idempotent command retries cannot change intent or actor",
     async () => {
       const id = randomUUID();

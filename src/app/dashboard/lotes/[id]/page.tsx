@@ -69,10 +69,10 @@ export default async function LotPage({
           .maybeSingle()
       : null;
   if (receiptAudit?.error) return <DataNotice />;
-  const { data: qualityPhotoId } =
+  const { data: qualityPhotoIds } =
     lot.origin === "supplier" && lot.receipt_id
-      ? await access.supabase.rpc("receipt_quality_photo", { p_lot_id: id })
-      : { data: null };
+      ? await access.supabase.rpc("receipt_quality_photos", { p_lot_id: id })
+      : { data: [] };
   const receivedBy = receiptAudit?.data?.actor_name?.trim() || "Não informado";
   const today = businessDate();
   const now = businessDateTime();
@@ -189,8 +189,8 @@ export default async function LotPage({
           <p className="muted mt-2 text-sm whitespace-pre-wrap leading-6">
             {lot.inspection_notes}
           </p>
-          {qualityPhotoId && (
-            <ReceiptPhotoViewer photoId={qualityPhotoId} lotCode={lot.code} />
+          {qualityPhotoIds && qualityPhotoIds.length > 0 && (
+            <ReceiptPhotoViewer photoIds={qualityPhotoIds} lotCode={lot.code} />
           )}
         </div>
       </Panel>

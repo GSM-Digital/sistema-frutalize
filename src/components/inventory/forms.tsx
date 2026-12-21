@@ -450,7 +450,7 @@ type ReceiptDraft = {
   net_weight_kg: string;
   total_cost: string;
   inspection_notes: string;
-  inspection_photo_id: string;
+  inspection_photo_ids: string[];
   photoUploading: boolean;
 };
 function blankReceiptItem(key: string): ReceiptDraft {
@@ -468,7 +468,7 @@ function blankReceiptItem(key: string): ReceiptDraft {
     net_weight_kg: "",
     total_cost: "",
     inspection_notes: "",
-    inspection_photo_id: "",
+    inspection_photo_ids: [],
     photoUploading: false,
   };
 }
@@ -682,7 +682,7 @@ export function ReceiptForm({
       validReceiptAmount(item.total_cost, 2, true) &&
       (!item.net_weight_kg || validReceiptAmount(item.net_weight_kg, 6)) &&
       item.inspection_notes.trim().length >= 3 &&
-      Boolean(item.inspection_photo_id) &&
+      item.inspection_photo_ids.length > 0 &&
       !item.photoUploading &&
       (!item.manufactured_on ||
         (item.manufactured_on <= today &&
@@ -1313,15 +1313,15 @@ export function ReceiptForm({
                             <ReceiptPhoto
                               key={operationId}
                               requestId={operationId}
-                              photoId={item.inspection_photo_id}
+                              photoIds={item.inspection_photo_ids}
                               uploading={item.photoUploading}
-                              onChange={(photoId, uploading) =>
+                              onChange={(photoIds, uploading) =>
                                 setItems((current) =>
                                   current.map((draft) =>
                                     draft.key === item.key
                                       ? {
                                           ...draft,
-                                          inspection_photo_id: photoId,
+                                          inspection_photo_ids: photoIds,
                                           photoUploading: uploading,
                                         }
                                       : draft,

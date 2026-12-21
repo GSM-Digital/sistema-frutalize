@@ -4,10 +4,10 @@ import Image from "next/image";
 import { useId, useRef, useState } from "react";
 
 export function ReceiptPhotoViewer({
-  photoId,
+  photoIds,
   lotCode,
 }: {
-  photoId: string;
+  photoIds: string[];
   lotCode: string;
 }) {
   const trigger = useRef<HTMLButtonElement>(null);
@@ -16,6 +16,7 @@ export function ReceiptPhotoViewer({
   const [status, setStatus] = useState<
     "closed" | "loading" | "ready" | "failed"
   >("closed");
+  const [selected, setSelected] = useState(0);
 
   return (
     <>
@@ -29,7 +30,7 @@ export function ReceiptPhotoViewer({
           setStatus("loading");
         }}
       >
-        Ver foto da conferência
+        Ver {photoIds.length === 1 ? "foto" : "fotos"} da conferência
       </button>
       <dialog
         ref={dialog}
@@ -42,7 +43,7 @@ export function ReceiptPhotoViewer({
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h4 id={titleId} className="font-semibold">
-            Foto da conferência
+            Fotos da conferência
           </h4>
           <button
             type="button"
@@ -52,6 +53,26 @@ export function ReceiptPhotoViewer({
             Fechar
           </button>
         </div>
+        {photoIds.length > 1 && (
+          <div
+            className="mt-3 flex flex-wrap gap-2"
+            aria-label="Selecionar foto"
+          >
+            {photoIds.map((id, index) => (
+              <button
+                key={id}
+                type="button"
+                className={`btn ${index === selected ? "btn-primary" : "btn-secondary"}`}
+                onClick={() => {
+                  setSelected(index);
+                  setStatus("loading");
+                }}
+              >
+                Foto {index + 1}
+              </button>
+            ))}
+          </div>
+        )}
         {status === "loading" && (
           <p className="muted mt-4 text-sm" role="status">
             Carregando foto…
@@ -64,8 +85,9 @@ export function ReceiptPhotoViewer({
         )}
         {(status === "loading" || status === "ready") && (
           <Image
-            src={`/dashboard/gestao/documento/${photoId}`}
-            alt={`Foto da conferência do lote ${lotCode}`}
+            key={photoIds[selected]}
+            src={`/dashboard/gestao/documento/${photoIds[selected]}`}
+            alt={`Foto ${selected + 1} da conferência do lote ${lotCode}`}
             width={640}
             height={480}
             loading="eager"

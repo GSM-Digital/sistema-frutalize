@@ -18,7 +18,12 @@ import {
   type ProductionColumn,
   type StockBoardData,
 } from "@/lib/inventory/stock-board";
-import { addDays, businessDate } from "@/lib/inventory/validation";
+import {
+  formatShelfLifeMonths,
+  resolvedShelfLifeMonths,
+  suggestedFrozenExpiry,
+} from "@/lib/inventory/shelf-life";
+import { businessDate } from "@/lib/inventory/validation";
 import { stockItemsNavigationLink } from "@/lib/navigation";
 import styles from "./stock-board.module.css";
 
@@ -26,7 +31,7 @@ type Choice = { id: string; name: string };
 type PulpPackaging = Choice & {
   productId: string;
   unitWeightKg: number | null;
-  shelfLifeDays: number | null;
+  shelfLifeMonths: number | null;
 };
 
 const nextLabels = {
@@ -94,9 +99,13 @@ export function StockBoard({
       (packagingId || (products.length === 1 ? products[0].id : "")),
   );
   const productionDate = businessDate(new Date(clock));
-  const automaticExpiry = packaging?.shelfLifeDays
-    ? addDays(productionDate, packaging.shelfLifeDays)
+  const shelfLifeMonths = packaging
+    ? resolvedShelfLifeMonths(packaging.shelfLifeMonths)
     : null;
+  const automaticExpiry =
+    packaging && shelfLifeMonths
+      ? suggestedFrozenExpiry(productionDate, shelfLifeMonths)
+      : null;
   const [message, setMessage] = useState<string | null>(null);
   const [dragging, setDragging] = useState<Dragged | null>(null);
   const [highlight, setHighlight] = useState<string | null>(null);
@@ -809,7 +818,7 @@ export function StockBoard({
                 <div className="field">
                   <label htmlFor="board-expires_on">Validade</label>
                   <input
-                    key={packaging?.productId ?? "choose-packaging"}
+                    key={`${packaging?.productId ?? "choose-packaging"}-${shelfLifeMonths ?? "none"}`}
                     id="board-expires_on"
                     name="expires_on"
                     type="date"
@@ -821,23 +830,17 @@ export function StockBoard({
                       packaging ? "board-expiry-hint" : undefined
                     }
                   />
-                  {packaging && (
+                  {packaging && shelfLifeMonths && (
                     <p id="board-expiry-hint">
-                      {automaticExpiry ? (
-                        "Data sugerida pelo prazo cadastrado para a polpa. Confirme ou altere antes de registrar."
-                      ) : (
-                        <>
-                          Informe a data aprovada para este lote ou{" "}
-                          <Link
-                            className="text-link"
-                            href={`${stockItemsNavigationLink.href}?editar=${packaging.productId}&ordem=${dialogMove.card.production_id}`}
-                            onClick={closeDialog}
-                          >
-                            cadastre o prazo de validade
-                          </Link>
-                          .
-                        </>
-                      )}
+                      Sugestão de {formatShelfLifeMonths(shelfLifeMonths)} a
+                      partir de hoje.{" "}
+                      <Link
+                        className="text-link"
+                        href={`${stockItemsNavigationLink.href}?editar=${packaging.productId}&ordem=${dialogMove.card.production_id}`}
+                        onClick={closeDialog}
+                      >
+                        Alterar o prazo de validade
+                      </Link>
                     </p>
                   )}
                 </div>

@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { readFile, readdir } from "node:fs/promises";
 import test from "node:test";
 import { PGlite } from "@electric-sql/pglite";
+import { addMonths } from "../src/lib/inventory/shelf-life";
 import { addDays, businessDate } from "../src/lib/inventory/validation";
 
 test("operations: migration replay, atomic business rules and authorization", async (t) => {
@@ -597,14 +598,17 @@ test("operations: migration replay, atomic business rules and authorization", as
         "select save_catalog('variants',$1,$2,'Peso da embalagem')",
         [pulpVariant, JSON.stringify({ unit_weight_kg: 0.1 })],
       );
-      await assert.rejects(
-        () => move(4, 5, { run, output }),
-        /data de validade aprovada/,
-      );
       await scalar("select save_catalog('products',$1,$2,'Prazo de teste')", [
         pulpProduct,
         JSON.stringify({ frozen_shelf_life_days: 90 }),
       ]);
+      assert.equal(
+        await scalar<number>(
+          "select frozen_shelf_life_months from products where id=$1",
+          [pulpProduct],
+        ),
+        3,
+      );
       await assert.rejects(
         () => move(4, 5, { run, output: { ...output, variant_id: variant } }),
         /Polpas prontas/,
@@ -645,7 +649,7 @@ test("operations: migration replay, atomic business rules and authorization", as
       assert.equal(storedPulp.weight, 100);
       assert.equal(
         storedPulp.expires_on,
-        addDays(storedPulp.manufactured_on, 90),
+        addMonths(storedPulp.manufactured_on, 3),
       );
       assert.equal(finalCard?.history_lot_id, source);
       assert.equal(
@@ -1139,6 +1143,108 @@ test("operations: migration replay, atomic business rules and authorization", as
         ]),
         output.photo_ids,
       );
+    },
+  );
+
+  await t.test(
+    "polpa sem prazo cadastrado usa 12 meses na validade do lote",
+    async (fallbackTest) => {
+      fallbackTest.after(async () => {
+        await db.exec("reset role");
+        await db.query(
+          "update staff_members set onboarding_completed_at = null where user_id = $1",
+          [admin],
+        );
+        await user(admin);
+      });
+      await db.exec("reset role");
+      await db.query(
+        "update staff_members set onboarding_completed_at = now() where user_id = $1",
+        [admin],
+      );
+      await user(admin);
+      const pulpCategory = await scalar(
+        "select id from categories where name='Polpas prontas'",
+      );
+      const fallbackProduct = await save("products", {
+        name: "Polpa sem prazo",
+        category_id: pulpCategory,
+        requires_expiry: true,
+        has_variants: true,
+      });
+      const fallbackVariant = await save("variants", {
+        name: "Pacote 100 g",
+        product_id: fallbackProduct,
+        sku: "PULP-FALLBACK-12",
+        unit_weight_kg: 0.1,
+      });
+      assert.equal(
+        await scalar<number | null>(
+          "select frozen_shelf_life_months from products where id=$1",
+          [fallbackProduct],
+        ),
+        null,
+      );
+      const fallbackReceipt = await scalar("select receive_delivery($1,$2)", [
+        randomUUID(),
+        JSON.stringify({
+          supplier_id: supplier,
+          reference: "NF-PRAZO-PADRAO",
+          received_at: new Date(Date.now() - 60000).toISOString(),
+          items: [
+            {
+              variant_id: variant,
+              location_id: location,
+              quantity: 1,
+              unit: "un",
+              total_cost: 4,
+              expires_on: tomorrow,
+              expiry_source: "supplier",
+              inspection_notes: "Conferência do prazo padrão",
+            },
+          ],
+        }),
+      ]);
+      const fallbackSource = await scalar(
+        "select id from lots where receipt_id=$1",
+        [fallbackReceipt],
+      );
+      const step = (
+        from: number,
+        to: number,
+        run: string | null = null,
+        expected: number | null = null,
+        output: object | null = null,
+      ) =>
+        scalar<string>(
+          "select move_stock_board($1,$2,$3,$4::smallint,$5::smallint,$6,$7)",
+          [
+            randomUUID(),
+            fallbackSource,
+            run,
+            from,
+            to,
+            expected,
+            output ? JSON.stringify(output) : null,
+          ],
+        );
+      await step(1, 2);
+      await step(2, 3);
+      const fallbackRun = await step(3, 4, null, 1);
+      const fallbackLot = await step(4, 5, fallbackRun, null, {
+        variant_id: fallbackVariant,
+        location_id: location,
+        quantity_mode: "packages",
+        quantity: 8,
+      });
+      const stored = await scalar<{
+        manufactured_on: string;
+        expires_on: string;
+      }>(
+        "select jsonb_build_object('manufactured_on',manufactured_on,'expires_on',expires_on) from lots where id=$1",
+        [fallbackLot],
+      );
+      assert.equal(stored.expires_on, addMonths(stored.manufactured_on, 12));
     },
   );
 

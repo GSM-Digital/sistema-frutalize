@@ -67,6 +67,10 @@ export default async function LotPage({
     lot.origin === "supplier" && lot.receipt_id
       ? await access.supabase.rpc("receipt_quality_photos", { p_lot_id: id })
       : { data: [] };
+  const { data: preparationPhotoIds } = await access.supabase.rpc(
+    "preparation_completion_photos",
+    { p_lot_id: id },
+  );
   const receivedBy = receiptAudit?.data?.actor_name?.trim() || "Não informado";
   const today = businessDate();
   const details = [
@@ -165,6 +169,14 @@ export default async function LotPage({
           {qualityPhotoIds && qualityPhotoIds.length > 0 && (
             <ReceiptPhotoViewer photoIds={qualityPhotoIds} lotCode={lot.code} />
           )}
+          {preparationPhotoIds && preparationPhotoIds.length > 0 && (
+            <ReceiptPhotoViewer
+              photoIds={preparationPhotoIds}
+              lotCode={lot.code}
+              label="do preparo concluído"
+              title="Fotos do preparo concluído"
+            />
+          )}
         </div>
       </Panel>
       {(Boolean(history?.length) || historyResult.error) && (
@@ -196,6 +208,26 @@ export default async function LotPage({
                         Quantidade movimentada:{" "}
                         {quantity(event.quantity, lot.unit)}
                       </p>
+                    )}
+                    {event.prepared_weight_kg !== null && (
+                      <p className="muted text-sm">
+                        Peso pós-preparo:{" "}
+                        {quantity(event.prepared_weight_kg, "kg")}
+                        {event.input_weight_kg !== null
+                          ? ` · entrada ${quantity(event.input_weight_kg, "kg")}`
+                          : ""}
+                        {event.waste_weight_kg !== null
+                          ? ` · descarte ${quantity(event.waste_weight_kg, "kg")}`
+                          : ""}
+                      </p>
+                    )}
+                    {event.photo_ids?.length > 0 && (
+                      <ReceiptPhotoViewer
+                        photoIds={event.photo_ids}
+                        lotCode={lot.code}
+                        label="do preparo concluído"
+                        title="Fotos do preparo concluído"
+                      />
                     )}
                     {event.seconds !== null && event.from_stage && (
                       <p className="muted text-sm">

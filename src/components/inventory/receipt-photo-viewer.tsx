@@ -6,9 +6,13 @@ import { useId, useRef, useState } from "react";
 export function ReceiptPhotoViewer({
   photoIds,
   lotCode,
+  label = "da conferência",
+  title = "Fotos da conferência",
 }: {
   photoIds: string[];
   lotCode: string;
+  label?: string;
+  title?: string;
 }) {
   const trigger = useRef<HTMLButtonElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -30,7 +34,7 @@ export function ReceiptPhotoViewer({
           setStatus("loading");
         }}
       >
-        Ver {photoIds.length === 1 ? "foto" : "fotos"} da conferência
+        Ver {photoIds.length === 1 ? "foto" : "fotos"} {label}
       </button>
       <dialog
         ref={dialog}
@@ -43,7 +47,7 @@ export function ReceiptPhotoViewer({
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h4 id={titleId} className="font-semibold">
-            Fotos da conferência
+            {title}
           </h4>
           <button
             type="button"
@@ -87,7 +91,7 @@ export function ReceiptPhotoViewer({
           <Image
             key={photoIds[selected]}
             src={`/dashboard/gestao/documento/${photoIds[selected]}`}
-            alt={`Foto ${selected + 1} da conferência do lote ${lotCode}`}
+            alt={`Foto ${selected + 1} ${label} do lote ${lotCode}`}
             width={640}
             height={480}
             loading="eager"

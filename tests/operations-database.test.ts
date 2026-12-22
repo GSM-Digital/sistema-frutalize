@@ -1147,6 +1147,202 @@ test("operations: migration replay, atomic business rules and authorization", as
   );
 
   await t.test(
+    "iniciar produção usa o peso da balança depois do descarte do preparo",
+    async () => {
+      await db.exec("reset role");
+      await db.query(
+        "update staff_members set onboarding_completed_at = now() where user_id = $1",
+        [admin],
+      );
+      await user(admin);
+      const pulpCategory = await scalar(
+        "select id from categories where name='Polpas prontas'",
+      );
+      const pulpProduct = await save("products", {
+        name: "Polpa maracujá regressão",
+        category_id: pulpCategory,
+        requires_expiry: true,
+        has_variants: true,
+      });
+      const pulpVariant = await save("variants", {
+        name: "Pacote 100 g",
+        product_id: pulpProduct,
+        sku: "PULP-MARACUJA-3KG",
+        unit_weight_kg: 0.1,
+      });
+      const columns = (
+        await scalar<{ columns: { id: string; stage: number }[] }>(
+          "select production_board_snapshot()",
+        )
+      ).columns;
+      const fruitStock = columns.find((column) => column.stage === 1)!;
+      const preparation = columns.find((column) => column.stage === 2)!;
+      const waiting = columns.find((column) => column.stage === 3)!;
+      const production = columns.find((column) => column.stage === 4)!;
+      const freezer = columns.find((column) => column.stage === 5)!;
+
+      const receiveKg = async (reference: string) => {
+        const receipt = await scalar<string>("select receive_delivery($1,$2)", [
+          randomUUID(),
+          JSON.stringify({
+            supplier_id: supplier,
+            reference,
+            received_at: new Date(Date.now() - 60000).toISOString(),
+            items: [
+              {
+                variant_id: variant,
+                location_id: location,
+                quantity: 5,
+                unit: "kg",
+                total_cost: 25,
+                expires_on: tomorrow,
+                expiry_source: "internal",
+                inspection_notes: "Cinco quilos de maracujá",
+              },
+            ],
+          }),
+        ]);
+        return scalar<string>("select id from lots where receipt_id=$1", [
+          receipt,
+        ]);
+      };
+      const prepareLot = async (lotId: string) => {
+        await db.query(
+          "select move_production_board_card($1,$2,$3,$4,5,null)",
+          [randomUUID(), lotId, fruitStock.id, preparation.id],
+        );
+        const card = (
+          await scalar<{
+            cards: { id: string; history_lot_id: string; stage: number }[];
+          }>("select production_board_snapshot()")
+        ).cards.find(
+          (entry) => entry.history_lot_id === lotId && entry.stage === 2,
+        )!;
+        const requestId = randomUUID();
+        await db.query(
+          "select move_production_board_card($1,$2,$3,$4,null,$5)",
+          [
+            requestId,
+            card.id,
+            preparation.id,
+            waiting.id,
+            JSON.stringify(await completionOutput(requestId, 3)),
+          ],
+        );
+        return (
+          await scalar<{
+            cards: {
+              id: string;
+              history_lot_id: string;
+              stage: number;
+              quantity: number;
+              unit: string;
+            }[];
+          }>("select production_board_snapshot()")
+        ).cards.find(
+          (entry) => entry.history_lot_id === lotId && entry.stage === 3,
+        )!;
+      };
+
+      const fullLot = await receiveKg("NF-MARACUJA-5KG");
+      const fullCard = await prepareLot(fullLot);
+      assert.equal(Number(fullCard.quantity), 3);
+      assert.equal(fullCard.unit, "kg");
+      await db.query("select move_production_board_card($1,$2,$3,$4,3,null)", [
+        randomUUID(),
+        fullCard.id,
+        waiting.id,
+        production.id,
+      ]);
+      const run = (
+        await scalar<{
+          cards: { id: string; history_lot_id: string; stage: number }[];
+        }>("select production_board_snapshot()")
+      ).cards.find(
+        (entry) => entry.history_lot_id === fullLot && entry.stage === 4,
+      )!;
+      assert.equal(
+        await scalar<number>("select quantity::float from lots where id=$1", [
+          fullLot,
+        ]),
+        0,
+      );
+      assert.equal(
+        await scalar<string>(
+          "select unit from production_inputs where production_run_id=$1",
+          [run.id],
+        ),
+        "kg",
+      );
+      assert.equal(
+        await scalar<number>(
+          "select quantity::float from production_inputs where production_run_id=$1",
+          [run.id],
+        ),
+        3,
+      );
+      await db.query("select move_production_board_card($1,$2,$3,$4,null,$5)", [
+        randomUUID(),
+        run.id,
+        production.id,
+        freezer.id,
+        JSON.stringify({
+          variant_id: pulpVariant,
+          location_id: location,
+          quantity_mode: "packages",
+          quantity: 20,
+        }),
+      ]);
+      assert.equal(
+        (
+          await scalar<{
+            cards: {
+              history_lot_id: string;
+              stage: number;
+              quantity: number;
+            }[];
+          }>("select production_board_snapshot()")
+        ).cards.find(
+          (entry) => entry.history_lot_id === fullLot && entry.stage === 5,
+        )?.quantity,
+        20,
+      );
+
+      const partialLot = await receiveKg("NF-MARACUJA-PARCIAL");
+      const partialCard = await prepareLot(partialLot);
+      await db.query(
+        "select move_production_board_card($1,$2,$3,$4,1.5,null)",
+        [randomUUID(), partialCard.id, waiting.id, production.id],
+      );
+      const remaining = (
+        await scalar<{
+          cards: {
+            id: string;
+            history_lot_id: string;
+            stage: number;
+            quantity: number;
+            unit: string;
+          }[];
+        }>("select production_board_snapshot()")
+      ).cards.find(
+        (entry) => entry.history_lot_id === partialLot && entry.stage === 3,
+      )!;
+      assert.equal(Number(remaining.quantity), 1.5);
+      assert.equal(remaining.unit, "kg");
+      await db.query(
+        "select move_production_board_card($1,$2,$3,$4,1.5,null)",
+        [randomUUID(), remaining.id, waiting.id, production.id],
+      );
+      assert.equal(
+        await scalar<number>("select quantity::float from lots where id=$1", [
+          partialLot,
+        ]),
+        0,
+      );
+    },
+  );
+
+  await t.test(
     "polpa sem prazo cadastrado usa 12 meses na validade do lote",
     async (fallbackTest) => {
       fallbackTest.after(async () => {

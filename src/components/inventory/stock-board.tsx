@@ -24,7 +24,10 @@ import {
   suggestedFrozenExpiry,
 } from "@/lib/inventory/shelf-life";
 import { businessDate } from "@/lib/inventory/validation";
-import { stockItemsNavigationLink } from "@/lib/navigation";
+import {
+  stockItemsNavigationLink,
+  stockPackagingNavigationLink,
+} from "@/lib/navigation";
 import styles from "./stock-board.module.css";
 
 type Choice = { id: string; name: string };
@@ -81,6 +84,7 @@ export function StockBoard({
   today,
   products,
   productsWithoutPackaging,
+  categoryHasPackaging,
   freezers,
   requestedOrder,
 }: {
@@ -88,6 +92,7 @@ export function StockBoard({
   today: string;
   products: PulpPackaging[];
   productsWithoutPackaging: (Choice & { has_variants: boolean })[];
+  categoryHasPackaging: boolean;
   freezers: Choice[];
   requestedOrder?: string;
 }) {
@@ -696,30 +701,36 @@ export function StockBoard({
               </div>
             ) : (
               <fieldset disabled={busy}>
-                {productsWithoutPackaging.length > 0 ? (
+                {!categoryHasPackaging ? (
+                  <div className="notice grid gap-2">
+                    <p>
+                      Cadastre a embalagem e o peso por pacote da categoria
+                      Polpas prontas.
+                    </p>
+                    <Link
+                      className="text-link"
+                      href={`${stockPackagingNavigationLink.href}?novo=1&ordem=${dialogMove.card.production_id}`}
+                      onClick={closeDialog}
+                    >
+                      Cadastrar embalagem da categoria
+                    </Link>
+                  </div>
+                ) : productsWithoutPackaging.length > 0 ? (
                   <div className="notice grid gap-2">
                     <p>
                       Cadastre a embalagem e o peso por pacote das polpas
                       abaixo.
                     </p>
-                    {productsWithoutPackaging.map(
-                      ({ id, name, has_variants }) => (
-                        <Link
-                          key={id}
-                          className="text-link"
-                          href={
-                            has_variants
-                              ? `/dashboard/cadastros/apresentacoes?novo=1&produto=${id}&ordem=${dialogMove.card.production_id}`
-                              : `${stockItemsNavigationLink.href}?editar=${id}&ordem=${dialogMove.card.production_id}`
-                          }
-                          onClick={closeDialog}
-                        >
-                          {has_variants
-                            ? `Cadastrar embalagem de ${name}`
-                            : `Ativar embalagens para ${name}`}
-                        </Link>
-                      ),
-                    )}
+                    {productsWithoutPackaging.map(({ id, name }) => (
+                      <Link
+                        key={id}
+                        className="text-link"
+                        href={`${stockPackagingNavigationLink.href}?novo=1&produto=${id}&ordem=${dialogMove.card.production_id}`}
+                        onClick={closeDialog}
+                      >
+                        {`Cadastrar embalagem de ${name}`}
+                      </Link>
+                    ))}
                   </div>
                 ) : !products.length ? (
                   <p className="notice">

@@ -4,8 +4,16 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
 import { removeSelectedLots } from "@/app/dashboard/inventory-actions";
+import {
+  LotFilterTrigger,
+  LotsColumnFilters,
+} from "@/components/inventory/lots-column-filters";
 import { quantity, shortDate } from "@/lib/inventory/format";
-import type { InventoryLot } from "@/lib/inventory/types";
+import {
+  parseLotColumnFilters,
+  type LotColumnFilters,
+} from "@/lib/inventory/lot-filters";
+import type { InventoryLot, SearchParams } from "@/lib/inventory/types";
 
 function LotBadge({ lot, today }: { lot: InventoryLot; today: string }) {
   if (lot.origin === "preparation" && lot.quantity > 0)
@@ -16,13 +24,28 @@ function LotBadge({ lot, today }: { lot: InventoryLot; today: string }) {
   return null;
 }
 
+function headerSort(
+  filters: LotColumnFilters,
+  prefix: "item" | "saldo" | "validade",
+) {
+  if (!filters.order.startsWith(prefix)) return undefined;
+  return filters.order.endsWith("desc") ? "descending" : "ascending";
+}
+
 export function LotsTable({
   lots,
+  sourceLots,
   today,
+  search,
+  filteredCount,
 }: {
   lots: InventoryLot[];
+  sourceLots: InventoryLot[];
   today: string;
+  search: SearchParams;
+  filteredCount: number;
 }) {
+  const filters = parseLotColumnFilters(search);
   const router = useRouter();
   const [selectionMode, setSelectionMode] = useState(false);
   const [expandedIds, setExpandedIds] = useState<string[]>(() =>
@@ -214,83 +237,101 @@ export function LotsTable({
           {message}
         </p>
       )}
-      <ul
-        className="lots-mobile-list"
-        aria-label="Lotes por item e local de armazenamento"
-      >
-        {lots.map((lot) => (
-          <li
-            className={`lot-mobile-card${expandedIds.includes(lot.id) ? " is-open" : ""}${selectionMode && selectedIds.includes(lot.id) ? " lot-selected" : ""}`}
-            key={lot.id}
-          >
-            <div className="lot-mobile-heading">
-              {selectionMode && (
-                <label className="lot-select-label">
-                  <input
-                    type="checkbox"
-                    checked={selectedIds.includes(lot.id)}
-                    onChange={() => toggle(lot.id)}
-                    disabled={busy || lot.quantity <= 0}
-                    aria-label={`Selecionar lote ${lot.code}`}
-                  />
-                </label>
-              )}
-              <button
-                type="button"
-                className="lot-mobile-toggle"
-                aria-expanded={expandedIds.includes(lot.id)}
-                aria-controls={`lot-details-${lot.id}`}
-                onClick={() => toggleDetails(lot.id)}
-              >
-                <span className="lot-mobile-identity">
-                  <span className="lot-mobile-title">{lot.product_name}</span>
-                  {!lot.is_default && (
-                    <span className="table-sub">
-                      {lot.variant_name} · {lot.sku}
-                    </span>
-                  )}
-                  <span className="table-sub font-mono">{lot.code}</span>
-                </span>
-                <span className="lot-mobile-chevron" aria-hidden="true" />
-              </button>
-              <Link
-                className="lot-mobile-action"
-                href={`/dashboard/lotes/${lot.id}`}
-                aria-label={`Consultar lote ${lot.code}`}
-              >
-                Abrir
-              </Link>
-            </div>
-            <div
-              className="lot-mobile-details-panel"
-              id={`lot-details-${lot.id}`}
-              aria-hidden={!expandedIds.includes(lot.id)}
+      <LotsColumnFilters
+        lots={sourceLots}
+        today={today}
+        search={search}
+        visibleCount={lots.length}
+        filteredCount={filteredCount}
+      />
+      {!lots.length && (
+        <div className="empty-state lot-filter-none lot-filter-none-mobile">
+          <h3>Nenhum lote com esses filtros</h3>
+          <p>
+            Remova um filtro ou limpe a seleção das colunas para ver a lista
+            completa.
+          </p>
+        </div>
+      )}
+      {lots.length > 0 && (
+        <ul
+          className="lots-mobile-list"
+          aria-label="Lotes por item e local de armazenamento"
+        >
+          {lots.map((lot) => (
+            <li
+              className={`lot-mobile-card${expandedIds.includes(lot.id) ? " is-open" : ""}${selectionMode && selectedIds.includes(lot.id) ? " lot-selected" : ""}`}
+              key={lot.id}
             >
-              <dl className="lot-mobile-details">
-                <div className="lot-mobile-location">
-                  <dt>Local</dt>
-                  <dd>{lot.location_name}</dd>
-                </div>
-                <div>
-                  <dt>Saldo</dt>
-                  <dd className="tabular-nums font-semibold">
-                    {quantity(lot.quantity, lot.unit)}
-                  </dd>
-                </div>
-                <div>
-                  <dt>Validade</dt>
-                  <dd>
-                    {lot.expires_on
-                      ? shortDate(lot.expires_on)
-                      : "Não se aplica"}
-                  </dd>
-                  <LotBadge lot={lot} today={today} />
-                </div>
-              </dl>
-            </div>
-          </li>
-        ))}
-      </ul>
+              <div className="lot-mobile-heading">
+                {selectionMode && (
+                  <label className="lot-select-label">
+                    <input
+                      type="checkbox"
+                      checked={selectedIds.includes(lot.id)}
+                      onChange={() => toggle(lot.id)}
+                      disabled={busy || lot.quantity <= 0}
+                      aria-label={`Selecionar lote ${lot.code}`}
+                    />
+                  </label>
+                )}
+                <button
+                  type="button"
+                  className="lot-mobile-toggle"
+                  aria-expanded={expandedIds.includes(lot.id)}
+                  aria-controls={`lot-details-${lot.id}`}
+                  onClick={() => toggleDetails(lot.id)}
+                >
+                  <span className="lot-mobile-identity">
+                    <span className="lot-mobile-title">{lot.product_name}</span>
+                    {!lot.is_default && (
+                      <span className="table-sub">
+                        {lot.variant_name} · {lot.sku}
+                      </span>
+                    )}
+                    <span className="table-sub font-mono">{lot.code}</span>
+                  </span>
+                  <span className="lot-mobile-chevron" aria-hidden="true" />
+                </button>
+                <Link
+                  className="lot-mobile-action"
+                  href={`/dashboard/lotes/${lot.id}`}
+                  aria-label={`Consultar lote ${lot.code}`}
+                >
+                  Abrir
+                </Link>
+              </div>
+              <div
+                className="lot-mobile-details-panel"
+                id={`lot-details-${lot.id}`}
+                aria-hidden={!expandedIds.includes(lot.id)}
+              >
+                <dl className="lot-mobile-details">
+                  <div className="lot-mobile-location">
+                    <dt>Local</dt>
+                    <dd>{lot.location_name}</dd>
+                  </div>
+                  <div>
+                    <dt>Saldo</dt>
+                    <dd className="tabular-nums font-semibold">
+                      {quantity(lot.quantity, lot.unit)}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Validade</dt>
+                    <dd>
+                      {lot.expires_on
+                        ? shortDate(lot.expires_on)
+                        : "Não se aplica"}
+                    </dd>
+                    <LotBadge lot={lot} today={today} />
+                  </div>
+                </dl>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
       <div
         className={`table-scroll lots-desktop-table${selectionMode ? " is-selecting" : ""}`}
       >
@@ -305,16 +346,60 @@ export function LotsTable({
                   <span className="sr-only">Selecionar</span>
                 </th>
               )}
-              <th>Item / lote</th>
-              <th>Local</th>
-              <th>Saldo</th>
-              <th>Validade</th>
+              <th aria-sort={headerSort(filters, "item") ?? "none"}>
+                <LotFilterTrigger
+                  column="item"
+                  label="Item / lote"
+                  active={filters.items.length > 0}
+                  sorted={filters.order.startsWith("item")}
+                  className="lot-header-trigger"
+                />
+              </th>
+              <th>
+                <LotFilterTrigger
+                  column="local"
+                  label="Local"
+                  active={filters.locations.length > 0}
+                  className="lot-header-trigger"
+                />
+              </th>
+              <th aria-sort={headerSort(filters, "saldo") ?? "none"}>
+                <LotFilterTrigger
+                  column="saldo"
+                  label="Saldo"
+                  active={Boolean(filters.balance)}
+                  sorted={filters.order.startsWith("saldo")}
+                  className="lot-header-trigger"
+                />
+              </th>
+              <th aria-sort={headerSort(filters, "validade") ?? "none"}>
+                <LotFilterTrigger
+                  column="validade"
+                  label="Validade"
+                  active={Boolean(filters.expiry)}
+                  sorted={filters.order.startsWith("validade")}
+                  className="lot-header-trigger"
+                />
+              </th>
               <th>
                 <span className="sr-only">Ações</span>
               </th>
             </tr>
           </thead>
           <tbody>
+            {!lots.length && (
+              <tr>
+                <td colSpan={selectionMode ? 6 : 5}>
+                  <div className="empty-state lot-filter-none">
+                    <h3>Nenhum lote com esses filtros</h3>
+                    <p>
+                      Remova um filtro no cabeçalho ou limpe a seleção para ver
+                      a lista completa.
+                    </p>
+                  </div>
+                </td>
+              </tr>
+            )}
             {lots.map((lot) => (
               <tr
                 key={lot.id}

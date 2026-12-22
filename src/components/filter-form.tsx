@@ -5,8 +5,33 @@ import { useRouter } from "next/navigation";
 
 const searchDelayMs = 350;
 
-function filterQuery(entries: Iterable<[string, FormDataEntryValue]>) {
-  const query = new URLSearchParams();
+function formFieldNames(form: HTMLFormElement | null) {
+  const names = new Set<string>();
+  for (const field of Array.from(form?.elements ?? [])) {
+    if (
+      (field instanceof HTMLInputElement ||
+        field instanceof HTMLSelectElement ||
+        field instanceof HTMLTextAreaElement) &&
+      field.name
+    )
+      names.add(field.name);
+  }
+  return names;
+}
+
+function preservedQuery(form: HTMLFormElement | null) {
+  const query = new URLSearchParams(window.location.search);
+  for (const name of formFieldNames(form)) query.delete(name);
+  query.delete("pagina");
+  return query;
+}
+
+function filterQuery(
+  entries: Iterable<[string, FormDataEntryValue]>,
+  preserved = new URLSearchParams(),
+) {
+  const query = new URLSearchParams(preserved);
+  for (const name of formFieldNamesFromEntries(entries)) query.delete(name);
   for (const [name, value] of entries) {
     if (typeof value !== "string") continue;
     const filter = name === "q" ? value.trim() : value;
@@ -14,6 +39,14 @@ function filterQuery(entries: Iterable<[string, FormDataEntryValue]>) {
   }
   query.sort();
   return query.toString();
+}
+
+function formFieldNamesFromEntries(
+  entries: Iterable<[string, FormDataEntryValue]>,
+) {
+  const names = new Set<string>();
+  for (const [name] of entries) names.add(name);
+  return names;
 }
 
 export function FilterForm({
@@ -56,7 +89,11 @@ export function FilterForm({
     lastApplied.current = { values: appliedValues, page };
     const applied = new URLSearchParams(appliedValues);
     // Preserve the input, including typing after this request started.
-    if (submitted === filterQuery(applied) && page === 1) return;
+    if (
+      submitted === filterQuery(applied, preservedQuery(form.current)) &&
+      page === 1
+    )
+      return;
 
     window.clearTimeout(timer.current);
     for (const field of Array.from(form.current?.elements ?? [])) {
@@ -80,7 +117,10 @@ export function FilterForm({
   function applyFilters() {
     window.clearTimeout(timer.current);
     if (!form.current) return;
-    const query = filterQuery(new FormData(form.current));
+    const query = filterQuery(
+      new FormData(form.current),
+      preservedQuery(form.current),
+    );
     submittedQuery.current = query;
     startTransition(() => {
       router.replace(query ? `${action}?${query}` : action, { scroll: false });

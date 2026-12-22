@@ -14,6 +14,13 @@ import {
   safeReturnPath,
   ValidationError,
 } from "../src/lib/inventory/validation";
+import {
+  addMonths,
+  frozenShelfLifeMonths,
+  resolvedShelfLifeMonths,
+  shelfLifeMonthsFromDays,
+  suggestedFrozenExpiry,
+} from "../src/lib/inventory/shelf-life";
 function data(values: Record<string, string>) {
   const form = new FormData();
   for (const [key, value] of Object.entries(values)) form.set(key, value);
@@ -54,6 +61,23 @@ test("operational day follows Brasília across the UTC day boundary", () => {
     "2026-10-19T22:30",
   );
   assert.equal(addDays("2026-12-31", 1), "2027-01-01");
+  assert.equal(addMonths("2026-01-31", 1), "2026-02-28");
+  assert.equal(addMonths("2024-01-31", 1), "2024-02-29");
+  assert.equal(addMonths("2026-12-22", 12), "2027-12-22");
+  assert.equal(shelfLifeMonthsFromDays(90), 3);
+  assert.equal(shelfLifeMonthsFromDays(365), 12);
+  assert.equal(frozenShelfLifeMonths({ frozen_shelf_life_days: 90 }), 3);
+  assert.equal(
+    frozenShelfLifeMonths({
+      frozen_shelf_life_months: 12,
+      frozen_shelf_life_days: 90,
+    }),
+    12,
+  );
+  assert.equal(resolvedShelfLifeMonths(null), 12);
+  assert.equal(resolvedShelfLifeMonths(6), 6);
+  assert.equal(suggestedFrozenExpiry("2026-12-22", null), "2027-12-22");
+  assert.equal(suggestedFrozenExpiry("2026-12-22", 6), "2027-06-22");
 });
 test("login return paths cannot redirect to another origin", () => {
   for (const value of [
@@ -88,6 +112,49 @@ test("catalog separates products from presentations and checks SKU/optional weig
     }),
   );
   assert.equal((product as { requires_expiry: boolean }).requires_expiry, true);
+  const pulp = catalogInput(
+    "products",
+    data({
+      name: "Polpa de morango",
+      category_id: randomUUID(),
+      requires_expiry: "true",
+      active: "true",
+      frozen_shelf_life_months: "12",
+    }),
+  );
+  assert.equal(
+    (pulp as { frozen_shelf_life_months: number }).frozen_shelf_life_months,
+    12,
+  );
+  assert.equal(
+    (
+      catalogInput(
+        "products",
+        data({
+          name: "Polpa de morango",
+          category_id: randomUUID(),
+          requires_expiry: "true",
+          active: "true",
+          frozen_shelf_life_months: "",
+        }),
+      ) as { frozen_shelf_life_months: number | null }
+    ).frozen_shelf_life_months,
+    null,
+  );
+  assert.throws(
+    () =>
+      catalogInput(
+        "products",
+        data({
+          name: "Polpa de morango",
+          category_id: randomUUID(),
+          requires_expiry: "true",
+          active: "true",
+          frozen_shelf_life_months: "0",
+        }),
+      ),
+    ValidationError,
+  );
   assert.throws(
     () =>
       catalogInput(
@@ -97,6 +164,32 @@ test("catalog separates products from presentations and checks SKU/optional weig
           product_id: randomUUID(),
           sku: "bad sku",
           unit_weight_kg: "0,5",
+        }),
+      ),
+    ValidationError,
+  );
+  const categoryPackaging = catalogInput(
+    "variants",
+    data({
+      name: "Pacote 100g",
+      category_id: randomUUID(),
+      sku: "PCT-100",
+      unit_weight_kg: "0,1",
+      active: "true",
+    }),
+  );
+  assert.equal(
+    (categoryPackaging as { product_id: string | null }).product_id,
+    null,
+  );
+  assert.throws(
+    () =>
+      catalogInput(
+        "variants",
+        data({
+          name: "Pacote 100g",
+          sku: "PCT-100",
+          active: "true",
         }),
       ),
     ValidationError,

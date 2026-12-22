@@ -133,7 +133,9 @@ export const saveCatalogSchema = z.object({
       z.string(),
       z.union([z.string(), z.number(), z.boolean(), z.null()]),
     )
-    .describe("Campos do cadastro, ex.: { name: 'Sítio X' }."),
+    .describe(
+      "Campos do cadastro, ex.: { name: 'Sítio X' }. Para polpas prontas, frozen_shelf_life_months é o prazo de validade da polpa congelada em meses; a sugestão é 12. A validade do lote é a data de produção mais esses meses. Em tamanhos e embalagens, informe product_id para vincular a um item ou category_id para vincular à categoria inteira.",
+    ),
   reason: z.string().trim().min(3).max(240),
 });
 export type SaveCatalogInput = z.infer<typeof saveCatalogSchema>;

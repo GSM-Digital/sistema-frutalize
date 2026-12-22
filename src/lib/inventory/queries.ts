@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { CatalogOptions, Database } from "./types";
 import { finishedPulpCategory } from "./catalog";
+import { frozenShelfLifeMonths } from "./shelf-life";
 
 // PostgREST caps response sizes. Paginate selectors too, avoiding silent loss
 // of catalog options after the first thousand records.
@@ -111,7 +112,9 @@ export async function stockBoardOptions(client: SupabaseClient<Database>) {
     ? await readAll((from, to) =>
         client
           .from("products")
-          .select("id, name, has_variants, frozen_shelf_life_days")
+          .select(
+            "id, name, has_variants, frozen_shelf_life_days, frozen_shelf_life_months",
+          )
           .in(
             "category_id",
             categories.map(({ id }) => id),
@@ -131,8 +134,9 @@ export async function stockBoardOptions(client: SupabaseClient<Database>) {
       name: `${variant.product_name} · ${variant.name}`,
       productId: variant.product_id,
       unitWeightKg: variant.unit_weight_kg,
-      shelfLifeDays:
-        productsById.get(variant.product_id)?.frozen_shelf_life_days ?? null,
+      shelfLifeMonths: frozenShelfLifeMonths(
+        productsById.get(variant.product_id) ?? {},
+      ),
     })),
     productsWithoutPackaging: pulpProducts.filter(
       (product) => !availableProductIds.has(product.id),

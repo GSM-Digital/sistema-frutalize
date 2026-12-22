@@ -38,6 +38,7 @@ export const knowledgeTopics = {
       "Saldos, perdas e validades atuais vêm somente das ferramentas de consulta do sistema, no momento da pergunta.",
       "Unidades aceitas: kg, g, l, un, pct, cx. Não existe a unidade 'saco': pergunte se é 1 un com peso líquido informado ou a quantidade em kg.",
       "No recebimento, a conferência (inspection_notes) é obrigatória e precisa vir do usuário. A validade não pode ser anterior à data do recebimento.",
+      "O prazo de validade da polpa congelada é cadastrado em meses no item de Polpas prontas. A sugestão é 12 meses. Se o item ainda não tiver prazo, o registro no freezer usa 12 meses. A validade de cada lote é a data do registro somada a esses meses e pode ser ajustada no lote.",
     ],
   },
   preparo_de_frutas: {

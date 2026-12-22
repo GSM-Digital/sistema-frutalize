@@ -64,9 +64,12 @@ export type Product = BaseCatalog & {
   requires_expiry: boolean;
   has_variants: boolean;
   frozen_shelf_life_days: number | null;
+  frozen_shelf_life_months: number | null;
 };
 export type Variant = BaseCatalog & {
-  product_id: string;
+  product_id: string | null;
+  category_id: string | null;
+  inherited_from_variant_id: string | null;
   sku: string;
   unit_weight_kg: number | null;
   is_default: boolean;
@@ -79,6 +82,7 @@ export type Supplier = BaseCatalog & {
 };
 export type Location = BaseCatalog & { description: string };
 export type InventoryVariant = Variant & {
+  product_id: string;
   product_name: string;
   requires_expiry: boolean;
   has_variants: boolean;

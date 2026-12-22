@@ -155,7 +155,15 @@ export function catalogInput(entity: CatalogEntity, data: FormData): Json {
     values.category_id = uuidField(data, "category_id");
     values.requires_expiry = data.get("requires_expiry") === "true";
     values.has_variants = data.get("has_variants") === "true";
-    if (data.has("frozen_shelf_life_days"))
+    if (data.has("frozen_shelf_life_months"))
+      values.frozen_shelf_life_months = positiveIntegerField(
+        data,
+        "frozen_shelf_life_months",
+        "Prazo de validade",
+        1200,
+        true,
+      );
+    else if (data.has("frozen_shelf_life_days"))
       values.frozen_shelf_life_days = positiveIntegerField(
         data,
         "frozen_shelf_life_days",
@@ -165,7 +173,19 @@ export function catalogInput(entity: CatalogEntity, data: FormData): Json {
       );
   }
   if (entity === "variants") {
-    values.product_id = uuidField(data, "product_id");
+    const categoryId = data.get("category_id");
+    const productId = data.get("product_id");
+    if (typeof categoryId === "string" && categoryId) {
+      values.category_id = uuidField(data, "category_id");
+      values.product_id = null;
+    } else if (typeof productId === "string" && productId) {
+      values.product_id = uuidField(data, "product_id");
+      values.category_id = null;
+    } else {
+      throw new ValidationError(
+        "Vincule a embalagem a uma categoria ou a um item.",
+      );
+    }
     const sku = textField(data, "sku", "SKU", 1, 40).toUpperCase();
     if (!/^[A-Z0-9][A-Z0-9._-]*$/.test(sku))
       throw new ValidationError(

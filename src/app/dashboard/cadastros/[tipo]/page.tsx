@@ -10,6 +10,10 @@ import {
 import { catalogOptions } from "@/lib/inventory/queries";
 import { isUuid, listParams } from "@/lib/inventory/validation";
 import { quantity } from "@/lib/inventory/format";
+import {
+  formatShelfLifeMonths,
+  frozenShelfLifeMonths,
+} from "@/lib/inventory/shelf-life";
 import type { CatalogRecord, SearchParams } from "@/lib/inventory/types";
 import { CatalogForm } from "@/components/inventory/forms";
 import { productionBoardArea } from "@/lib/navigation";
@@ -43,7 +47,9 @@ export default async function CatalogPage({
     .order("id")
     .range(from, to);
   if (config.entity === "variants")
-    query = query.eq("is_default" as never, false);
+    query = query
+      .eq("is_default" as never, false)
+      .is("inherited_from_variant_id" as never, null);
   if (q) query = query.ilike("name", pattern);
   const [result, optionsResult] = await Promise.all([
     query,
@@ -66,6 +72,8 @@ export default async function CatalogPage({
     if (selected.error) return <DataNotice />;
     if (!selected.data) notFound();
     record = selected.data as CatalogRecord;
+    if (config.entity === "variants" && record.inherited_from_variant_id)
+      notFound();
   }
   const showForm = search.novo === "1" || Boolean(record);
   const orderId =
@@ -217,11 +225,19 @@ export default async function CatalogPage({
                             {row.has_variants
                               ? " · tamanhos separados"
                               : " · entrada direta"}
+                            {(() => {
+                              const months = frozenShelfLifeMonths(row);
+                              return months
+                                ? ` · validade ${formatShelfLifeMonths(months)}`
+                                : "";
+                            })()}
                           </span>
                         </>
                       ) : config.entity === "variants" ? (
                         <>
-                          {nameFor("product_id", row.product_id)}
+                          {row.category_id
+                            ? `Categoria: ${nameFor("category_id", row.category_id)}`
+                            : `Item: ${nameFor("product_id", row.product_id)}`}
                           <span className="table-sub">
                             {typeof row.unit_weight_kg === "number"
                               ? `${quantity(row.unit_weight_kg, "kg")} por unidade`

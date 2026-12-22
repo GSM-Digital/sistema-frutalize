@@ -1209,25 +1209,31 @@ test("operations: migration replay, atomic business rules and authorization", as
         "select id from lots where receipt_id=$1",
         [fallbackReceipt],
       );
-      const step = (
+      const step = async (
         from: number,
         to: number,
         run: string | null = null,
         expected: number | null = null,
         output: object | null = null,
-      ) =>
-        scalar<string>(
+      ) => {
+        const id = randomUUID();
+        const payload =
+          from === 2 && to === 3 && output === null
+            ? await completionOutput(id, 1)
+            : output;
+        return scalar<string>(
           "select move_stock_board($1,$2,$3,$4::smallint,$5::smallint,$6,$7)",
           [
-            randomUUID(),
+            id,
             fallbackSource,
             run,
             from,
             to,
             expected,
-            output ? JSON.stringify(output) : null,
+            payload ? JSON.stringify(payload) : null,
           ],
         );
+      };
       await step(1, 2);
       await step(2, 3);
       const fallbackRun = await step(3, 4, null, 1);

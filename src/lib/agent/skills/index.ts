@@ -42,7 +42,7 @@ export const agentSkills = {
     steps: productionTerminalPaused
       ? [
           "Oriente o administrador a abrir Esteira de produção e usar Enviar para preparação no cartão da fruta.",
-          "Quando terminar, use Concluir preparo. O lote ficará em Aguardando produção.",
+          "Quando terminar, use Concluir preparo, informe o peso da balança e a foto. O lote inteiro daquela preparação ficará em Aguardando produção.",
           "O histórico do cartão registra o usuário e o tempo em cada etapa.",
         ]
       : [

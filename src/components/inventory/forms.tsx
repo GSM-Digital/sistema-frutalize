@@ -13,6 +13,10 @@ import {
 } from "@/app/dashboard/inventory-actions";
 import { money, quantityInWords } from "@/lib/inventory/format";
 import { finishedPulpCategory } from "@/lib/inventory/catalog";
+import {
+  defaultFrozenShelfLifeMonths,
+  frozenShelfLifeMonths,
+} from "@/lib/inventory/shelf-life";
 import { addDays } from "@/lib/inventory/validation";
 import { productionBoardArea } from "@/lib/navigation";
 import {
@@ -44,6 +48,7 @@ type FieldProps = {
   max?: string;
   rows?: number;
   inputMode?: "decimal" | "numeric" | "text" | "tel";
+  placeholder?: string;
 };
 function Field({
   label,
@@ -58,6 +63,7 @@ function Field({
   max,
   rows,
   inputMode,
+  placeholder,
 }: FieldProps) {
   const id = useId();
   const [fieldValue, setFieldValue] = useState(String(value));
@@ -93,6 +99,7 @@ function Field({
           maxLength={maxLength}
           max={max}
           inputMode={inputMode}
+          placeholder={placeholder}
         />
       )}{" "}
       {hint && <p id={`${id}-hint`}>{hint}</p>}
@@ -199,6 +206,9 @@ export function CatalogForm({
     id: string;
     formKey?: string;
   }>();
+  const [variantLink, setVariantLink] = useState<"category" | "product">(
+    record?.category_id ? "category" : "product",
+  );
   const selectedCategory =
     categorySelection?.formKey === state.successId && categorySelection
       ? categorySelection.id
@@ -217,6 +227,14 @@ export function CatalogForm({
             product.active,
         )
       : undefined;
+  const storedShelfLifeMonths = record ? frozenShelfLifeMonths(record) : null;
+  const shelfLifeValue =
+    state.values?.frozen_shelf_life_months ??
+    (storedShelfLifeMonths
+      ? String(storedShelfLifeMonths)
+      : isFinishedPulp
+        ? String(defaultFrozenShelfLifeMonths)
+        : "");
   const v = (key: string, fallback = "") =>
     state.values?.[key] ?? String(record?.[key] ?? fallback);
   const initialValues = record
@@ -227,8 +245,9 @@ export function CatalogForm({
           "category_id",
           "requires_expiry",
           "has_variants",
-          "frozen_shelf_life_days",
+          "frozen_shelf_life_months",
           "product_id",
+          "category_id",
           "sku",
           "unit_weight_kg",
           "cnpj",
@@ -236,7 +255,12 @@ export function CatalogForm({
           "contact_name",
           "address",
           "description",
-        ].map((key) => [key, String(record[key] ?? "")]),
+        ].map((key) => [
+          key,
+          key === "frozen_shelf_life_months"
+            ? shelfLifeValue
+            : String(record[key] ?? ""),
+        ]),
       )
     : undefined;
   return (
@@ -313,11 +337,13 @@ export function CatalogForm({
               </Field>
               {isFinishedPulp && (
                 <Field
-                  label="Prazo de validade da polpa congelada (dias)"
-                  name="frozen_shelf_life_days"
+                  key={`shelf-life-${selectedCategory ?? "none"}`}
+                  label="Prazo de validade da polpa congelada (meses)"
+                  name="frozen_shelf_life_months"
                   inputMode="numeric"
-                  maxLength={5}
-                  value={v("frozen_shelf_life_days")}
+                  maxLength={4}
+                  placeholder={String(defaultFrozenShelfLifeMonths)}
+                  value={shelfLifeValue}
                   hint="Informe o prazo validado para esta polpa. A validade de cada lote será calculada a partir do dia da produção."
                 />
               )}
@@ -326,21 +352,50 @@ export function CatalogForm({
           {entity === "variants" && (
             <>
               <Field
-                label="Produto principal"
-                name="product_id"
-                required
-                value={v("product_id", presetProduct)}
+                label="Vincular a"
+                name="link_scope"
+                value={variantLink}
+                onChange={(value) =>
+                  setVariantLink(value === "category" ? "category" : "product")
+                }
+                hint="Use a categoria quando a mesma embalagem vale para todos os itens, como Pacote 100 g nas polpas prontas."
               >
-                <option value="">Selecione</option>
-                {options.products
-                  .filter((p) => p.has_variants)
-                  .map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name}
-                      {!p.active ? " (arquivado)" : ""}
+                <option value="category">Categoria</option>
+                <option value="product">Item específico</option>
+              </Field>
+              {variantLink === "category" ? (
+                <Field
+                  label="Categoria"
+                  name="category_id"
+                  required
+                  value={v("category_id")}
+                >
+                  <option value="">Selecione</option>
+                  {options.categories.map((category) => (
+                    <option key={category.id} value={category.id}>
+                      {category.name}
+                      {!category.active ? " (arquivada)" : ""}
                     </option>
                   ))}
-              </Field>
+                </Field>
+              ) : (
+                <Field
+                  label="Produto principal"
+                  name="product_id"
+                  required
+                  value={v("product_id", presetProduct)}
+                >
+                  <option value="">Selecione</option>
+                  {options.products
+                    .filter((p) => p.has_variants)
+                    .map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}
+                        {!p.active ? " (arquivado)" : ""}
+                      </option>
+                    ))}
+                </Field>
+              )}
               <Field
                 label="SKU"
                 name="sku"

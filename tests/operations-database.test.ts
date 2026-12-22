@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { readFile, readdir } from "node:fs/promises";
 import test from "node:test";
 import { PGlite } from "@electric-sql/pglite";
+import { addMonths } from "../src/lib/inventory/shelf-life";
 import { addDays, businessDate } from "../src/lib/inventory/validation";
 
 test("operations: migration replay, atomic business rules and authorization", async (t) => {
@@ -87,6 +88,18 @@ test("operations: migration replay, atomic business rules and authorization", as
   type Snapshot = Record<string, Record<string, unknown>[]>;
   const snapshot = (module: string) =>
     scalar<Snapshot>("select operations_snapshot($1)", [module]);
+  const stagePhoto = async (requestId: string, photoId = randomUUID()) => {
+    const actor = await scalar<string>("select auth.uid()");
+    await db.query(
+      `insert into storage.objects(bucket_id,name,metadata) values ('frutalize-receipts',$1,'{"mimetype":"image/jpeg","size":128}')`,
+      [`quality/${actor}/${requestId}/${photoId}.jpg`],
+    );
+    return photoId;
+  };
+  const completionOutput = async (requestId: string, weight: number) => ({
+    prepared_weight_kg: weight,
+    photo_ids: [await stagePhoto(requestId)],
+  });
   const command = (
     module: string,
     action: string,
@@ -326,13 +339,15 @@ test("operations: migration replay, atomic business rules and authorization", as
         stage: number;
         quantity: number;
         history_lot_id: string;
+        input_weight_kg: number | null;
+        unit: string;
       };
       const board = () =>
         scalar<{
           cards: Card[];
           stats: { stage: number; samples: number; average_seconds: number }[];
         }>("select stock_board_snapshot()");
-      const move = (
+      const move = async (
         from: number,
         to: number,
         {
@@ -346,8 +361,22 @@ test("operations: migration replay, atomic business rules and authorization", as
           expected?: number | null;
           output?: object | null;
         } = {},
-      ) =>
-        scalar(
+      ) => {
+        const payload =
+          from === 2 && to === 3 && output === null
+            ? await completionOutput(
+                id,
+                Number(
+                  (await pipeline()).cards.find(
+                    (card) =>
+                      card.history_lot_id === source && card.stage === 2,
+                  )?.input_weight_kg ??
+                    (await raw())?.quantity ??
+                    1,
+                ),
+              )
+            : output;
+        return scalar(
           "select move_stock_board($1,$2,$3,$4::smallint,$5::smallint,$6,$7)",
           [
             id,
@@ -356,9 +385,10 @@ test("operations: migration replay, atomic business rules and authorization", as
             from,
             to,
             expected,
-            output && JSON.stringify(output),
+            payload && JSON.stringify(payload),
           ],
         );
+      };
       const raw = async () =>
         (await board()).cards.find(
           (card) => card.history_lot_id === source && card.stage <= 3,
@@ -401,9 +431,22 @@ test("operations: migration replay, atomic business rules and authorization", as
             (entry) => entry.history_lot_id === card,
           )?.id ??
           card;
+        const columns = (await pipeline()).columns;
+        const fromStage = columns.find((column) => column.id === from)?.stage;
+        const toStage = columns.find((column) => column.id === to)?.stage;
+        const current = (await pipeline()).cards.find(
+          (entry) => entry.id === actualCard,
+        );
+        const output =
+          fromStage === 2 && toStage === 3
+            ? await completionOutput(
+                id,
+                Number(current?.input_weight_kg ?? current?.quantity ?? 1),
+              )
+            : null;
         const result = await db.query(
-          "select move_production_board_card($1,$2,$3,$4,null,null)",
-          [id, actualCard, from, to],
+          "select move_production_board_card($1,$2,$3,$4,null,$5)",
+          [id, actualCard, from, to, output && JSON.stringify(output)],
         );
         transferredCards.set(id, actualCard);
         return result;
@@ -555,14 +598,17 @@ test("operations: migration replay, atomic business rules and authorization", as
         "select save_catalog('variants',$1,$2,'Peso da embalagem')",
         [pulpVariant, JSON.stringify({ unit_weight_kg: 0.1 })],
       );
-      await assert.rejects(
-        () => move(4, 5, { run, output }),
-        /data de validade aprovada/,
-      );
       await scalar("select save_catalog('products',$1,$2,'Prazo de teste')", [
         pulpProduct,
         JSON.stringify({ frozen_shelf_life_days: 90 }),
       ]);
+      assert.equal(
+        await scalar<number>(
+          "select frozen_shelf_life_months from products where id=$1",
+          [pulpProduct],
+        ),
+        3,
+      );
       await assert.rejects(
         () => move(4, 5, { run, output: { ...output, variant_id: variant } }),
         /Polpas prontas/,
@@ -603,7 +649,7 @@ test("operations: migration replay, atomic business rules and authorization", as
       assert.equal(storedPulp.weight, 100);
       assert.equal(
         storedPulp.expires_on,
-        addDays(storedPulp.manufactured_on, 90),
+        addMonths(storedPulp.manufactured_on, 3),
       );
       assert.equal(finalCard?.history_lot_id, source);
       assert.equal(
@@ -788,25 +834,31 @@ test("operations: migration replay, atomic business rules and authorization", as
         "select id from lots where receipt_id=$1",
         [overrideReceipt],
       );
-      const step = (
+      const step = async (
         from: number,
         to: number,
         run: string | null = null,
         expected: number | null = null,
         output: object | null = null,
-      ) =>
-        scalar<string>(
+      ) => {
+        const id = randomUUID();
+        const payload =
+          from === 2 && to === 3 && output === null
+            ? await completionOutput(id, 1)
+            : output;
+        return scalar<string>(
           "select move_stock_board($1,$2,$3,$4::smallint,$5::smallint,$6,$7)",
           [
-            randomUUID(),
+            id,
             overrideSource,
             run,
             from,
             to,
             expected,
-            output ? JSON.stringify(output) : null,
+            payload ? JSON.stringify(payload) : null,
           ],
         );
+      };
       await step(1, 2);
       await step(2, 3);
       assert.equal(
@@ -868,10 +920,21 @@ test("operations: migration replay, atomic business rules and authorization", as
         amount: number,
         requestId = randomUUID(),
       ) => {
-        await db.query(
-          "select move_production_board_card($1,$2,$3,$4,$5,null)",
-          [requestId, cardId, from, to, amount],
-        );
+        const columns = (await pipeline()).columns;
+        const fromStage = columns.find((column) => column.id === from)?.stage;
+        const toStage = columns.find((column) => column.id === to)?.stage;
+        const output =
+          fromStage === 2 && toStage === 3
+            ? await completionOutput(requestId, amount)
+            : null;
+        await db.query("select move_production_board_card($1,$2,$3,$4,$5,$6)", [
+          requestId,
+          cardId,
+          from,
+          to,
+          fromStage === 2 && toStage === 3 ? null : amount,
+          output && JSON.stringify(output),
+        ]);
         return requestId;
       };
       const firstMove = await partialMove(
@@ -968,6 +1031,226 @@ test("operations: migration replay, atomic business rules and authorization", as
         () => partialMove(fivePrepared.id, waiting.id, production.id, 3),
         /dentro do saldo/,
       );
+      assert.equal(
+        await scalar<string>(
+          "select unit from production_inputs where source_lot_id=$1",
+          [partialLot],
+        ),
+        "kg",
+      );
+    },
+  );
+
+  await t.test(
+    "completing preparation keeps the whole parcel, records scale weight and waste",
+    async () => {
+      await db.exec("reset role");
+      await db.query(
+        "update staff_members set onboarding_completed_at = now() where user_id = $1",
+        [admin],
+      );
+      await user(admin);
+      const receipt = await scalar<string>("select receive_delivery($1,$2)", [
+        randomUUID(),
+        JSON.stringify({
+          supplier_id: supplier,
+          reference: "NF-PREPARO-PESO",
+          received_at: new Date(Date.now() - 60000).toISOString(),
+          items: [
+            {
+              variant_id: variant,
+              location_id: location,
+              quantity: 8,
+              unit: "kg",
+              total_cost: 40,
+              expires_on: tomorrow,
+              expiry_source: "internal",
+              inspection_notes: "Oito quilos para preparo",
+            },
+          ],
+        }),
+      ]);
+      const lotId = await scalar<string>(
+        "select id from lots where receipt_id=$1",
+        [receipt],
+      );
+      const columns = (
+        await scalar<{ columns: { id: string; stage: number }[] }>(
+          "select production_board_snapshot()",
+        )
+      ).columns;
+      const preparation = columns.find((column) => column.stage === 2)!;
+      const waiting = columns.find((column) => column.stage === 3)!;
+      await db.query("select move_production_board_card($1,$2,$3,$4,8,null)", [
+        randomUUID(),
+        lotId,
+        columns.find((column) => column.stage === 1)!.id,
+        preparation.id,
+      ]);
+      const card = (
+        await scalar<{
+          cards: { id: string; history_lot_id: string; stage: number }[];
+        }>("select production_board_snapshot()")
+      ).cards.find(
+        (entry) => entry.history_lot_id === lotId && entry.stage === 2,
+      )!;
+      await assert.rejects(
+        () =>
+          db.query("select move_production_board_card($1,$2,$3,$4,4,null)", [
+            randomUUID(),
+            card.id,
+            preparation.id,
+            waiting.id,
+          ]),
+        /toda a quantidade|peso da balança/,
+      );
+      const requestId = randomUUID();
+      const output = await completionOutput(requestId, 6.5);
+      await db.query("select move_production_board_card($1,$2,$3,$4,null,$5)", [
+        requestId,
+        card.id,
+        preparation.id,
+        waiting.id,
+        JSON.stringify(output),
+      ]);
+      const prepared = (
+        await scalar<{
+          cards: {
+            history_lot_id: string;
+            stage: number;
+            quantity: number;
+            unit: string;
+            prepared_weight_kg: number | null;
+            waste_weight_kg: number | null;
+          }[];
+        }>("select production_board_snapshot()")
+      ).cards.find(
+        (entry) => entry.history_lot_id === lotId && entry.stage === 3,
+      )!;
+      assert.equal(Number(prepared.quantity), 6.5);
+      assert.equal(prepared.unit, "kg");
+      assert.equal(Number(prepared.prepared_weight_kg), 6.5);
+      assert.equal(Number(prepared.waste_weight_kg), 1.5);
+      assert.equal(
+        await scalar<number>("select quantity::float from lots where id=$1", [
+          lotId,
+        ]),
+        6.5,
+      );
+      assert.deepEqual(
+        await scalar<string[]>("select preparation_completion_photos($1)", [
+          lotId,
+        ]),
+        output.photo_ids,
+      );
+    },
+  );
+
+  await t.test(
+    "polpa sem prazo cadastrado usa 12 meses na validade do lote",
+    async (fallbackTest) => {
+      fallbackTest.after(async () => {
+        await db.exec("reset role");
+        await db.query(
+          "update staff_members set onboarding_completed_at = null where user_id = $1",
+          [admin],
+        );
+        await user(admin);
+      });
+      await db.exec("reset role");
+      await db.query(
+        "update staff_members set onboarding_completed_at = now() where user_id = $1",
+        [admin],
+      );
+      await user(admin);
+      const pulpCategory = await scalar(
+        "select id from categories where name='Polpas prontas'",
+      );
+      const fallbackProduct = await save("products", {
+        name: "Polpa sem prazo",
+        category_id: pulpCategory,
+        requires_expiry: true,
+        has_variants: true,
+      });
+      const fallbackVariant = await save("variants", {
+        name: "Pacote 100 g",
+        product_id: fallbackProduct,
+        sku: "PULP-FALLBACK-12",
+        unit_weight_kg: 0.1,
+      });
+      assert.equal(
+        await scalar<number | null>(
+          "select frozen_shelf_life_months from products where id=$1",
+          [fallbackProduct],
+        ),
+        null,
+      );
+      const fallbackReceipt = await scalar("select receive_delivery($1,$2)", [
+        randomUUID(),
+        JSON.stringify({
+          supplier_id: supplier,
+          reference: "NF-PRAZO-PADRAO",
+          received_at: new Date(Date.now() - 60000).toISOString(),
+          items: [
+            {
+              variant_id: variant,
+              location_id: location,
+              quantity: 1,
+              unit: "un",
+              total_cost: 4,
+              expires_on: tomorrow,
+              expiry_source: "supplier",
+              inspection_notes: "Conferência do prazo padrão",
+            },
+          ],
+        }),
+      ]);
+      const fallbackSource = await scalar(
+        "select id from lots where receipt_id=$1",
+        [fallbackReceipt],
+      );
+      const step = async (
+        from: number,
+        to: number,
+        run: string | null = null,
+        expected: number | null = null,
+        output: object | null = null,
+      ) => {
+        const id = randomUUID();
+        const payload =
+          from === 2 && to === 3 && output === null
+            ? await completionOutput(id, 1)
+            : output;
+        return scalar<string>(
+          "select move_stock_board($1,$2,$3,$4::smallint,$5::smallint,$6,$7)",
+          [
+            id,
+            fallbackSource,
+            run,
+            from,
+            to,
+            expected,
+            payload ? JSON.stringify(payload) : null,
+          ],
+        );
+      };
+      await step(1, 2);
+      await step(2, 3);
+      const fallbackRun = await step(3, 4, null, 1);
+      const fallbackLot = await step(4, 5, fallbackRun, null, {
+        variant_id: fallbackVariant,
+        location_id: location,
+        quantity_mode: "packages",
+        quantity: 8,
+      });
+      const stored = await scalar<{
+        manufactured_on: string;
+        expires_on: string;
+      }>(
+        "select jsonb_build_object('manufactured_on',manufactured_on,'expires_on',expires_on) from lots where id=$1",
+        [fallbackLot],
+      );
+      assert.equal(stored.expires_on, addMonths(stored.manufactured_on, 12));
     },
   );
 

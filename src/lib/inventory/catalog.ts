@@ -16,7 +16,7 @@ export const catalogs = {
     title: "Tamanhos e embalagens",
     singular: "variação",
     description:
-      "Use somente quando tamanhos ou embalagens precisam ter saldos separados, como polpa de 500 g e 1 kg.",
+      "Cadastre embalagens por categoria, como Pacote 100 g para todas as polpas prontas, ou vincule a um item específico quando o saldo precisar ser separado.",
   },
   fornecedores: {
     entity: "suppliers",

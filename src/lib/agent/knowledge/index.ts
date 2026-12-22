@@ -38,6 +38,7 @@ export const knowledgeTopics = {
       "Saldos, perdas e validades atuais vêm somente das ferramentas de consulta do sistema, no momento da pergunta.",
       "Unidades aceitas: kg, g, l, un, pct, cx. Não existe a unidade 'saco': pergunte se é 1 un com peso líquido informado ou a quantidade em kg.",
       "No recebimento, a conferência (inspection_notes) é obrigatória e precisa vir do usuário. A validade não pode ser anterior à data do recebimento.",
+      "O prazo de validade da polpa congelada é cadastrado em meses no item de Polpas prontas. A sugestão é 12 meses. Se o item ainda não tiver prazo, o registro no freezer usa 12 meses. A validade de cada lote é a data do registro somada a esses meses e pode ser ajustada no lote.",
     ],
   },
   preparo_de_frutas: {
@@ -45,8 +46,8 @@ export const knowledgeTopics = {
     source: "sistema-frutalize/docs/Preparo_de_Frutas.md",
     body: productionTerminalPaused
       ? [
-          "Na Esteira de produção, envie a fruta para Preparação e depois para Aguardando produção. As mudanças usam a sessão atual e aparecem no histórico do lote.",
-          "Iniciar a produção consome o saldo do lote. A conclusão registra a quantidade real de polpa pronta, a validade e o freezer.",
+          "Na Esteira de produção, envie a fruta para Preparação e depois conclua o preparo. A conclusão envia 100% da parcela, pede o peso da balança em kg e a foto, e o lote fica em Aguardando produção com esse peso líquido.",
+          "Iniciar a produção usa o peso preparado. A conclusão registra a quantidade de polpas prontas, a validade e o freezer.",
           "Técnica de preparo e parâmetros sanitários seguem os procedimentos aprovados da fábrica.",
         ]
       : [

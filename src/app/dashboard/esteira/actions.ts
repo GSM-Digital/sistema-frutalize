@@ -47,7 +47,37 @@ export async function moveProductionCard(
     return { error: "Confira o lote e a coluna de destino." };
 
   let output: Json = null;
-  if (form?.has("move_quantity")) {
+  if (form?.has("prepared_weight_kg")) {
+    try {
+      const prepared = decimalField(form, "prepared_weight_kg", 6);
+      const photoIds = String(form.get("photo_ids") ?? "")
+        .split(",")
+        .map((value) => value.trim())
+        .filter(Boolean);
+      if (
+        prepared === null ||
+        photoIds.length < 1 ||
+        photoIds.length > 10 ||
+        !photoIds.every(isUuid) ||
+        new Set(photoIds).size !== photoIds.length
+      )
+        throw new ValidationError(
+          "Informe o peso da balança e a foto do preparo concluído.",
+        );
+      input.expectedQuantity = null;
+      output = {
+        prepared_weight_kg: prepared,
+        photo_ids: photoIds,
+      };
+    } catch (error) {
+      return {
+        error:
+          error instanceof ValidationError
+            ? error.message
+            : "Confira o peso e a foto do preparo concluído.",
+      };
+    }
+  } else if (form?.has("move_quantity")) {
     try {
       const amount = decimalField(form, "move_quantity");
       if (amount === null || amount > 999999999)

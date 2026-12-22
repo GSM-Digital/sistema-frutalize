@@ -26,6 +26,9 @@ export type ProductionCard = {
   stage: StockStage;
   can_move: boolean;
   can_return: boolean;
+  input_weight_kg: number | null;
+  prepared_weight_kg: number | null;
+  waste_weight_kg: number | null;
 };
 
 export const customizableProductionStages = [2, 3, 4, 5] as const;
@@ -55,6 +58,10 @@ export type StockBoardEvent = {
   quantity: number | null;
   from_column_title: string | null;
   to_column_title: string | null;
+  prepared_weight_kg: number | null;
+  input_weight_kg: number | null;
+  waste_weight_kg: number | null;
+  photo_ids: string[];
 };
 
 export function stockStageDuration(seconds: number) {

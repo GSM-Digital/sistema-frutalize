@@ -45,8 +45,8 @@ export const knowledgeTopics = {
     source: "sistema-frutalize/docs/Preparo_de_Frutas.md",
     body: productionTerminalPaused
       ? [
-          "Na Esteira de produção, envie a fruta para Preparação e depois para Aguardando produção. As mudanças usam a sessão atual e aparecem no histórico do lote.",
-          "Iniciar a produção consome o saldo do lote. A conclusão registra a quantidade real de polpa pronta, a validade e o freezer.",
+          "Na Esteira de produção, envie a fruta para Preparação e depois conclua o preparo. A conclusão envia 100% da parcela, pede o peso da balança em kg e a foto, e o lote fica em Aguardando produção com esse peso líquido.",
+          "Iniciar a produção usa o peso preparado. A conclusão registra a quantidade de polpas prontas, a validade e o freezer.",
           "Técnica de preparo e parâmetros sanitários seguem os procedimentos aprovados da fábrica.",
         ]
       : [

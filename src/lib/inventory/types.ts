@@ -439,6 +439,10 @@ export type Database = {
           Args: { p_lot_id: string };
           Returns: string[];
         };
+        preparation_completion_photos: {
+          Args: { p_lot_id: string };
+          Returns: string[];
+        };
         move_stock: {
           Args: {
             p_request_id: string;

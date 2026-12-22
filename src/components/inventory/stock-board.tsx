@@ -7,7 +7,9 @@ import {
   saveProductionColumn,
 } from "@/app/dashboard/esteira/actions";
 import { Icon } from "@/components/inventory/icon";
+import { ReceiptPhoto } from "@/components/inventory/receipt-photo";
 import { quantity, shortDate } from "@/lib/inventory/format";
+import { estimatePreparationWaste } from "@/lib/inventory/preparation-weight";
 import {
   stockStageDuration,
   customizableProductionStages,
@@ -114,6 +116,9 @@ export function StockBoard({
   const [columnEditor, setColumnEditor] = useState<{
     column?: ProductionColumn;
   } | null>(null);
+  const [photoIds, setPhotoIds] = useState<string[]>([]);
+  const [photoUploading, setPhotoUploading] = useState(false);
+  const [preparedWeight, setPreparedWeight] = useState("");
   const [busy, startTransition] = useTransition();
   const inFlight = useRef(false);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -140,6 +145,9 @@ export function StockBoard({
     setPackagingId("");
     setColumnEditor(null);
     setMessage(null);
+    setPhotoIds([]);
+    setPhotoUploading(false);
+    setPreparedWeight("");
   }
 
   function run(
@@ -176,9 +184,11 @@ export function StockBoard({
             cardId: move.card.id,
             fromColumn: move.card.column_id,
             toColumn: move.target.id,
-            expectedQuantity: form?.has("move_quantity")
-              ? Number(String(form.get("move_quantity")).replace(",", "."))
-              : null,
+            expectedQuantity: form?.has("prepared_weight_kg")
+              ? null
+              : form?.has("move_quantity")
+                ? Number(String(form.get("move_quantity")).replace(",", "."))
+                : null,
           },
           form,
         ),
@@ -631,13 +641,30 @@ export function StockBoard({
                   ? "Registrar polpa pronta"
                   : dialogMove.target.stage === 4
                     ? "Iniciar produção"
-                    : `Enviar para ${dialogMove.target.title}`}
+                    : dialogMove.card.stage === 2 &&
+                        dialogMove.target.stage === 3
+                      ? "Concluir preparo"
+                      : `Enviar para ${dialogMove.target.title}`}
               </h2>
               <p className="muted">
                 {dialogMove.card.product_name} · {dialogMove.card.code}
               </p>
             </header>
-            {dialogMove.target.stage <= 4 ? (
+            {dialogMove.card.stage === 2 && dialogMove.target.stage === 3 ? (
+              <PreparationCompletionFields
+                card={dialogMove.card}
+                requestId={dialogMove.requestId ?? ""}
+                photoIds={photoIds}
+                photoUploading={photoUploading}
+                preparedWeight={preparedWeight}
+                busy={busy}
+                onPhotoChange={(ids, uploading) => {
+                  setPhotoIds(ids);
+                  setPhotoUploading(uploading);
+                }}
+                onWeightChange={setPreparedWeight}
+              />
+            ) : dialogMove.target.stage <= 4 ? (
               <div className="field">
                 <label htmlFor="board-move-quantity">
                   Quantidade a enviar ({dialogMove.card.unit})
@@ -850,6 +877,10 @@ export function StockBoard({
                 type="submit"
                 disabled={
                   busy ||
+                  photoUploading ||
+                  (dialogMove.card.stage === 2 &&
+                    dialogMove.target.stage === 3 &&
+                    (photoIds.length < 1 || !preparedWeight.trim())) ||
                   (dialogMove.target.stage === 5 &&
                     (!packaging?.unitWeightKg || !freezers.length))
                 }
@@ -860,12 +891,100 @@ export function StockBoard({
                     ? "Registrar no freezer"
                     : dialogMove.target.stage === 4
                       ? "Iniciar produção"
-                      : "Confirmar envio"}
+                      : dialogMove.card.stage === 2 &&
+                          dialogMove.target.stage === 3
+                        ? "Confirmar envio"
+                        : "Confirmar envio"}
               </button>
             </footer>
           </form>
         </dialog>
       )}
     </section>
+  );
+}
+
+function PreparationCompletionFields({
+  card,
+  requestId,
+  photoIds,
+  photoUploading,
+  preparedWeight,
+  busy,
+  onPhotoChange,
+  onWeightChange,
+}: {
+  card: ProductionCard;
+  requestId: string;
+  photoIds: string[];
+  photoUploading: boolean;
+  preparedWeight: string;
+  busy: boolean;
+  onPhotoChange: (photoIds: string[], uploading: boolean) => void;
+  onWeightChange: (value: string) => void;
+}) {
+  const parsed = Number(preparedWeight.replace(",", "."));
+  const summary = estimatePreparationWaste(
+    card.input_weight_kg,
+    Number.isFinite(parsed) && parsed > 0 ? parsed : null,
+  );
+  return (
+    <>
+      <div className="notice grid gap-1">
+        <strong>Lote a concluir</strong>
+        <p>
+          {card.product_name} · {card.code}
+        </p>
+        <p>
+          Quantidade: {quantity(card.quantity, card.unit)}. O preparo envia tudo
+          para Aguardando produção.
+        </p>
+        <p>
+          Peso de entrada:{" "}
+          {card.input_weight_kg === null
+            ? "não informado no recebimento"
+            : quantity(card.input_weight_kg, "kg")}
+        </p>
+      </div>
+      <div className="field">
+        <label htmlFor="board-prepared-weight">
+          Peso pós-preparo na balança (kg)
+        </label>
+        <input
+          id="board-prepared-weight"
+          name="prepared_weight_kg"
+          type="text"
+          inputMode="decimal"
+          required
+          value={preparedWeight}
+          disabled={busy}
+          onChange={(event) => onWeightChange(event.target.value)}
+        />
+      </div>
+      {summary && (
+        <p className="muted text-sm">
+          Entrada {quantity(summary.inputWeightKg, "kg")} · balança{" "}
+          {quantity(summary.preparedWeightKg, "kg")}
+          {summary.wasteWeightKg >= 0
+            ? ` · descarte estimado ${quantity(summary.wasteWeightKg, "kg")}`
+            : " · o peso informado passou o peso de entrada"}
+          {summary.yieldPercent !== null
+            ? ` · rendimento ${summary.yieldPercent}%`
+            : ""}
+          .
+        </p>
+      )}
+      <input type="hidden" name="photo_ids" value={photoIds.join(",")} />
+      {requestId && (
+        <ReceiptPhoto
+          requestId={requestId}
+          photoIds={photoIds}
+          uploading={photoUploading}
+          onChange={onPhotoChange}
+          label="Foto do preparo concluído *"
+          emptyHint="Registre a foto da preparação concluída antes de enviar."
+        />
+      )}
+    </>
   );
 }

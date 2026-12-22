@@ -6,51 +6,25 @@ import {
   removeReceiptPhoto,
   uploadReceiptPhoto,
 } from "@/app/dashboard/inventory-actions";
-import {
-  receiptPhotoMaxBytes,
-  receiptPhotoMaxCount,
-} from "@/lib/inventory/receipt-photo";
-
-async function preparePhoto(file: File) {
-  const source = URL.createObjectURL(file);
-  try {
-    const image = new window.Image();
-    image.src = source;
-    await image.decode();
-    const scale = Math.min(
-      1,
-      1920 / Math.max(image.naturalWidth, image.naturalHeight),
-    );
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
-    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
-    const context = canvas.getContext("2d", { alpha: false });
-    if (!context) throw new Error("Não foi possível preparar a foto.");
-    context.drawImage(image, 0, 0, canvas.width, canvas.height);
-    const blob = await new Promise<Blob | null>((resolve) =>
-      canvas.toBlob(resolve, "image/jpeg", 0.84),
-    );
-    if (!blob || blob.size > receiptPhotoMaxBytes)
-      throw new Error("A foto ficou muito grande. Escolha outra imagem.");
-    return blob;
-  } finally {
-    URL.revokeObjectURL(source);
-  }
-}
+import { PhotoCapture } from "@/components/inventory/photo-capture";
+import { preparePhoto } from "@/lib/inventory/prepare-photo";
+import { receiptPhotoMaxCount } from "@/lib/inventory/receipt-photo";
 
 export function ReceiptPhoto({
   requestId,
   photoIds,
   uploading,
   onChange,
+  label = "Fotos do item *",
+  emptyHint = "Adicione ao menos uma foto.",
 }: {
   requestId: string;
   photoIds: string[];
   uploading: boolean;
   onChange: (photoIds: string[], uploading: boolean) => void;
+  label?: string;
+  emptyHint?: string;
 }) {
-  const camera = useRef<HTMLInputElement>(null);
-  const gallery = useRef<HTMLInputElement>(null);
   const [previews, setPreviews] = useState<{ id: string; url: string }[]>([]);
   const previewsRef = useRef<{ id: string; url: string }[]>([]);
   const idsRef = useRef(photoIds);
@@ -67,9 +41,7 @@ export function ReceiptPhoto({
       );
   }, []);
 
-  async function selectPhoto(input: HTMLInputElement) {
-    const files = Array.from(input.files ?? []);
-    input.value = "";
+  async function selectPhoto(files: File[]) {
     if (!files.length || busyRef.current) return;
     if (idsRef.current.length + files.length > receiptPhotoMaxCount) {
       setError(`Use no máximo ${receiptPhotoMaxCount} fotos por item.`);
@@ -140,43 +112,16 @@ export function ReceiptPhoto({
     <div
       className="my-3 grid gap-2"
       role="group"
-      aria-label="Fotos da conferência"
+      aria-label={label.replace(" *", "")}
     >
-      <span className="field-label mb-0">Fotos do item *</span>
+      <span className="field-label mb-0">{label}</span>
       <div className="flex flex-wrap gap-2">
-        <button
-          type="button"
-          className="btn btn-secondary"
+        <PhotoCapture
           disabled={uploading || photoIds.length >= receiptPhotoMaxCount}
-          onClick={() => camera.current?.click()}
-        >
-          Tirar foto
-        </button>
-        <button
-          type="button"
-          className="btn btn-secondary"
-          disabled={uploading || photoIds.length >= receiptPhotoMaxCount}
-          onClick={() => gallery.current?.click()}
-        >
-          Escolher da galeria
-        </button>
+          multiple
+          onSelect={(files) => void selectPhoto(files)}
+        />
       </div>
-      <input
-        hidden
-        ref={camera}
-        type="file"
-        accept="image/*"
-        capture="environment"
-        onChange={(event) => void selectPhoto(event.currentTarget)}
-      />
-      <input
-        hidden
-        ref={gallery}
-        type="file"
-        accept="image/*"
-        multiple
-        onChange={(event) => void selectPhoto(event.currentTarget)}
-      />
       {previews.length > 0 && (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           {previews.map((preview, index) => (
@@ -186,7 +131,7 @@ export function ReceiptPhoto({
             >
               <Image
                 src={preview.url}
-                alt={`Foto ${index + 1} da conferência deste item`}
+                alt={`Foto ${index + 1}`}
                 width={240}
                 height={180}
                 className="h-32 w-full rounded-md object-cover"
@@ -210,7 +155,7 @@ export function ReceiptPhoto({
           ? "Processando fotos"
           : photoIds.length
             ? `${photoIds.length} ${photoIds.length === 1 ? "foto anexada" : "fotos anexadas"}. Você pode adicionar outras ou excluir uma foto.`
-            : "Adicione ao menos uma foto. Você pode selecionar várias da galeria."}
+            : emptyHint}
       </small>
       {error && (
         <small className="form-error" role="alert">

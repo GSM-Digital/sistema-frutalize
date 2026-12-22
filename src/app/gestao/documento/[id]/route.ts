@@ -31,7 +31,7 @@ export async function GET(
     headers: {
       "Content-Type": String(attachment.mime_type),
       "Content-Disposition": isQualityPhoto
-        ? 'inline; filename="foto-da-conferencia.jpg"'
+        ? `inline; filename="${typeof attachment.board_move_id === "string" ? "foto-do-preparo" : "foto-da-conferencia"}.jpg"`
         : 'attachment; filename="documento-frutalize"',
       "Cache-Control": "private, no-store",
       "X-Content-Type-Options": "nosniff",

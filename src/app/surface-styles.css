@@ -1248,9 +1248,13 @@ html:has(.report-dialog[open]) {
   .sidebar-controls-open {
     z-index: 65;
   }
-  .sidebar-controls-open .sidebar-toggle {
+  .sidebar-controls-open .sidebar-controls-row,
+  .sidebar-controls-open .sidebar-toggle,
+  .sidebar-controls-open .sidebar-menu-button {
     position: relative;
     z-index: 1;
+  }
+  .sidebar-controls-open .sidebar-menu-button {
     background: var(--surface);
   }
   .sidebar-account-backdrop {
@@ -1259,7 +1263,6 @@ html:has(.report-dialog[open]) {
     inset: 0;
     border: 0;
     cursor: default;
-    pointer-events: none;
     animation: reveal-overlay 180ms ease both;
   }
 }

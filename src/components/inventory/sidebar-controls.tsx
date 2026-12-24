@@ -1,21 +1,26 @@
 "use client";
 
 import { useOverlayFocus } from "@/components/use-overlay-focus";
+import {
+  applySidebarFooterAction,
+  sidebarCollapsedStorageKey,
+  sidebarMenuButtonVisible,
+  type SidebarFooterState,
+} from "@/lib/sidebar-footer";
 import { useEffect, useRef, useState } from "react";
 import { AccountMenu, type AccountMenuProfile } from "./account-menu";
-
-const storageKey = "frutalize-sidebar-collapsed";
 
 export function SidebarControls({ account }: { account: AccountMenuProfile }) {
   const [collapsed, setCollapsed] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const controls = useRef<HTMLDivElement>(null);
   const toggleButton = useRef<HTMLButtonElement>(null);
+  const menuButton = useRef<HTMLButtonElement>(null);
   useOverlayFocus(controls, menuOpen, false);
-  const hoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    const saved = window.localStorage.getItem(storageKey) === "true";
+    const saved =
+      window.localStorage.getItem(sidebarCollapsedStorageKey) === "true";
     document
       .querySelector(".app-shell")
       ?.classList.toggle("sidebar-collapsed", saved);
@@ -23,46 +28,56 @@ export function SidebarControls({ account }: { account: AccountMenuProfile }) {
     const desktop = window.matchMedia("(min-width: 1024px)");
     function closeOnMobile() {
       if (desktop.matches) return;
-      if (hoverTimer.current) clearTimeout(hoverTimer.current);
       setMenuOpen(false);
     }
     desktop.addEventListener("change", closeOnMobile);
     return () => {
       window.cancelAnimationFrame(frame);
       desktop.removeEventListener("change", closeOnMobile);
-      if (hoverTimer.current) clearTimeout(hoverTimer.current);
       document
         .querySelector(".app-shell")
         ?.classList.remove("sidebar-collapsed");
     };
   }, []);
 
-  function toggle() {
-    const next = !collapsed;
+  function persistCollapsed(next: boolean) {
     setCollapsed(next);
-    window.localStorage.setItem(storageKey, String(next));
+    window.localStorage.setItem(sidebarCollapsedStorageKey, String(next));
     document
       .querySelector(".app-shell")
       ?.classList.toggle("sidebar-collapsed", next);
   }
 
-  function startHover() {
-    if (menuOpen) return;
-    if (hoverTimer.current) clearTimeout(hoverTimer.current);
-    hoverTimer.current = setTimeout(() => setMenuOpen(true), 1000);
+  function currentState(): SidebarFooterState {
+    return { collapsed, menuOpen };
   }
 
-  function endHover() {
-    if (hoverTimer.current) clearTimeout(hoverTimer.current);
-    hoverTimer.current = null;
-    if (window.matchMedia("(min-width: 1024px)").matches) setMenuOpen(false);
+  function toggleSidebar() {
+    const next = applySidebarFooterAction(currentState(), {
+      type: "toggle-sidebar",
+    });
+    persistCollapsed(next.collapsed);
+    setMenuOpen(next.menuOpen);
+  }
+
+  function toggleMenu() {
+    const next = applySidebarFooterAction(currentState(), {
+      type: "toggle-menu",
+    });
+    setMenuOpen(next.menuOpen);
   }
 
   function dismissMenu(restoreFocus = false) {
-    endHover();
-    if (restoreFocus) toggleButton.current?.focus();
-    setMenuOpen(false);
+    const next = applySidebarFooterAction(currentState(), {
+      type: "close-menu",
+    });
+    setMenuOpen(next.menuOpen);
+    if (!restoreFocus) return;
+    if (sidebarMenuButtonVisible(collapsed)) menuButton.current?.focus();
+    else toggleButton.current?.focus();
   }
+
+  const menuButtonVisible = sidebarMenuButtonVisible(collapsed);
 
   return (
     <div
@@ -82,8 +97,6 @@ export function SidebarControls({ account }: { account: AccountMenuProfile }) {
         )
           dismissMenu();
       }}
-      onMouseEnter={startHover}
-      onMouseLeave={endHover}
     >
       {menuOpen && (
         <button
@@ -94,22 +107,31 @@ export function SidebarControls({ account }: { account: AccountMenuProfile }) {
           onClick={() => dismissMenu()}
         />
       )}
-      <button
-        ref={toggleButton}
-        type="button"
-        className="sidebar-toggle"
-        aria-label={
-          collapsed ? "Expandir menu lateral" : "Recolher menu lateral"
-        }
-        aria-expanded={!collapsed}
-        onClick={toggle}
-        onFocus={(event) => {
-          if (event.currentTarget.matches(":focus-visible")) setMenuOpen(true);
-        }}
-      >
-        <span aria-hidden="true">☰</span>
-        <span className="sidebar-toggle-label">Menu</span>
-      </button>
+      <div className="sidebar-controls-row">
+        <button
+          ref={toggleButton}
+          type="button"
+          className="sidebar-toggle"
+          aria-label={
+            collapsed ? "Expandir menu lateral" : "Recolher menu lateral"
+          }
+          aria-expanded={!collapsed}
+          onClick={toggleSidebar}
+        >
+          <span aria-hidden="true">☰</span>
+        </button>
+        <button
+          ref={menuButton}
+          type="button"
+          className="sidebar-menu-button"
+          hidden={!menuButtonVisible}
+          aria-expanded={menuOpen}
+          aria-haspopup="true"
+          onClick={toggleMenu}
+        >
+          Menu
+        </button>
+      </div>
       {menuOpen && (
         <div
           className="sidebar-account-menu"

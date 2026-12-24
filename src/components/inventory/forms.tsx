@@ -1,6 +1,7 @@
 "use client";
 import { useOverlayFocus } from "@/components/use-overlay-focus";
 import { EditForm } from "@/components/edit-form";
+import { InvoicePhoto } from "./invoice-photo";
 import { ReceiptPhoto } from "./receipt-photo";
 import { useActionState, useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
@@ -632,6 +633,9 @@ export function ReceiptForm({
   const manuallyEditedExpiry = useRef(new Set<string>());
   const [supplierId, setSupplierId] = useState("");
   const [reference, setReference] = useState("");
+  const [invoicePhotoId, setInvoicePhotoId] = useState("");
+  const [invoiceUploading, setInvoiceUploading] = useState(false);
+  const [pendingInvoiceNumber, setPendingInvoiceNumber] = useState("");
   const [receivedAt, setReceivedAt] = useState(now);
   const [currentTimestamp, setCurrentTimestamp] = useState(() =>
     new Date(`${now}:00-03:00`).valueOf(),
@@ -699,6 +703,9 @@ export function ReceiptForm({
       setItems([blankReceiptItem("item-1")]);
       setSupplierId("");
       setReference("");
+      setInvoicePhotoId("");
+      setInvoiceUploading(false);
+      setPendingInvoiceNumber("");
       setReceivedAt(now);
       setActiveStep(null);
       setExpandedItemKey("item-1");
@@ -731,7 +738,9 @@ export function ReceiptForm({
     reference.trim().length <= 80 &&
     /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(receivedAt) &&
     Number.isFinite(new Date(`${receivedAt}:00-03:00`).valueOf()) &&
-    new Date(`${receivedAt}:00-03:00`).valueOf() <= currentTimestamp;
+    new Date(`${receivedAt}:00-03:00`).valueOf() <= currentTimestamp &&
+    !invoiceUploading &&
+    !pendingInvoiceNumber;
   const itemComplete = (item: ReceiptDraft) => {
     const variant = receivable.find((option) => option.id === item.variant_id);
     const quantity = Number(item.quantity.trim().replace(",", "."));
@@ -912,6 +921,7 @@ export function ReceiptForm({
         <input type="hidden" name="request_id" value={operationId} />
         <input type="hidden" name="items" value={JSON.stringify(items)} />
         <input type="hidden" name="supplier_id" value={supplierId} />
+        <input type="hidden" name="invoice_photo_id" value={invoicePhotoId} />
         <section
           className={`receipt-step${activeStep === "delivery" ? " is-open" : ""}`}
         >
@@ -969,16 +979,44 @@ export function ReceiptForm({
                       </button>
                     </div>
                   </div>
-                  <Field
-                    label="Nota fiscal ou referência"
-                    name="reference"
-                    required
-                    maxLength={80}
-                    key={`reference-${operationId}`}
-                    value={v("reference")}
-                    onChange={setReference}
-                    hint="Pode ser o número da nota, recibo ou outra identificação da entrega."
-                  />
+                  <div className="field receipt-invoice-field">
+                    <label htmlFor="receipt-reference">
+                      Nota fiscal ou referência
+                      <span aria-hidden="true"> *</span>
+                    </label>
+                    <div className="receipt-invoice-row">
+                      <input
+                        id="receipt-reference"
+                        name="reference"
+                        required
+                        maxLength={80}
+                        value={reference}
+                        onChange={(event) => setReference(event.target.value)}
+                      />
+                      <InvoicePhoto
+                        key={operationId}
+                        requestId={operationId}
+                        photoId={invoicePhotoId}
+                        reference={reference}
+                        uploading={invoiceUploading}
+                        pendingNumber={pendingInvoiceNumber}
+                        onPhotoChange={(photoId, uploading) => {
+                          setInvoicePhotoId(photoId);
+                          setInvoiceUploading(uploading);
+                        }}
+                        onPendingNumber={setPendingInvoiceNumber}
+                        onConfirmNumber={(value) => {
+                          setReference(value);
+                          setPendingInvoiceNumber("");
+                        }}
+                      />
+                    </div>
+                    <p>
+                      Pode ser o número da nota, recibo ou outra identificação
+                      da entrega. Digite o número ou tire uma foto para a
+                      leitura automática.
+                    </p>
+                  </div>
                   <Field
                     label="Data e hora do recebimento"
                     name="received_at"
@@ -1650,7 +1688,6 @@ export function ReceiptForm({
                           <option key={variant.id} value={variant.id}>
                             {variant.product_name}
                             {variant.has_variants ? ` · ${variant.name}` : ""}
-                            {variant.requires_expiry ? " · exige validade" : ""}
                           </option>
                         ))
                       : suppliers.map((supplier) => (

@@ -1,6 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { requireStaff } from "@/lib/auth";
+import { extractInvoiceNumberFromImage } from "@/lib/inventory/extract-invoice-number";
 import { receiptPhotoMaxBytes } from "@/lib/inventory/receipt-photo";
 import {
   externalDestinations,
@@ -145,6 +146,84 @@ export async function uploadReceiptPhoto(data: FormData) {
     return { error: "Não foi possível enviar a foto. Tente novamente." };
 
   return { photoId };
+}
+
+async function readJpegPhoto(
+  file: FormDataEntryValue | null,
+): Promise<{ error: string } | { file: File }> {
+  if (
+    !(file instanceof File) ||
+    file.type !== "image/jpeg" ||
+    file.size < 4 ||
+    file.size > receiptPhotoMaxBytes
+  )
+    return { error: "Selecione uma foto válida para enviar." };
+
+  const header = new Uint8Array(await file.slice(0, 3).arrayBuffer());
+  if (header[0] !== 255 || header[1] !== 216 || header[2] !== 255)
+    return { error: "O arquivo não pôde ser lido como foto." };
+  return { file };
+}
+
+export async function uploadInvoicePhoto(
+  data: FormData,
+): Promise<{ error: string } | { photoId: string }> {
+  const { supabase, user } = await requireStaff();
+  const requestId = data.get("request_id");
+  const photo = await readJpegPhoto(data.get("photo"));
+  if ("error" in photo) return photo;
+  if (!isUuid(requestId))
+    return { error: "Selecione uma foto válida para enviar." };
+
+  const photoId = crypto.randomUUID();
+  const { error } = await supabase.storage
+    .from("frutalize-receipts")
+    .upload(
+      `invoice/${user.id}/${requestId.toLowerCase()}/${photoId}.jpg`,
+      photo.file,
+      {
+        contentType: "image/jpeg",
+        upsert: false,
+      },
+    );
+  if (error)
+    return { error: "Não foi possível enviar a foto. Tente novamente." };
+
+  return { photoId };
+}
+
+export async function removeInvoicePhoto(requestId: string, photoId: string) {
+  const { supabase, user } = await requireStaff();
+  if (!isUuid(requestId) || !isUuid(photoId))
+    return { error: "Foto inválida para exclusão." };
+  const path = `invoice/${user.id}/${requestId.toLowerCase()}/${photoId.toLowerCase()}.jpg`;
+  const { error } = await supabase.storage
+    .from("frutalize-receipts")
+    .remove([path]);
+  if (error)
+    return { error: "Não foi possível excluir a foto. Tente novamente." };
+  return {};
+}
+
+export async function extractInvoiceNumber(
+  data: FormData,
+): Promise<{ error: string } | { invoiceNumber: string }> {
+  await requireStaff();
+  const photo = await readJpegPhoto(data.get("photo"));
+  if ("error" in photo) return photo;
+  try {
+    const invoiceNumber = await extractInvoiceNumberFromImage(
+      new Uint8Array(await photo.file.arrayBuffer()),
+    );
+    return { invoiceNumber };
+  } catch (error) {
+    const message =
+      error instanceof Error &&
+      error.message === "A leitura automática da nota está indisponível."
+        ? error.message
+        : "Não foi possível ler o número da nota. Digite manualmente.";
+    return { error: message };
+  }
 }
 
 export async function removeReceiptPhoto(requestId: string, photoId: string) {

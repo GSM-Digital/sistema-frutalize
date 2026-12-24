@@ -5,6 +5,7 @@ export type Field = {
   name: string;
   label: string;
   type?: "text" | "number" | "date" | "datetime-local" | "checkbox" | "email";
+  format?: "money";
   source?: string;
   options?: readonly (readonly [string, string])[];
   optional?: boolean;
@@ -234,7 +235,7 @@ export const operationForms: Record<OperationsModule, OperationForm[]> = {
           ["receivable", "A receber"],
         ]),
         field("description", "Descrição"),
-        field("amount", "Valor (R$)", "number"),
+        { ...field("amount", "Valor (R$)", "number"), format: "money" },
         field("competence_on", "Competência", "date"),
         field("due_on", "Vencimento", "date"),
         choice(
@@ -257,7 +258,10 @@ export const operationForms: Record<OperationsModule, OperationForm[]> = {
       fields: [
         select("title_id", "Título", "titles"),
         select("account_id", "Conta", "accounts"),
-        field("amount", "Valor da baixa (R$)", "number"),
+        {
+          ...field("amount", "Valor da baixa (R$)", "number"),
+          format: "money",
+        },
         field("paid_on", "Pagamento", "date"),
         reason,
       ],
@@ -297,7 +301,7 @@ export const operationForms: Record<OperationsModule, OperationForm[]> = {
         select("variant_id", "Apresentação fabril", "variants"),
         field("name", "Nome comercial"),
         choice("unit", "Unidade de venda", unitOptions),
-        field("price", "Preço unitário (R$)", "number"),
+        { ...field("price", "Preço unitário (R$)", "number"), format: "money" },
         field("active", "Ativa", "checkbox"),
         reason,
       ],

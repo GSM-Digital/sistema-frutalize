@@ -1,4 +1,11 @@
 import {
+  cnpjChars,
+  formatPhone,
+  isValidCnpj,
+  isValidPhone,
+  parseMoney,
+} from "../formatters";
+import {
   units,
   type CatalogEntity,
   type Json,
@@ -61,6 +68,19 @@ export function decimalField(
     throw new ValidationError(
       "Quantidade ou valor fora do intervalo permitido.",
     );
+  return value;
+}
+export function moneyField(
+  data: FormData,
+  key: string,
+  allowZero = false,
+  optional = false,
+) {
+  const raw = textField(data, key, "Valor", optional ? 0 : 1, 24);
+  if (optional && !raw) return null;
+  const value = parseMoney(raw);
+  if (value === null || (allowZero ? value < 0 : value <= 0))
+    throw new ValidationError("Informe um valor em reais, como 1.234,56.");
   return value;
 }
 export function positiveIntegerField(
@@ -208,13 +228,14 @@ export function catalogInput(entity: CatalogEntity, data: FormData): Json {
   if (entity === "locations")
     values.description = textField(data, "description", "Descrição", 0, 240);
   if (entity === "suppliers") {
-    const cnpj = textField(data, "cnpj", "CNPJ", 0, 20)
-      .replace(/[.\s/-]/g, "")
-      .toUpperCase();
-    if (cnpj && !/^[A-Z0-9]{12}\d{2}$/.test(cnpj))
-      throw new ValidationError("Confira o formato do CNPJ (14 caracteres).");
+    const cnpj = cnpjChars(textField(data, "cnpj", "CNPJ", 0, 20));
+    if (cnpj && !isValidCnpj(cnpj))
+      throw new ValidationError("Confira o CNPJ informado.");
     values.cnpj = cnpj;
-    values.phone = textField(data, "phone", "Telefone", 0, 30);
+    const phone = textField(data, "phone", "Telefone", 0, 30);
+    if (phone && !isValidPhone(phone))
+      throw new ValidationError("Informe um telefone válido com DDD.");
+    values.phone = phone ? formatPhone(phone) : "";
     values.address = textField(data, "address", "Endereço", 0, 240);
     values.contact_name = textField(data, "contact_name", "Contato", 0, 120);
   }
@@ -325,7 +346,7 @@ export function receiptInput(data: FormData) {
       unit,
       quantity,
       net_weight_kg: decimalField(data, "net_weight_kg", 6, false, true),
-      total_cost: decimalField(data, "total_cost", 2, true)!,
+      total_cost: moneyField(data, "total_cost", true)!,
       inspection_notes: textField(
         data,
         "inspection_notes",
@@ -357,6 +378,24 @@ function objectUuid(value: Record<string, unknown>, key: string) {
   const id = value[key];
   if (!isUuid(id)) throw new ValidationError("Selecione uma opção válida.");
   return id;
+}
+
+function objectMoney(
+  value: Record<string, unknown>,
+  key: string,
+  allowZero = false,
+  optional = false,
+) {
+  const rawValue = value[key];
+  const raw =
+    typeof rawValue === "string" || typeof rawValue === "number"
+      ? String(rawValue).trim()
+      : "";
+  if (optional && !raw) return null;
+  const parsed = parseMoney(raw);
+  if (parsed === null || (allowZero ? parsed < 0 : parsed <= 0))
+    throw new ValidationError("Informe um valor em reais, como 1.234,56.");
+  return parsed;
 }
 
 function objectDecimal(
@@ -489,7 +528,7 @@ export function deliveryInput(data: FormData) {
       unit,
       quantity,
       net_weight_kg: objectDecimal(item, "net_weight_kg", 6, false, true),
-      total_cost: objectDecimal(item, "total_cost", 2, true)!,
+      total_cost: objectMoney(item, "total_cost", true)!,
       inspection_photo_ids: item.inspection_photo_ids,
       inspection_notes: objectText(
         item,

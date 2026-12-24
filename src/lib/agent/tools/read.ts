@@ -1,3 +1,4 @@
+import { formatCnpj } from "@/lib/formatters";
 import { AGENT_MAX_ROWS } from "../config";
 import { toolError, type AgentContext, type ToolResult } from "../context";
 
@@ -256,7 +257,12 @@ export async function buscarFornecedoresECatalogo(
   return {
     ok: true as const,
     data: {
-      fornecedores: suppliers.data ?? [],
+      fornecedores: (
+        (suppliers.data ?? []) as { id: string; name: string; cnpj: string }[]
+      ).map((row) => ({
+        ...row,
+        cnpj: row.cnpj ? formatCnpj(row.cnpj) : "",
+      })),
       itens: ((variants.data ?? []) as unknown as VariantRow[]).map((row) => ({
         variant_id: row.id,
         nome: row.is_default

@@ -4,6 +4,12 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient as createAdminClient } from "@supabase/supabase-js";
 import { requireStaff } from "@/lib/auth";
+import {
+  formatPhone,
+  isValidEmail,
+  isValidPhone,
+  normalizeEmail,
+} from "@/lib/formatters";
 import { isUuid } from "@/lib/inventory/validation";
 import { getAdminUsers } from "../users";
 
@@ -119,11 +125,8 @@ export async function setMemberActive(form: FormData) {
 
 export async function saveMemberEmail(form: FormData) {
   const id = await target(form);
-  const email = String(form.get("email") ?? "")
-    .trim()
-    .toLowerCase();
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254)
-    fail(id, "Informe um e-mail válido.");
+  const email = normalizeEmail(String(form.get("email") ?? ""));
+  if (!isValidEmail(email)) fail(id, "Informe um e-mail válido.");
   const provider = authAdmin();
   if (!provider)
     return fail(id, "A administração do login precisa ser configurada.");
@@ -136,9 +139,10 @@ export async function saveMemberEmail(form: FormData) {
 
 export async function saveMemberPhone(form: FormData) {
   const id = await target(form);
-  const phone = String(form.get("phone") ?? "").trim();
-  if (phone.length > 30 || !/^[+\d() .-]*$/.test(phone))
+  const phoneRaw = String(form.get("phone") ?? "").trim();
+  if (phoneRaw && !isValidPhone(phoneRaw))
     fail(id, "Confira o telefone informado.");
+  const phone = phoneRaw ? formatPhone(phoneRaw) : "";
   const provider = authAdmin();
   if (!provider)
     return fail(id, "A administração do login precisa ser configurada.");

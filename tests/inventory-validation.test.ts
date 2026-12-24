@@ -8,6 +8,7 @@ import {
   catalogInput,
   dateField,
   decimalField,
+  moneyField,
   listParams,
   operationalDateField,
   receiptInput,
@@ -218,6 +219,11 @@ test("receipt captures quantity, unit and weight independently without estimatin
   assert.equal(result.p_data.quantity, 3);
   assert.equal(result.p_data.net_weight_kg, 1.25);
   assert.equal(result.p_data.total_cost, 12.5);
+  assert.equal(
+    receiptInput(data({ ...values, total_cost: "1.234,56" })).p_data.total_cost,
+    1234.56,
+  );
+  assert.equal(moneyField(data({ v: "R$ 12,50" }), "v"), 12.5);
   assert.equal(result.p_data.expiry_source, "internal");
   assert.equal(
     receiptInput(data({ ...values, expiry_source: "supplier" })).p_data
@@ -235,6 +241,51 @@ test("receipt captures quantity, unit and weight independently without estimatin
   assert.equal(
     receiptInput(data({ ...values, expires_on: "" })).p_data.expiry_source,
     "not_applicable",
+  );
+});
+test("fornecedor grava CNPJ sem máscara e telefone formatado", () => {
+  const saved = catalogInput(
+    "suppliers",
+    data({
+      name: "Sítio das Frutas",
+      cnpj: "11.222.333/0001-81",
+      phone: "62999991234",
+      address: "Zona rural",
+      contact_name: "Ana",
+      active: "true",
+    }),
+  ) as { cnpj: string; phone: string };
+  assert.equal(saved.cnpj, "11222333000181");
+  assert.equal(saved.phone, "(62) 99999-1234");
+  assert.throws(
+    () =>
+      catalogInput(
+        "suppliers",
+        data({
+          name: "Sítio das Frutas",
+          cnpj: "01010293103129391301",
+          phone: "",
+          address: "",
+          contact_name: "",
+          active: "true",
+        }),
+      ),
+    ValidationError,
+  );
+  assert.throws(
+    () =>
+      catalogInput(
+        "suppliers",
+        data({
+          name: "Sítio das Frutas",
+          cnpj: "",
+          phone: "9999-1234",
+          address: "",
+          contact_name: "",
+          active: "true",
+        }),
+      ),
+    ValidationError,
   );
 });
 test("receipt payment defaults to paid and requires due date when unpaid", () => {

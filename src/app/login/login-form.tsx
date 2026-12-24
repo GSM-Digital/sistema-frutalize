@@ -5,6 +5,7 @@ import Script from "next/script";
 
 import { SecretVisibilityToggle } from "@/components/secret-visibility-toggle";
 import { SubmitButton } from "@/components/submit-button";
+import { isValidEmail, normalizeEmail } from "@/lib/formatters";
 import { login } from "./actions";
 
 type LoginFormProps = {
@@ -28,7 +29,7 @@ export function LoginForm({
   const [password, setPassword] = useState("");
   const [passwordVisible, setPasswordVisible] = useState(false);
   const [challengeUnlocked, setChallengeUnlocked] = useState(false);
-  const emailReady = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+  const emailReady = isValidEmail(email);
 
   return (
     <form action={login} className="mt-9 space-y-5">
@@ -50,10 +51,13 @@ export function LoginForm({
             setEmail(value);
             setPassword("");
             setPasswordVisible(false);
-            if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim())) {
+            if (isValidEmail(value)) {
               setChallengeUnlocked(true);
             }
           }}
+          onBlur={(event) =>
+            setEmail(normalizeEmail(event.currentTarget.value))
+          }
           required
         />
       </label>

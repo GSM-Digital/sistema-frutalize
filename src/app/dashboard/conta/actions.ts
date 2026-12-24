@@ -2,6 +2,12 @@
 
 import { redirect } from "next/navigation";
 import { requireStaff } from "@/lib/auth";
+import {
+  formatPhone,
+  isValidEmail,
+  isValidPhone,
+  normalizeEmail,
+} from "@/lib/formatters";
 
 const accountPath = "/dashboard/conta";
 const accountError = (message: string) =>
@@ -39,9 +45,10 @@ export async function saveAccountProfile(form: FormData) {
 
 export async function saveAccountPhone(form: FormData) {
   const { supabase } = await requireStaff();
-  const phone = String(form.get("phone") ?? "").trim();
-  if (phone.length > 30 || !/^[+\d() .-]*$/.test(phone))
+  const phoneRaw = String(form.get("phone") ?? "").trim();
+  if (phoneRaw && !isValidPhone(phoneRaw))
     accountError("Confira o telefone informado.");
+  const phone = phoneRaw ? formatPhone(phoneRaw) : "";
   const { error } = await supabase.auth.updateUser({ data: { phone } });
   if (error) accountError("Não foi possível salvar o telefone.");
   redirect(`${accountPath}?telefone=1`);
@@ -49,11 +56,8 @@ export async function saveAccountPhone(form: FormData) {
 
 export async function requestAccountEmailChange(form: FormData) {
   const { supabase, user } = await requireStaff();
-  const email = String(form.get("email") ?? "")
-    .trim()
-    .toLowerCase();
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254)
-    accountError("Informe um e-mail válido.");
+  const email = normalizeEmail(String(form.get("email") ?? ""));
+  if (!isValidEmail(email)) accountError("Informe um e-mail válido.");
   if (email === user.email?.toLowerCase())
     accountError("Esse já é o e-mail da conta.");
   const base = process.env.APP_ORIGIN;

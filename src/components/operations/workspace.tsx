@@ -18,6 +18,9 @@ import {
 } from "@/lib/operations/forms";
 import type { Json } from "@/lib/inventory/types";
 import type { OperationsModule } from "@/lib/operations/types";
+import { MaskedInput } from "@/components/masked-input";
+import { displayMoneyBr } from "@/lib/formatters";
+import { money } from "@/lib/inventory/format";
 import { FinanceOverview } from "@/components/operations/finance-overview";
 
 export type Row = Record<string, Json | undefined>;
@@ -51,7 +54,7 @@ function label(row: Row) {
       : row.quantity !== undefined
         ? ` · ${row.quantity} ${row.unit ?? ""}`
         : row.amount !== undefined
-          ? ` · R$ ${row.amount}`
+          ? ` · ${displayMoneyBr(row.amount as number | string)}`
           : "";
   return `${identity}${detail} · ${identifier(row).slice(0, 8)}`;
 }
@@ -127,13 +130,30 @@ function Fields({
                 }
                 className="ml-2 size-5"
               />
+            ) : field.format === "money" ? (
+              <MaskedInput
+                name={`${prefix}${field.name}`}
+                mask="money"
+                required={!field.optional}
+                placeholder="0,00"
+                className="w-full rounded-lg border border-line bg-surface p-3"
+                onValueChange={(value) => onValue?.(field.name, value)}
+              />
             ) : (
               <input
                 name={`${prefix}${field.name}`}
                 type={field.type === "number" ? "text" : (field.type ?? "text")}
-                inputMode={field.type === "number" ? "decimal" : undefined}
+                inputMode={
+                  field.type === "number"
+                    ? "decimal"
+                    : field.type === "email"
+                      ? "email"
+                      : undefined
+                }
+                autoComplete={field.type === "email" ? "email" : undefined}
+                autoCapitalize={field.type === "email" ? "none" : undefined}
                 required={!field.optional}
-                maxLength={2000}
+                maxLength={field.type === "email" ? 254 : 2000}
                 className="w-full rounded-lg border border-line bg-surface p-3"
               />
             )}
@@ -747,6 +767,19 @@ const translations: Record<string, string> = {
   missing_reading: "Sem leitura",
   resolved: "Resolvido",
 };
+const moneyColumns = new Set([
+  "amount",
+  "remaining_amount",
+  "recorded_balance",
+  "price",
+  "total_amount",
+  "unit_price",
+]);
+function displayMoney(value: Json | undefined) {
+  if (value === undefined || value === null || value === "") return "—";
+  const numeric = Number(value);
+  return Number.isFinite(numeric) ? money(numeric) : String(value);
+}
 function display(value: Json | undefined, snapshot: Snapshot): string {
   if (value === undefined || value === null || value === "") return "—";
   if (typeof value === "boolean") return value ? "Sim" : "Não";
@@ -979,7 +1012,11 @@ export function SnapshotTables({
                     {entries.map((row, index) => (
                       <tr key={identifier(row) || index}>
                         {definition.columns.map(([key]) => (
-                          <td key={key}>{display(row[key], snapshot)}</td>
+                          <td key={key}>
+                            {moneyColumns.has(key)
+                              ? displayMoney(row[key])
+                              : display(row[key], snapshot)}
+                          </td>
                         ))}
                         {list === "attachments" && (
                           <td className="table-actions">

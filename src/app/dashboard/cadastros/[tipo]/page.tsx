@@ -10,6 +10,7 @@ import {
 import { catalogOptions } from "@/lib/inventory/queries";
 import { isUuid, listParams } from "@/lib/inventory/validation";
 import { quantity } from "@/lib/inventory/format";
+import { displayCnpj, displayPhone } from "@/lib/formatters";
 import {
   formatShelfLifeMonths,
   frozenShelfLifeMonths,
@@ -246,9 +247,17 @@ export default async function CatalogPage({
                         </>
                       ) : config.entity === "suppliers" ? (
                         <>
-                          {String(row.cnpj || "CNPJ não informado")}
+                          {row.cnpj
+                            ? displayCnpj(String(row.cnpj))
+                            : "CNPJ não informado"}
                           <span className="table-sub">
-                            {String(row.contact_name || row.phone || "—")}
+                            {String(
+                              row.contact_name ||
+                                (row.phone
+                                  ? displayPhone(String(row.phone))
+                                  : "") ||
+                                "—",
+                            )}
                           </span>
                         </>
                       ) : (

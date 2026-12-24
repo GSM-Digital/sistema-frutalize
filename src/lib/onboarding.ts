@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { formatPhone, isPlausibleBirthDate, isValidPhone } from "./formatters";
 import { businessDate } from "./inventory/validation";
 
 export const invitePath = "/primeiro-acesso/convite";
@@ -35,7 +36,7 @@ export const onboardingQuestions = [
     field: "phone",
     label: "Telefone ou WhatsApp",
     prompt: "Qual telefone a equipe pode usar para falar com você?",
-    maxLength: 30,
+    maxLength: 15,
   },
   {
     field: "birth_date",
@@ -48,7 +49,7 @@ export const onboardingQuestions = [
 export const onboardingBirthDate = z.iso
   .date("Informe uma data de nascimento válida.")
   .refine(
-    (value) => !value.startsWith("0000-") && value <= businessDate(),
+    (value) => isPlausibleBirthDate(value, businessDate()),
     "Informe uma data de nascimento válida, até hoje.",
   );
 
@@ -59,10 +60,11 @@ const profileFields = {
     .string()
     .trim()
     .max(30)
-    .refine((value) => {
-      const digits = value.replace(/\D/g, "").length;
-      return /^[+\d() .-]+$/.test(value) && digits >= 8 && digits <= 15;
-    }, "Informe um telefone válido com DDD."),
+    .refine(
+      (value) => isValidPhone(value),
+      "Informe um telefone válido com DDD.",
+    )
+    .transform((value) => formatPhone(value)),
   birth_date: onboardingBirthDate,
 };
 

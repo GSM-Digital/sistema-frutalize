@@ -2,6 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Icon } from "@/components/inventory/icon";
 import { EditForm } from "@/components/edit-form";
+import { MaskedInput } from "@/components/masked-input";
+import { displayPhone, formatPhone } from "@/lib/formatters";
 import { SubmitButton } from "@/components/submit-button";
 import { getAdminUsers, getOnboardingDetails, roleName } from "../../users";
 import type { SearchParams } from "@/lib/inventory/types";
@@ -61,7 +63,7 @@ export default async function UserAccountPage({
           </div>
           <div>
             <dt>Telefone</dt>
-            <dd>{user.phone || "Não informado"}</dd>
+            <dd>{user.phone ? displayPhone(user.phone) : "Não informado"}</dd>
           </div>
           <div>
             <dt>Perfil</dt>
@@ -163,13 +165,16 @@ export default async function UserAccountPage({
               type="email"
               defaultValue={user.email ?? ""}
               maxLength={254}
+              autoComplete="email"
+              autoCapitalize="none"
+              spellCheck={false}
               required
             />
           </label>
         </EditForm>
         <EditForm
           key={user.phone}
-          initialValues={{ phone: user.phone }}
+          initialValues={{ phone: formatPhone(user.phone) }}
           action={saveMemberPhone}
           className="account-password-form account-section-divider"
           saveLabel="Salvar telefone"
@@ -177,12 +182,13 @@ export default async function UserAccountPage({
           <input type="hidden" name="user_id" value={user.id} />
           <label>
             Telefone
-            <input
+            <MaskedInput
               name="phone"
+              mask="phone"
               type="tel"
               defaultValue={user.phone}
-              maxLength={30}
               autoComplete="tel"
+              placeholder="(00) 00000-0000"
             />
           </label>
         </EditForm>

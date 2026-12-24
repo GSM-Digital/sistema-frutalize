@@ -381,7 +381,7 @@ export function LotsTable({
                   className="lot-header-trigger"
                 />
               </th>
-              <th>
+              <th className="table-actions">
                 <span className="sr-only">Ações</span>
               </th>
             </tr>
@@ -444,7 +444,7 @@ export function LotsTable({
                     <LotBadge lot={lot} today={today} />
                   </span>
                 </td>
-                <td>
+                <td className="table-actions">
                   <Link
                     className="text-link whitespace-nowrap"
                     href={`/dashboard/lotes/${lot.id}`}

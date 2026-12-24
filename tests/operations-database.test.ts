@@ -1965,20 +1965,106 @@ test("operations: migration replay, atomic business rules and authorization", as
 
   let account: string, title: string;
   await t.test(
+    "recebimento lança despesa paga ou conta em aberto sem duplicar o request_id",
+    async () => {
+      const finance = await snapshot("finance");
+      const autoTitle = finance.titles.find(
+        (row) => row.receipt_id === receiptId || row.source_id === receiptId,
+      );
+      assert.ok(autoTitle);
+      assert.equal(autoTitle.kind, "payable");
+      assert.equal(Number(autoTitle.amount), 100);
+      assert.equal(Number(autoTitle.remaining_amount), 0);
+      assert.equal(autoTitle.status, "paid");
+      assert.equal(autoTitle.invoice_reference, "NF-OPS");
+
+      const retryRequest = randomUUID();
+      const unpaidDue = addDays(today, 10);
+      const unpaidPayload = {
+        supplier_id: supplier,
+        reference: "NF-PRAZO",
+        received_at: new Date(Date.now() - 3600000).toISOString(),
+        items: [
+          {
+            variant_id: variant,
+            location_id: location,
+            quantity: 2,
+            unit: "un",
+            total_cost: 40,
+            expires_on: tomorrow,
+            expiry_source: "supplier",
+            inspection_notes: "Item a prazo",
+            paid: false,
+            due_on: unpaidDue,
+            payment_notes: "28 dias",
+          },
+          {
+            variant_id: variant,
+            location_id: location,
+            quantity: 1,
+            unit: "un",
+            total_cost: 15,
+            expires_on: tomorrow,
+            expiry_source: "supplier",
+            inspection_notes: "Item já pago",
+            paid: true,
+            paid_on: today,
+            payment_method: "Pix",
+          },
+        ],
+      };
+      const unpaidReceipt = await scalar<string>(
+        "select receive_delivery($1,$2)",
+        [retryRequest, JSON.stringify(unpaidPayload)],
+      );
+      assert.equal(
+        await scalar("select receive_delivery($1,$2)", [
+          retryRequest,
+          JSON.stringify(unpaidPayload),
+        ]),
+        unpaidReceipt,
+      );
+      assert.equal(
+        (await snapshot("finance")).titles.filter(
+          (row) => row.receipt_id === unpaidReceipt,
+        ).length,
+        2,
+      );
+      const unpaidTitle = (await snapshot("finance")).titles.find(
+        (row) => row.receipt_id === unpaidReceipt && Number(row.amount) === 40,
+      );
+      const paidTitle = (await snapshot("finance")).titles.find(
+        (row) => row.receipt_id === unpaidReceipt && Number(row.amount) === 15,
+      );
+      assert.equal(Number(unpaidTitle?.remaining_amount), 40);
+      assert.equal(unpaidTitle?.status, "open");
+      assert.equal(unpaidTitle?.due_on, unpaidDue);
+      assert.equal(Number(paidTitle?.remaining_amount), 0);
+      assert.equal(paidTitle?.payment_method, "Pix");
+
+      await assert.rejects(
+        db.query("select receive_delivery($1,$2)", [
+          randomUUID(),
+          JSON.stringify({
+            ...unpaidPayload,
+            reference: "NF-SEM-VENCIMENTO",
+            items: [
+              {
+                ...unpaidPayload.items[0],
+                due_on: "",
+              },
+            ],
+          }),
+        ]),
+        /vencimento/,
+      );
+    },
+  );
+
+  await t.test(
     "financial origin deduplication, partial payments, reconciliation and reversals",
     async () => {
       account = (await snapshot("finance")).accounts[0].id as string;
-      title = (
-        await command("finance", "title_create", {
-          kind: "payable",
-          description: "NF sintética",
-          amount: 100,
-          competence_on: today,
-          due_on: today,
-          source_type: "receipt",
-          source_id: receiptId,
-        })
-      ).id;
       await assert.rejects(
         command("finance", "title_create", {
           kind: "payable",
@@ -1991,16 +2077,34 @@ test("operations: migration replay, atomic business rules and authorization", as
         }),
         /Origem já vinculada/,
       );
+      title = (
+        await command("finance", "title_create", {
+          kind: "payable",
+          description: "NF sintética",
+          amount: 100,
+          competence_on: today,
+          due_on: today,
+        })
+      ).id;
+      const titleOutstanding = async () =>
+        Number(
+          (await snapshot("finance")).titles.find((row) => row.id === title)
+            ?.outstanding_amount,
+        );
+      const accountBalance = async () =>
+        Number(
+          (await snapshot("finance")).balances.find(
+            (row) => row.account_id === account || row.id === account,
+          )?.recorded_balance,
+        );
+      const balanceBefore = await accountBalance();
       const settlement = await command("finance", "settle", {
         title_id: title,
         account_id: account,
         amount: 40,
         paid_on: today,
       });
-      assert.equal(
-        Number((await snapshot("finance")).titles[0].outstanding_amount),
-        60,
-      );
+      assert.equal(await titleOutstanding(), 60);
       await assert.rejects(
         command("finance", "settle", {
           title_id: title,
@@ -2015,14 +2119,8 @@ test("operations: migration replay, atomic business rules and authorization", as
         external_reference: "EXTRATO-SINTETICO-1",
       });
       await command("finance", "reverse", { settlement_id: settlement.id });
-      assert.equal(
-        Number((await snapshot("finance")).titles[0].outstanding_amount),
-        100,
-      );
-      assert.equal(
-        Number((await snapshot("finance")).balances[0].recorded_balance),
-        0,
-      );
+      assert.equal(await titleOutstanding(), 100);
+      assert.equal(await accountBalance(), balanceBefore);
       await assert.rejects(
         command("finance", "reverse", { settlement_id: settlement.id }),
         /já estornada/,

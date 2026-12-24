@@ -30,6 +30,7 @@ import {
   isNavActive,
   mobileActiveIndex,
   mobileBarItems,
+  productionBoardArea,
   stockItemsNavigationLink,
   stockPackagingNavigationLink,
   stockProductsNavigationLink,
@@ -292,6 +293,7 @@ test("o menu lateral separa os atalhos gerais, operação, cadastros, suporte e 
 test("o menu lateral destaca o atalho correspondente à página", () => {
   const home = dashboardSidebarGroups[0].links[0];
   assert.equal(home.icon, "overview");
+  assert.equal(productionBoardArea.icon, "kanban");
   assert.equal(isNavActive("/dashboard", home.href), true);
   assert.equal(isNavActive("/dashboard/assistente", home.href), false);
   assert.equal(

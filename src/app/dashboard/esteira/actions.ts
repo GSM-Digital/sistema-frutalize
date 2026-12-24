@@ -12,7 +12,6 @@ import {
   ValidationError,
   uuidField,
 } from "@/lib/inventory/validation";
-import { customizableProductionStages } from "@/lib/inventory/stock-board";
 
 function movementResult(error: { code: string; message: string } | null) {
   if (error)
@@ -126,41 +125,4 @@ export async function moveProductionCard(
     p_output: output,
   });
   return movementResult(error);
-}
-
-export async function saveProductionColumn(
-  input:
-    | {
-        action: "add";
-        title: string;
-        stage: (typeof customizableProductionStages)[number];
-      }
-    | { action: "rename"; id: string; title: string }
-    | { action: "move"; id: string; target: string },
-) {
-  const access = await getAccess();
-  if (access.status !== "ready") return { error: "Acesso não autorizado." };
-  if (
-    (input.action !== "add" && !isUuid(input.id)) ||
-    (input.action === "move" && !isUuid(input.target)) ||
-    (input.action === "add" &&
-      !customizableProductionStages.includes(input.stage))
-  )
-    return { error: "Confira os dados da coluna." };
-
-  const { error } = await access.supabase.rpc("save_production_board_column", {
-    p_column_id: input.action === "add" ? null : input.id,
-    p_title: input.action === "move" ? null : input.title,
-    p_stage: input.action === "add" ? input.stage : null,
-    p_target_id: input.action === "move" ? input.target : null,
-  });
-  if (error)
-    return {
-      error:
-        error.code === "P0001"
-          ? error.message
-          : "Não foi possível salvar a coluna.",
-    };
-  revalidatePath("/dashboard/esteira");
-  return { error: null };
 }

@@ -218,15 +218,6 @@ export function CatalogForm({
       category.id === selectedCategory &&
       category.name.trim().toLowerCase() === finishedPulpCategory.toLowerCase(),
   );
-  const savedPackagedProduct =
-    productionOrder && entity === "products" && state.success
-      ? options.products.find(
-          (product) =>
-            product.id === state.catalogId &&
-            product.has_variants &&
-            product.active,
-        )
-      : undefined;
   const storedShelfLifeMonths = record ? frozenShelfLifeMonths(record) : null;
   const shelfLifeValue =
     state.values?.frozen_shelf_life_months ??
@@ -235,6 +226,13 @@ export function CatalogForm({
       : isFinishedPulp
         ? String(defaultFrozenShelfLifeMonths)
         : "");
+  const hasVariantsValue = isFinishedPulp
+    ? "true"
+    : (state.values?.has_variants ??
+      String(
+        record?.has_variants ??
+          (productionOrder && presetCategory ? "true" : "false"),
+      ));
   const v = (key: string, fallback = "") =>
     state.values?.[key] ?? String(record?.[key] ?? fallback);
   const initialValues = record
@@ -259,7 +257,9 @@ export function CatalogForm({
           key,
           key === "frozen_shelf_life_months"
             ? shelfLifeValue
-            : String(record[key] ?? ""),
+            : key === "has_variants"
+              ? hasVariantsValue
+              : String(record[key] ?? ""),
         ]),
       )
     : undefined;
@@ -270,7 +270,8 @@ export function CatalogForm({
       className="inventory-form"
       initialValues={initialValues}
       pending={pending}
-      saveLabel="Salvar cadastro"
+      alwaysShowSave
+      saveLabel={record ? "Salvar alterações" : "Salvar cadastro"}
       cancel={
         <Link href={cancelHref} className="btn btn-secondary">
           Fechar formulário
@@ -324,16 +325,24 @@ export function CatalogForm({
                 <option value="false">Não</option>
               </Field>
               <Field
+                key={`has-variants-${isFinishedPulp ? "pulp" : "item"}`}
                 label="Possui tamanhos ou embalagens separados?"
                 name="has_variants"
-                value={v(
-                  "has_variants",
-                  productionOrder && presetCategory ? "true" : "false",
-                )}
-                hint="Use Não para frutas, toucas, uniformes e itens recebidos diretamente. Use Sim quando cada tamanho ou embalagem precisa de saldo próprio, como polpa de 500 g e 1 kg."
+                value={hasVariantsValue}
+                hint={
+                  isFinishedPulp
+                    ? "Polpas prontas usam as embalagens da categoria, como Pacote 100 g. O saldo fica separado por embalagem."
+                    : "Use Não para frutas, toucas, uniformes e itens recebidos diretamente. Use Sim quando cada tamanho ou embalagem precisa de saldo próprio, como polpa de 500 g e 1 kg."
+                }
               >
-                <option value="false">Não, entrada direta</option>
-                <option value="true">Sim, controlar separadamente</option>
+                {isFinishedPulp ? (
+                  <option value="true">Sim, controlar separadamente</option>
+                ) : (
+                  <>
+                    <option value="false">Não, entrada direta</option>
+                    <option value="true">Sim, controlar separadamente</option>
+                  </>
+                )}
               </Field>
               {isFinishedPulp && (
                 <Field
@@ -469,22 +478,13 @@ export function CatalogForm({
       <Result state={state} />
       {productionOrder && state.success && (
         <div className="flex flex-wrap gap-2">
-          {savedPackagedProduct ? (
-            <Link
-              href={`/dashboard/cadastros/apresentacoes?novo=1&produto=${savedPackagedProduct.id}&ordem=${productionOrder}`}
-              className="btn btn-secondary"
-            >
-              Cadastrar tamanho ou embalagem
-            </Link>
-          ) : (
-            <Link
-              href={`${productionBoardArea.href}?finalizar=${productionOrder}`}
-              prefetch={false}
-              className="btn btn-secondary"
-            >
-              Voltar à finalização
-            </Link>
-          )}
+          <Link
+            href={`${productionBoardArea.href}?finalizar=${productionOrder}`}
+            prefetch={false}
+            className="btn btn-secondary"
+          >
+            Voltar à finalização
+          </Link>
         </div>
       )}
     </EditForm>

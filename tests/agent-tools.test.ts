@@ -151,6 +151,8 @@ test("the agent knows the authenticated user and forbids PIN and invented number
   assert.match(prompt, /Nunca peça, aceite ou repita PIN/);
   assert.match(prompt, /Nunca invente números/);
   assert.match(prompt, /Modo livre/);
+  assert.match(prompt, /criar_lancamento_financeiro direto/);
+  assert.match(prompt, /peça confirmação antes de gravar/);
   for (const id of agentSkillIds) assert.ok(readSkill(id).passos.length > 0);
   assert.match(prompt, /ler_skill/);
   assert.match(prompt, /receber-mercadoria/);
@@ -163,9 +165,12 @@ test("admin can use operational tools while other roles stay restricted", () => 
   assert.ok(admin.includes("consultar_cerebro"));
   assert.ok(admin.includes("ler_conhecimento"));
   assert.ok(admin.includes("receber_mercadoria"));
+  assert.ok(admin.includes("criar_lancamento_financeiro"));
+  assert.ok(admin.includes("listar_lancamentos_financeiros"));
   assert.ok(admin.includes("consultar_saldos_estoque"));
   const collaborator = allowedToolNames("collaborator", { writeEnabled: true });
   assert.ok(!collaborator.includes("receber_mercadoria"));
+  assert.ok(!collaborator.includes("criar_lancamento_financeiro"));
   assert.ok(!collaborator.includes("consultar_saldos_estoque"));
   assert.ok(!collaborator.includes("preparar_fruta"));
   assert.ok(!admin.includes("preparar_fruta"));

@@ -66,6 +66,7 @@ export const knowledgeTopics = {
       "Aplicação interna em Next.js e Supabase, com autenticação, papéis (administrador, gestor, colaborador), RLS, comandos transacionais e auditoria.",
       "O agente age em nome do usuário logado e herda exatamente as permissões dele. Toda ação do agente é registrada com canal 'agent' na auditoria e em agent_actions.",
       "Módulos financeiro e comercial existem no código, mas a validação contábil e as regras comerciais estão pendentes. Não trate esses módulos como em uso sem confirmação.",
+      "O administrador pode lançar contas e comprovantes pelo chat da Liza. Com dados essenciais claros o lançamento grava direto; com dúvida a Liza pede confirmação antes.",
     ],
   },
 } as const;

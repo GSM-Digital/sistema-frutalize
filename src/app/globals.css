@@ -5050,6 +5050,41 @@ tbody tr:hover {
   font: inherit;
   resize: vertical;
 }
+.finance-liza-suggestion {
+  display: grid;
+  gap: 0.55rem;
+  padding: 0.85rem;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  background: light-dark(#f7faf5, var(--dark-raised));
+}
+.finance-liza-suggestion dl {
+  display: grid;
+  gap: 0.45rem;
+  margin: 0;
+}
+.finance-liza-suggestion dt {
+  font-size: 0.75rem;
+  font-weight: 650;
+}
+.finance-liza-suggestion dd {
+  margin: 0.15rem 0 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.finance-liza-suggestion ul {
+  margin: 0;
+  padding-left: 1.1rem;
+  font-size: 0.8rem;
+}
+.finance-liza-alerts {
+  color: var(--danger, #9b2c2c);
+}
+.finance-toolbar .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
 .finance-assistant-answer {
   white-space: pre-wrap;
   padding: 0.9rem 1rem;

@@ -215,6 +215,7 @@ export async function sendAgentMessage(
   input: {
     messages: AgentWireMessage[];
     images?: readonly File[];
+    documents?: readonly File[];
     sessionId?: string | null;
     signal?: AbortSignal;
   },
@@ -222,19 +223,31 @@ export async function sendAgentMessage(
   fetchImpl: typeof fetch = fetch,
 ) {
   const payload = {
-    messages: input.messages.slice(input.images?.length ? -1 : -20),
+    messages: input.messages.slice(
+      input.images?.length || input.documents?.length ? -1 : -20,
+    ),
     sessionId: input.sessionId ?? null,
   };
   let body: BodyInit = JSON.stringify(payload);
   let headers: HeadersInit | undefined = { "Content-Type": "application/json" };
-  if (input.images?.length) {
+  if (input.images?.length || input.documents?.length) {
     const form = new FormData();
     form.set("conversation", JSON.stringify(payload));
-    for (const image of input.images)
+    for (const image of input.images ?? [])
       form.append(
         "image",
         image.slice(0, image.size, resolveType(image)),
         image.name,
+      );
+    for (const document of input.documents ?? [])
+      form.append(
+        "document",
+        document.slice(
+          0,
+          document.size,
+          resolveType(document) || document.type,
+        ),
+        document.name,
       );
     body = form;
     headers = undefined;

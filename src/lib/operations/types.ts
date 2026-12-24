@@ -207,4 +207,23 @@ export type OperationsDatabaseFunctions = {
     Returns: Json;
   };
   operations_snapshot: { Args: { p_module: string }; Returns: Json };
+  finance_register_attachment: {
+    Args: {
+      p_attachment_id: string;
+      p_object_name: string;
+      p_mime_type: string;
+      p_size_bytes: number;
+    };
+    Returns: string;
+  };
+  finance_agent_create_entry: { Args: { p_data: Json }; Returns: Json };
+  finance_agent_list_recent: {
+    Args: { p_limit?: number };
+    Returns: Json;
+  };
+  finance_agent_correct_entry: { Args: { p_data: Json }; Returns: Json };
+  finance_production_cost_facts: {
+    Args: Record<string, never>;
+    Returns: Json;
+  };
 };

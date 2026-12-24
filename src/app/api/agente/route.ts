@@ -27,6 +27,7 @@ import {
 } from "@/lib/agent/provider";
 import { personalProfileReply } from "@/lib/agent/personal-profile";
 import { ensureSession, saveMessage } from "@/lib/agent/sessions";
+import { storeFinanceAttachments } from "@/lib/agent/finance-attachments";
 import { agentName, buildSystemPrompt } from "@/lib/agent/system-prompt";
 import { buildAgentTools } from "@/lib/agent/tools";
 import type { Json } from "@/lib/inventory/types";
@@ -66,9 +67,10 @@ export async function POST(request: Request) {
     );
   }
 
-  const profileReply = input.images.length
-    ? null
-    : personalProfileReply(input.text, access.ownProfile);
+  const profileReply =
+    input.images.length || input.documents.length
+      ? null
+      : personalProfileReply(input.text, access.ownProfile);
   if (profileReply) {
     const sessionId = await ensureSession(access.ctx);
     await saveMessage(access.ctx, sessionId, "user", {
@@ -118,9 +120,24 @@ export async function POST(request: Request) {
       { error: "Não foi possível carregar o histórico." },
       { status: 503, headers: noStore },
     );
+  const stored =
+    ctx.member.role === "admin"
+      ? await storeFinanceAttachments(
+          ctx,
+          input.files.filter((file) =>
+            [
+              "image/jpeg",
+              "image/png",
+              "image/webp",
+              "application/pdf",
+            ].includes(file.type),
+          ),
+        )
+      : [];
   const { history, text } = prepareModelHistory(
     previous.data.reverse(),
-    input.text || "Descreva a imagem que enviei e diga como pode ajudar.",
+    input.text ||
+      "Descreva o comprovante que enviei e diga como pode ajudar no Financeiro.",
   );
   const imageParts = await Promise.all(
     input.images.map(async (file) => ({
@@ -129,18 +146,32 @@ export async function POST(request: Request) {
       mediaType: file.type,
     })),
   );
+  const documentParts = await Promise.all(
+    input.documents.map(async (file) => ({
+      type: "file" as const,
+      data: new Uint8Array(await file.arrayBuffer()),
+      mediaType: "application/pdf",
+      filename: file.name,
+    })),
+  );
+  const attachmentNote = stored.length
+    ? `Comprovantes armazenados (use estes attachment_ids ao lançar): ${stored
+        .map((file) => `${file.name}=${file.id}`)
+        .join("; ")}.`
+    : "";
   const currentMessage: ModelMessage = {
     role: "user",
     content: [
       {
         type: "text",
-        text,
+        text: [text, attachmentNote].filter(Boolean).join("\n\n"),
       },
       ...imageParts,
+      ...documentParts,
     ],
   };
-  const imageNote = input.images.length
-    ? `Imagens enviadas: ${input.images.map((file) => file.name.replace(/[\r\n]/g, " ").slice(0, 120)).join(", ")}.`
+  const imageNote = input.files.length
+    ? `Arquivos enviados: ${input.files.map((file) => file.name.replace(/[\r\n]/g, " ").slice(0, 120)).join(", ")}.`
     : "";
   await saveMessage(ctx, sessionId, "user", {
     text: [input.text, imageNote].filter(Boolean).join("\n\n"),

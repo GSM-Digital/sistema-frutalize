@@ -545,11 +545,18 @@ export function AssistantChat({
     followLatest.current = true;
     const files = attachments.map(({ file }) => file);
     const images = files.filter((file) => isAnalysisImage(resolveType(file)));
+    const documents = files.filter(
+      (file) => resolveType(file) === "application/pdf",
+    );
     const id = crypto.randomUUID();
     const user = buildUserMessage(
       id,
       draft,
-      files.filter((file) => !isAnalysisImage(resolveType(file))),
+      files.filter(
+        (file) =>
+          !isAnalysisImage(resolveType(file)) &&
+          resolveType(file) !== "application/pdf",
+      ),
     );
     const messages = [...history.current, user].slice(-20);
     setTurns((previous) => [
@@ -580,6 +587,7 @@ export function AssistantChat({
         {
           messages,
           images,
+          documents,
           sessionId: sessionId.current,
           signal: controller.signal,
         },
@@ -657,8 +665,13 @@ export function AssistantChat({
   const hasImages = attachments.some(({ file }) =>
     isAnalysisImage(resolveType(file)),
   );
+  const hasPdf = attachments.some(
+    ({ file }) => resolveType(file) === "application/pdf",
+  );
   const hasOtherFiles = attachments.some(
-    ({ file }) => !isAnalysisImage(resolveType(file)),
+    ({ file }) =>
+      !isAnalysisImage(resolveType(file)) &&
+      resolveType(file) !== "application/pdf",
   );
   const latestTurn = turns.at(-1);
   const awaitingReply =
@@ -1017,9 +1030,10 @@ export function AssistantChat({
                 tamanho.
               </p>
             )}
-            {hasImages && (
+            {(hasImages || hasPdf) && (
               <p className="muted text-xs">
-                As imagens serão analisadas quando você enviar a mensagem.
+                Fotos e PDFs de contas ou comprovantes serão lidos pela Liza
+                quando você enviar a mensagem.
               </p>
             )}
           </form>

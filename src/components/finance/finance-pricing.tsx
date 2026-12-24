@@ -8,9 +8,12 @@ import {
   savePulpPrice,
   type FinanceActionState,
 } from "@/app/dashboard/financeiro/actions";
+import { suggestCostSettings } from "@/app/dashboard/financeiro/suggest-costs";
+import { Icon } from "@/components/inventory/icon";
 import { MaskedInput } from "@/components/masked-input";
 import { money } from "@/lib/inventory/format";
 import { finishedPulpPackagingLabel } from "@/lib/inventory/finished-pulp";
+import type { CostSuggestion } from "@/lib/finance/cost-suggestion";
 import type {
   FinanceCostSettings,
   PulpPricingRow,
@@ -18,6 +21,85 @@ import type {
 
 function moneyDefault(value: number | null) {
   return value !== null ? value.toFixed(2).replace(".", ",") : "";
+}
+
+function numberDefault(value: number | null | undefined) {
+  return value !== null && value !== undefined ? String(value) : "";
+}
+
+type CostDraft = {
+  labor_hourly_cost: string;
+  monthly_salary: string;
+  hours_per_month: string;
+  minutes_per_pack: string;
+  packs_per_hour: string;
+  energy_hourly_cost: string;
+  monthly_energy: string;
+  monthly_fixed_costs: string;
+  monthly_pack_volume: string;
+};
+
+function draftFromSettings(
+  costSettings: FinanceCostSettings,
+  suggestedPackVolume: number,
+): CostDraft {
+  return {
+    labor_hourly_cost: moneyDefault(costSettings.laborHourlyCost),
+    monthly_salary: moneyDefault(costSettings.monthlySalary),
+    hours_per_month: numberDefault(costSettings.hoursPerMonth),
+    minutes_per_pack: numberDefault(costSettings.minutesPerPack),
+    packs_per_hour: numberDefault(costSettings.packsPerHour),
+    energy_hourly_cost: moneyDefault(costSettings.energyHourlyCost),
+    monthly_energy: moneyDefault(costSettings.monthlyEnergy),
+    monthly_fixed_costs: moneyDefault(costSettings.monthlyFixedCosts),
+    monthly_pack_volume: numberDefault(
+      costSettings.monthlyPackVolume ?? (suggestedPackVolume || null),
+    ),
+  };
+}
+
+function applySuggestion(
+  draft: CostDraft,
+  suggestion: CostSuggestion,
+): CostDraft {
+  return {
+    labor_hourly_cost:
+      suggestion.labor_hourly_cost !== null
+        ? moneyDefault(suggestion.labor_hourly_cost)
+        : draft.labor_hourly_cost,
+    monthly_salary:
+      suggestion.monthly_salary !== null
+        ? moneyDefault(suggestion.monthly_salary)
+        : draft.monthly_salary,
+    hours_per_month:
+      suggestion.hours_per_month !== null
+        ? numberDefault(suggestion.hours_per_month)
+        : draft.hours_per_month,
+    minutes_per_pack:
+      suggestion.minutes_per_pack !== null
+        ? numberDefault(suggestion.minutes_per_pack)
+        : draft.minutes_per_pack,
+    packs_per_hour:
+      suggestion.packs_per_hour !== null
+        ? numberDefault(suggestion.packs_per_hour)
+        : draft.packs_per_hour,
+    energy_hourly_cost:
+      suggestion.energy_hourly_cost !== null
+        ? moneyDefault(suggestion.energy_hourly_cost)
+        : draft.energy_hourly_cost,
+    monthly_energy:
+      suggestion.monthly_energy !== null
+        ? moneyDefault(suggestion.monthly_energy)
+        : draft.monthly_energy,
+    monthly_fixed_costs:
+      suggestion.monthly_fixed_costs !== null
+        ? moneyDefault(suggestion.monthly_fixed_costs)
+        : draft.monthly_fixed_costs,
+    monthly_pack_volume:
+      suggestion.monthly_pack_volume !== null
+        ? numberDefault(suggestion.monthly_pack_volume)
+        : draft.monthly_pack_volume,
+  };
 }
 
 export function FinancePricing({
@@ -34,6 +116,12 @@ export function FinancePricing({
   const router = useRouter();
   const [state, setState] = useState<FinanceActionState>({});
   const [pending, setPending] = useState(false);
+  const [suggesting, setSuggesting] = useState(false);
+  const [suggestion, setSuggestion] = useState<CostSuggestion | null>(null);
+  const [suggestionNote, setSuggestionNote] = useState("");
+  const [draft, setDraft] = useState(() =>
+    draftFromSettings(costSettings, suggestedPackVolume),
+  );
   const [saleOpen, setSaleOpen] = useState(false);
   const [variantId, setVariantId] = useState(pricing[0]?.variantId ?? "");
   const selected = useMemo(
@@ -62,6 +150,27 @@ export function FinancePricing({
     if (result?.success) setSaleOpen(false);
   }
 
+  async function suggest() {
+    if (suggesting || pending) return;
+    setSuggesting(true);
+    setState({});
+    const result = await suggestCostSettings();
+    setSuggesting(false);
+    if (result.error) {
+      setState({ error: result.error });
+      return;
+    }
+    if (result.suggestion) {
+      setSuggestion(result.suggestion);
+      setSuggestionNote(result.note ?? "");
+      setDraft((current) => applySuggestion(current, result.suggestion!));
+    }
+  }
+
+  function updateDraft(key: keyof CostDraft, value: string) {
+    setDraft((current) => ({ ...current, [key]: value }));
+  }
+
   return (
     <details className="panel finance-side-panel no-print">
       <summary className="finance-side-summary">Custo e Precificação</summary>
@@ -71,6 +180,54 @@ export function FinancePricing({
           com mão de obra, energia e o rateio dos custos fixos da fábrica. Os
           campos são opcionais e podem ficar zerados.
         </p>
+        <div className="finance-toolbar">
+          <button
+            type="button"
+            className="btn btn-secondary"
+            disabled={suggesting || pending}
+            onClick={() => void suggest()}
+          >
+            <Icon name="bot" size={18} />
+            {suggesting ? "Liza está sugerindo…" : "Sugerir com a Liza"}
+          </button>
+        </div>
+        {suggestion && (
+          <div className="finance-liza-suggestion" role="status">
+            <p>
+              <strong>Rascunho da Liza.</strong> Revise os campos e clique em
+              Salvar premissas para gravar.
+            </p>
+            {suggestionNote && <p className="muted">{suggestionNote}</p>}
+            <dl>
+              <div>
+                <dt>Mão de obra</dt>
+                <dd>{suggestion.labor_explanation}</dd>
+              </div>
+              <div>
+                <dt>Energia / máquinas</dt>
+                <dd>{suggestion.energy_explanation}</dd>
+              </div>
+              <div>
+                <dt>Custos fixos</dt>
+                <dd>{suggestion.fixed_explanation}</dd>
+              </div>
+            </dl>
+            {suggestion.gaps.length > 0 && (
+              <ul>
+                {suggestion.gaps.map((gap) => (
+                  <li key={gap}>{gap}</li>
+                ))}
+              </ul>
+            )}
+            {suggestion.alerts.length > 0 && (
+              <ul className="finance-liza-alerts">
+                {suggestion.alerts.map((alert) => (
+                  <li key={alert}>{alert}</li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
         <form
           action={async (form) => {
             await submit(saveCostSettings, form);
@@ -84,7 +241,10 @@ export function FinancePricing({
               <MaskedInput
                 name="labor_hourly_cost"
                 mask="money"
-                defaultValue={moneyDefault(costSettings.laborHourlyCost)}
+                value={draft.labor_hourly_cost}
+                onValueChange={(value) =>
+                  updateDraft("labor_hourly_cost", value)
+                }
               />
             </label>
             <label>
@@ -92,7 +252,8 @@ export function FinancePricing({
               <MaskedInput
                 name="monthly_salary"
                 mask="money"
-                defaultValue={moneyDefault(costSettings.monthlySalary)}
+                value={draft.monthly_salary}
+                onValueChange={(value) => updateDraft("monthly_salary", value)}
               />
             </label>
             <label>
@@ -100,7 +261,10 @@ export function FinancePricing({
               <input
                 name="hours_per_month"
                 inputMode="decimal"
-                defaultValue={costSettings.hoursPerMonth ?? ""}
+                value={draft.hours_per_month}
+                onChange={(event) =>
+                  updateDraft("hours_per_month", event.target.value)
+                }
               />
             </label>
             <label>
@@ -108,7 +272,10 @@ export function FinancePricing({
               <input
                 name="minutes_per_pack"
                 inputMode="decimal"
-                defaultValue={costSettings.minutesPerPack ?? ""}
+                value={draft.minutes_per_pack}
+                onChange={(event) =>
+                  updateDraft("minutes_per_pack", event.target.value)
+                }
               />
             </label>
             <label>
@@ -116,7 +283,10 @@ export function FinancePricing({
               <input
                 name="packs_per_hour"
                 inputMode="decimal"
-                defaultValue={costSettings.packsPerHour ?? ""}
+                value={draft.packs_per_hour}
+                onChange={(event) =>
+                  updateDraft("packs_per_hour", event.target.value)
+                }
               />
             </label>
           </fieldset>
@@ -127,7 +297,10 @@ export function FinancePricing({
               <MaskedInput
                 name="energy_hourly_cost"
                 mask="money"
-                defaultValue={moneyDefault(costSettings.energyHourlyCost)}
+                value={draft.energy_hourly_cost}
+                onValueChange={(value) =>
+                  updateDraft("energy_hourly_cost", value)
+                }
               />
             </label>
             <label>
@@ -135,7 +308,8 @@ export function FinancePricing({
               <MaskedInput
                 name="monthly_energy"
                 mask="money"
-                defaultValue={moneyDefault(costSettings.monthlyEnergy)}
+                value={draft.monthly_energy}
+                onValueChange={(value) => updateDraft("monthly_energy", value)}
               />
             </label>
           </fieldset>
@@ -146,7 +320,10 @@ export function FinancePricing({
               <MaskedInput
                 name="monthly_fixed_costs"
                 mask="money"
-                defaultValue={moneyDefault(costSettings.monthlyFixedCosts)}
+                value={draft.monthly_fixed_costs}
+                onValueChange={(value) =>
+                  updateDraft("monthly_fixed_costs", value)
+                }
               />
             </label>
             <label>
@@ -154,8 +331,9 @@ export function FinancePricing({
               <input
                 name="monthly_pack_volume"
                 inputMode="decimal"
-                defaultValue={
-                  costSettings.monthlyPackVolume ?? (suggestedPackVolume || "")
+                value={draft.monthly_pack_volume}
+                onChange={(event) =>
+                  updateDraft("monthly_pack_volume", event.target.value)
                 }
               />
             </label>

@@ -172,9 +172,25 @@ export async function stockBoardOptions(client: SupabaseClient<Database>) {
           .range(from, to),
       )
     : [];
+  const categoryPackaging = categories.length
+    ? await readAll((from, to) =>
+        client
+          .from("item_variants")
+          .select("id")
+          .in(
+            "category_id",
+            categories.map(({ id }) => id),
+          )
+          .eq("active", true)
+          .is("product_id", null)
+          .order("id")
+          .range(from, to),
+      )
+    : [];
   const productsById = new Map(
     pulpProducts.map((product) => [product.id, product]),
   );
+  const categoryHasPackaging = categoryPackaging.length > 0;
   return {
     products: variants.map((variant) => ({
       id: variant.id,
@@ -185,9 +201,10 @@ export async function stockBoardOptions(client: SupabaseClient<Database>) {
         productsById.get(variant.product_id) ?? {},
       ),
     })),
-    productsWithoutPackaging: pulpProducts.filter(
-      (product) => !availableProductIds.has(product.id),
-    ),
+    productsWithoutPackaging: categoryHasPackaging
+      ? []
+      : pulpProducts.filter((product) => !availableProductIds.has(product.id)),
+    categoryHasPackaging,
     freezers,
     productInputs: summarizeProductionInputs(recipes, lots, inputVariants),
   };

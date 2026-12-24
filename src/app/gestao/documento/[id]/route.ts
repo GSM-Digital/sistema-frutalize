@@ -11,12 +11,22 @@ export async function GET(
   const access = await getAccess();
   if (!isUuid(id) || access.status !== "ready")
     return new NextResponse("Acesso negado.", { status: 403 });
-  const { data, error } = await access.supabase.rpc("operations_snapshot", {
-    p_module: "receiving",
-  });
-  const snapshot = data as { attachments?: Record<string, Json>[] };
-  const attachment = snapshot?.attachments?.find((row) => row.id === id);
-  if (error || !attachment || typeof attachment.object_name !== "string")
+  const [receiving, finance] = await Promise.all([
+    access.supabase.rpc("operations_snapshot", { p_module: "receiving" }),
+    access.supabase.rpc("operations_snapshot", { p_module: "finance" }),
+  ]);
+  const attachments = [
+    ...(((receiving.data as { attachments?: Record<string, Json>[] } | null)
+      ?.attachments ?? []) as Record<string, Json>[]),
+    ...(((finance.data as { attachments?: Record<string, Json>[] } | null)
+      ?.attachments ?? []) as Record<string, Json>[]),
+  ];
+  const attachment = attachments.find((row) => row.id === id);
+  if (
+    (receiving.error && finance.error) ||
+    !attachment ||
+    typeof attachment.object_name !== "string"
+  )
     return new NextResponse("Documento indisponível.", { status: 404 });
   const isInvoicePhoto =
     attachment.kind === "invoice" ||

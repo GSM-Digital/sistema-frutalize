@@ -18,6 +18,7 @@ import {
 } from "@/lib/operations/forms";
 import type { Json } from "@/lib/inventory/types";
 import type { OperationsModule } from "@/lib/operations/types";
+import { FinanceOverview } from "@/components/operations/finance-overview";
 
 export type Row = Record<string, Json | undefined>;
 export type Snapshot = Record<string, Json | undefined>;
@@ -966,8 +967,12 @@ export function SnapshotTables({
                       {definition.columns.map(([key, title]) => (
                         <th key={key}>{title}</th>
                       ))}
-                      {list === "attachments" && <th>Documento</th>}
-                      {canViewMember && <th>Ações</th>}
+                      {list === "attachments" && (
+                        <th className="table-actions">Documento</th>
+                      )}
+                      {canViewMember && (
+                        <th className="table-actions">Ações</th>
+                      )}
                     </tr>
                   </thead>
                   <tbody>
@@ -977,7 +982,7 @@ export function SnapshotTables({
                           <td key={key}>{display(row[key], snapshot)}</td>
                         ))}
                         {list === "attachments" && (
-                          <td>
+                          <td className="table-actions">
                             <a
                               className="text-link"
                               target="_blank"
@@ -989,7 +994,7 @@ export function SnapshotTables({
                           </td>
                         )}
                         {canViewMember && (
-                          <td>
+                          <td className="table-actions">
                             <div className="flex flex-wrap items-center gap-2">
                               {!row.pendingRemoval && (
                                 <Link
@@ -1060,6 +1065,12 @@ export function OperationsWorkspace({
 }) {
   return (
     <div className="layout-stack">
+      {module === "finance" && (
+        <FinanceOverview
+          snapshot={snapshot}
+          documentBasePath={documentBasePath}
+        />
+      )}
       <div className="grid gap-3 lg:grid-cols-2">
         {operationForms[module].map((definition) => (
           <CommandForm
@@ -1076,7 +1087,22 @@ export function OperationsWorkspace({
           <SpecialForm kind="upload" snapshot={snapshot} />
         )}
       </div>
-      <SnapshotTables snapshot={snapshot} documentBasePath={documentBasePath} />
+      <SnapshotTables
+        snapshot={snapshot}
+        documentBasePath={documentBasePath}
+        only={
+          module === "finance"
+            ? [
+                "accounts",
+                "settlements",
+                "reconciliations",
+                "receipts",
+                "attachments",
+                "balances",
+              ]
+            : undefined
+        }
+      />
     </div>
   );
 }

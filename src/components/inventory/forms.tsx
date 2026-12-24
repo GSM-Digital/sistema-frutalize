@@ -537,11 +537,16 @@ type ReceiptDraft = {
   quantity: string;
   net_weight_kg: string;
   total_cost: string;
+  paid: boolean;
+  paid_on: string;
+  payment_method: string;
+  due_on: string;
+  payment_notes: string;
   inspection_notes: string;
   inspection_photo_ids: string[];
   photoUploading: boolean;
 };
-function blankReceiptItem(key: string): ReceiptDraft {
+function blankReceiptItem(key: string, today = ""): ReceiptDraft {
   return {
     key,
     variant_id: "",
@@ -554,6 +559,11 @@ function blankReceiptItem(key: string): ReceiptDraft {
     quantity: "",
     net_weight_kg: "",
     total_cost: "",
+    paid: true,
+    paid_on: today,
+    payment_method: "",
+    due_on: "",
+    payment_notes: "",
     inspection_notes: "",
     inspection_photo_ids: [],
     photoUploading: false,
@@ -661,7 +671,7 @@ export function ReceiptForm({
 }) {
   const router = useRouter();
   const [items, setItems] = useState<ReceiptDraft[]>([
-    blankReceiptItem("item-1"),
+    blankReceiptItem("item-1", today),
   ]);
   const manuallyEditedExpiry = useRef(new Set<string>());
   const [supplierId, setSupplierId] = useState("");
@@ -733,7 +743,7 @@ export function ReceiptForm({
     requestId,
     () => {
       manuallyEditedExpiry.current.clear();
-      setItems([blankReceiptItem("item-1")]);
+      setItems([blankReceiptItem("item-1", today)]);
       setSupplierId("");
       setReference("");
       setInvoicePhotoId("");
@@ -783,6 +793,11 @@ export function ReceiptForm({
       (!["un", "pct", "cx"].includes(item.unit) ||
         Number.isInteger(quantity)) &&
       validReceiptAmount(item.total_cost, 2, true) &&
+      (item.paid
+        ? Boolean(item.paid_on) && item.paid_on <= today
+        : Boolean(item.due_on)) &&
+      item.payment_method.trim().length <= 80 &&
+      item.payment_notes.trim().length <= 240 &&
       (!item.net_weight_kg || validReceiptAmount(item.net_weight_kg, 6)) &&
       item.inspection_notes.trim().length >= 3 &&
       item.inspection_photo_ids.length > 0 &&
@@ -804,7 +819,7 @@ export function ReceiptForm({
     setActiveStep((current) => (current === step ? null : step));
   const addItem = () => {
     const key = crypto.randomUUID();
-    setItems((current) => [...current, blankReceiptItem(key)]);
+    setItems((current) => [...current, blankReceiptItem(key, today)]);
     setExpandedItemKey(key);
   };
   const removeItem = (index: number) => {
@@ -1306,6 +1321,130 @@ export function ReceiptForm({
                                   : "calculado automaticamente"}
                               </p>
                             </div>
+                            <div className="field receipt-payment">
+                              <span
+                                className="field-label"
+                                id={`${item.key}-paid-label`}
+                              >
+                                Foi pago?
+                              </span>
+                              <div
+                                className="receipt-payment-choices"
+                                role="radiogroup"
+                                aria-labelledby={`${item.key}-paid-label`}
+                              >
+                                <button
+                                  type="button"
+                                  role="radio"
+                                  aria-checked={item.paid}
+                                  className={`receipt-payment-choice${item.paid ? " is-selected" : ""}`}
+                                  onClick={() =>
+                                    changeItem(index, "paid", true)
+                                  }
+                                >
+                                  Sim (Já foi pago)
+                                </button>
+                                <button
+                                  type="button"
+                                  role="radio"
+                                  aria-checked={!item.paid}
+                                  className={`receipt-payment-choice${!item.paid ? " is-selected is-open" : ""}`}
+                                  onClick={() =>
+                                    changeItem(index, "paid", false)
+                                  }
+                                >
+                                  Não (A prazo)
+                                </button>
+                              </div>
+                              {item.paid ? (
+                                <div className="form-grid receipt-payment-grid">
+                                  <div className="field">
+                                    <label htmlFor={`${item.key}-paid-on`}>
+                                      Data do pagamento
+                                    </label>
+                                    <input
+                                      id={`${item.key}-paid-on`}
+                                      type="date"
+                                      max={today}
+                                      value={item.paid_on}
+                                      onChange={(event) =>
+                                        changeItem(
+                                          index,
+                                          "paid_on",
+                                          event.target.value,
+                                        )
+                                      }
+                                    />
+                                  </div>
+                                  <div className="field">
+                                    <label
+                                      htmlFor={`${item.key}-payment-method`}
+                                    >
+                                      Forma de pagamento
+                                    </label>
+                                    <input
+                                      id={`${item.key}-payment-method`}
+                                      maxLength={80}
+                                      value={item.payment_method}
+                                      onChange={(event) =>
+                                        changeItem(
+                                          index,
+                                          "payment_method",
+                                          event.target.value,
+                                        )
+                                      }
+                                      placeholder="Pix, dinheiro, transferência…"
+                                    />
+                                  </div>
+                                </div>
+                              ) : (
+                                <div className="form-grid receipt-payment-grid">
+                                  <div className="field">
+                                    <label htmlFor={`${item.key}-due-on`}>
+                                      Data de vencimento *
+                                    </label>
+                                    <input
+                                      id={`${item.key}-due-on`}
+                                      type="date"
+                                      required
+                                      value={item.due_on}
+                                      onChange={(event) =>
+                                        changeItem(
+                                          index,
+                                          "due_on",
+                                          event.target.value,
+                                        )
+                                      }
+                                    />
+                                  </div>
+                                  <div className="field">
+                                    <label
+                                      htmlFor={`${item.key}-payment-notes`}
+                                    >
+                                      Condição / observação
+                                    </label>
+                                    <input
+                                      id={`${item.key}-payment-notes`}
+                                      maxLength={240}
+                                      value={item.payment_notes}
+                                      onChange={(event) =>
+                                        changeItem(
+                                          index,
+                                          "payment_notes",
+                                          event.target.value,
+                                        )
+                                      }
+                                      placeholder="Ex.: 28 dias, boleto do fornecedor"
+                                    />
+                                  </div>
+                                </div>
+                              )}
+                              <p>
+                                O valor deste item entra no Financeiro ao
+                                registrar o recebimento, já pago ou como conta
+                                em aberto.
+                              </p>
+                            </div>
                             {selected?.requires_expiry && (
                               <div className="field">
                                 <label htmlFor={`${item.key}-expires`}>
@@ -1543,6 +1682,12 @@ export function ReceiptForm({
                           </strong>
                           <small>
                             {receiptQuantityLabel(item.quantity, item.unit)}
+                            {" · "}
+                            {item.paid
+                              ? "Já foi pago"
+                              : item.due_on
+                                ? `A prazo · vence ${item.due_on.split("-").reverse().join("/")}`
+                                : "A prazo"}
                           </small>
                         </div>
                         <div className="receipt-summary-item-cost">

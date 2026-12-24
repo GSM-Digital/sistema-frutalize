@@ -1148,6 +1148,9 @@ a.module-card:hover {
   overflow-x: auto;
   overscroll-behavior-x: contain;
 }
+.table-scroll table {
+  min-width: 100%;
+}
 .lots-mobile-list {
   display: grid;
   gap: var(--item-gap);
@@ -1760,7 +1763,27 @@ td {
   color: light-dark(#40503a, var(--dark-text));
   border-top: 1px solid light-dark(#edf0e9, var(--dark-line));
   vertical-align: top;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+th.table-status,
+td.table-status,
+th.table-actions,
+td.table-actions {
+  width: 1%;
+  min-width: max-content;
+  white-space: nowrap;
+  word-break: normal;
+  overflow-wrap: normal;
+  flex-shrink: 0;
+}
+td.table-actions .text-link,
+td.table-status .badge,
+td .badge {
+  white-space: nowrap;
+  word-break: normal;
+  overflow-wrap: normal;
+  flex-shrink: 0;
 }
 tbody tr:hover {
   background: light-dark(#fcfdfb, var(--dark-surface));
@@ -1778,7 +1801,7 @@ tbody tr:hover {
   align-items: center;
   gap: 0.35rem;
   width: max-content;
-  max-width: 100%;
+  max-width: none;
   padding: 0.3rem 0.6rem;
   border-radius: 99px;
   background: light-dark(#f0f2ed, var(--dark-raised));
@@ -1787,6 +1810,9 @@ tbody tr:hover {
   line-height: 1.35;
   font-weight: 550;
   white-space: nowrap;
+  word-break: normal;
+  overflow-wrap: normal;
+  flex-shrink: 0;
 }
 .badge-green {
   background: light-dark(#edf5e8, var(--dark-raised));
@@ -4581,5 +4607,109 @@ tbody tr:hover {
 @media (max-width: 1023px) {
   .sidebar-controls {
     display: none;
+  }
+}
+
+.receipt-payment {
+  grid-column: 1 / -1;
+}
+.receipt-payment-choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+.receipt-payment-choice {
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  padding: 0.7rem 0.85rem;
+  background: var(--surface);
+  color: var(--foreground);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+.receipt-payment-choice.is-selected {
+  border-color: light-dark(#8fbf86, var(--dark-accent));
+  background: light-dark(#edf5e8, var(--dark-selected));
+  color: light-dark(#1b5d32, var(--dark-accent));
+}
+.receipt-payment-choice.is-selected.is-open {
+  border-color: light-dark(#e0c36a, var(--dark-warning-line));
+  background: light-dark(#fcf3dc, var(--dark-warning-bg));
+  color: light-dark(#8a6519, var(--dark-warning-text));
+}
+.receipt-payment-grid {
+  margin-top: 0.75rem;
+}
+.finance-indicators {
+  display: grid;
+  gap: var(--item-gap);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.finance-indicator {
+  display: grid;
+  gap: 0.35rem;
+  min-height: 7.5rem;
+  padding: var(--panel-inset);
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: var(--surface);
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+}
+.finance-indicator span {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+.finance-indicator strong {
+  font-size: clamp(1.2rem, 2vw, 1.6rem);
+  line-height: 1.2;
+}
+.finance-indicator small {
+  color: var(--muted);
+  font-size: 0.75rem;
+  line-height: 1.45;
+}
+.finance-indicator-receitas {
+  border-color: light-dark(#b7d7b0, var(--dark-line));
+  background: light-dark(#f3faf1, var(--dark-raised));
+}
+.finance-indicator-receitas span,
+.finance-indicator-receitas strong {
+  color: light-dark(#236b3c, var(--dark-accent));
+}
+.finance-indicator-aberto {
+  border-color: light-dark(#ead48a, var(--dark-warning-line));
+  background: light-dark(#fffbeb, var(--dark-warning-bg));
+}
+.finance-indicator-aberto span,
+.finance-indicator-aberto strong {
+  color: light-dark(#8a6519, var(--dark-warning-text));
+}
+.finance-indicator-despesas {
+  border-color: light-dark(#f0c2bc, var(--dark-danger-line));
+  background: light-dark(#fff5f4, var(--dark-danger-bg));
+}
+.finance-indicator-despesas span,
+.finance-indicator-despesas strong {
+  color: light-dark(#b91c1c, var(--dark-danger-text));
+}
+.finance-indicator.is-active {
+  box-shadow: 0 0 0 2px currentColor;
+}
+.finance-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0 var(--panel-inset) var(--panel-inset);
+}
+@media (max-width: 767px) {
+  .finance-indicators,
+  .receipt-payment-choices {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

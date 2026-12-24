@@ -34,6 +34,18 @@ export const deliveryItemSchema = z
       .min(3)
       .max(1000)
       .describe("Conferência informada pelo usuário. Nunca invente."),
+    paid: z
+      .boolean()
+      .optional()
+      .describe("Se o item já foi pago. Padrão: sim."),
+    paid_on: isoDate
+      .optional()
+      .describe("Data do pagamento quando o item já foi pago."),
+    due_on: isoDate
+      .optional()
+      .describe("Vencimento quando o item foi comprado a prazo."),
+    payment_method: z.string().trim().max(80).optional(),
+    payment_notes: z.string().trim().max(240).optional(),
   })
   .refine(
     (item) =>
@@ -48,7 +60,10 @@ export const deliveryItemSchema = z
     {
       message: "Preço com no máximo 2 casas decimais.",
     },
-  );
+  )
+  .refine((item) => item.paid !== false || Boolean(item.due_on), {
+    message: "Item a prazo exige data de vencimento.",
+  });
 
 export const receiveDeliverySchema = z.object({
   supplier_id: uuid.describe(
@@ -91,6 +106,11 @@ export function toDeliveryPayload(
       manufactured_on: item.manufactured_on ?? "",
       supplier_lot: item.supplier_lot ?? "",
       inspection_notes: item.inspection_notes,
+      paid: item.paid ?? true,
+      paid_on: item.paid === false ? "" : (item.paid_on ?? ""),
+      due_on: item.paid === false ? (item.due_on ?? "") : "",
+      payment_method: item.payment_method ?? "",
+      payment_notes: item.payment_notes ?? "",
     })),
   };
 }

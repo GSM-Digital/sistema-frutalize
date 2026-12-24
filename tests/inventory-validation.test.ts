@@ -11,6 +11,7 @@ import {
   listParams,
   operationalDateField,
   receiptInput,
+  deliveryInput,
   safeReturnPath,
   ValidationError,
 } from "../src/lib/inventory/validation";
@@ -234,5 +235,45 @@ test("receipt captures quantity, unit and weight independently without estimatin
   assert.equal(
     receiptInput(data({ ...values, expires_on: "" })).p_data.expiry_source,
     "not_applicable",
+  );
+});
+test("receipt payment defaults to paid and requires due date when unpaid", () => {
+  const item = {
+    variant_id: randomUUID(),
+    location_id: randomUUID(),
+    quantity: "3",
+    unit: "un",
+    total_cost: "12,50",
+    inspection_notes: "Conferência realizada",
+    inspection_photo_ids: [randomUUID()],
+  };
+  const base = {
+    request_id: randomUUID(),
+    supplier_id: randomUUID(),
+    reference: "NF-1",
+    received_at: businessDateTime(new Date(Date.now() - 60000)),
+  };
+  const paid = deliveryInput(data({ ...base, items: JSON.stringify([item]) }));
+  assert.equal(paid.p_data.items[0].paid, true);
+  assert.equal(paid.p_data.items[0].paid_on, base.received_at.slice(0, 10));
+  const unpaid = deliveryInput(
+    data({
+      ...base,
+      items: JSON.stringify([
+        { ...item, paid: false, due_on: addDays(businessDate(), 15) },
+      ]),
+    }),
+  );
+  assert.equal(unpaid.p_data.items[0].paid, false);
+  assert.equal(unpaid.p_data.items[0].due_on, addDays(businessDate(), 15));
+  assert.throws(
+    () =>
+      deliveryInput(
+        data({
+          ...base,
+          items: JSON.stringify([{ ...item, paid: false }]),
+        }),
+      ),
+    ValidationError,
   );
 });

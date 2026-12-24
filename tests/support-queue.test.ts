@@ -103,7 +103,13 @@ test("Suporte fica numa seção própria entre cadastros e equipe", () => {
   assert.equal(supportArea.href, "/dashboard/suporte");
   assert.deepEqual(
     dashboardHomeGroups("admin").map((group) => group.label),
-    ["Geral", "Operação", "Cadastros de estoque", "Suporte", "Equipe"],
+    [
+      "Operação",
+      "Estoque e financeiro",
+      "Cadastros de estoque",
+      "Suporte",
+      "Equipe",
+    ],
   );
   assert.ok(
     dashboardHomeGroups("admin")

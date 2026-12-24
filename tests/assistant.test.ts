@@ -161,6 +161,7 @@ test("o Início separa Estoque da Esteira de produção", () => {
       ["Itens cadastrados", "/dashboard/cadastros/itens"],
       ["Produtos cadastrados", "/dashboard/cadastros/produtos"],
       ["Embalagens cadastradas", "/dashboard/cadastros/embalagens"],
+      ["Suporte", "/dashboard/suporte"],
       ["Equipes e usuários", "/dashboard/gestao/staff"],
     ],
   );
@@ -187,6 +188,7 @@ test("a Início agrupa os cards nas mesmas seções do menu, sem o próprio Iní
       ["Assistente"],
       ["Receber mercadoria", "Estoque", "Esteira de produção", "Financeiro"],
       ["Itens cadastrados", "Produtos cadastrados", "Embalagens cadastradas"],
+      ["Suporte"],
       ["Equipes e usuários"],
     ],
   );
@@ -257,13 +259,14 @@ test("a Início e o menu omitem seções vazias e atalhos sem permissão", () =>
   );
 });
 
-test("o menu lateral separa os atalhos gerais, operação, cadastros e equipe", () => {
+test("o menu lateral separa os atalhos gerais, operação, cadastros, suporte e equipe", () => {
   assert.deepEqual(
     dashboardSidebarGroups.map(({ links }) => links.map(({ label }) => label)),
     [
       ["Início", "Assistente"],
       ["Receber mercadoria", "Estoque", "Esteira de produção", "Financeiro"],
       ["Itens cadastrados", "Produtos cadastrados", "Embalagens cadastradas"],
+      ["Suporte"],
       ["Equipes e usuários"],
     ],
   );
@@ -287,6 +290,11 @@ test("o menu lateral destaca o atalho correspondente à página", () => {
     false,
   );
   assert.equal(isNavActive("/dashboard/conta", teamNavigationLink.href), false);
+  assert.equal(isNavActive("/dashboard/suporte", "/dashboard/suporte"), true);
+  assert.equal(
+    isNavActive("/dashboard/suporte", teamNavigationLink.href),
+    false,
+  );
 });
 
 test("os atalhos de estoque apontam para catálogos distintos", () => {

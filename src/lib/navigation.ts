@@ -67,6 +67,15 @@ const assistantArea = {
   description: "Pergunte à Liza sobre a Frutalize e organize seus lembretes.",
 } as const;
 
+export const supportArea = {
+  href: "/dashboard/suporte",
+  label: "Suporte",
+  shortLabel: "Suporte",
+  icon: "support",
+  description:
+    "Acompanhe os problemas reportados, atualize a situação e registre a resolução.",
+} as const;
+
 export const teamNavigationLink = {
   href: "/dashboard/gestao/staff",
   label: "Equipes e usuários",
@@ -106,6 +115,7 @@ export const managementMenuLinks = [
   stockItemsNavigationLink,
   stockProductsNavigationLink,
   stockPackagingNavigationLink,
+  supportArea,
   teamNavigationLink,
 ] as const;
 
@@ -133,6 +143,10 @@ export const dashboardSidebarGroups = [
       stockProductsNavigationLink,
       stockPackagingNavigationLink,
     ],
+  },
+  {
+    label: "Suporte",
+    links: [supportArea],
   },
   {
     label: "Equipe",

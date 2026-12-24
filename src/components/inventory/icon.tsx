@@ -99,6 +99,14 @@ const paths = {
     "M4 8h3l1.5-2h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z",
     "M12 16.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z",
   ],
+  support: [
+    "M12 3a7 7 0 0 0-7 7v2",
+    "M19 12v-2a7 7 0 0 0-7-7",
+    "M5 12v3a2 2 0 0 0 2 2h1v-7H7a2 2 0 0 0-2 2z",
+    "M19 12v3a2 2 0 0 1-2 2h-1v-7h1a2 2 0 0 1 2 2z",
+    "M12 19v2",
+    "M8 21h8",
+  ],
 } as const;
 export type IconName = keyof typeof paths;
 export function Icon({ name, size = 18 }: { name: IconName; size?: number }) {

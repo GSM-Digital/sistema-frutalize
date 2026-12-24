@@ -1,6 +1,8 @@
 import { getAccess } from "@/lib/auth";
 import Link from "next/link";
 import { EditForm } from "@/components/edit-form";
+import { MaskedInput } from "@/components/masked-input";
+import { displayPhone, formatPhone } from "@/lib/formatters";
 import { getAdminUsers, roleName } from "./users";
 import {
   changePassword,
@@ -58,7 +60,7 @@ export default async function AccountPage({
           </div>
           <div>
             <dt>Telefone</dt>
-            <dd>{phone || "Não informado"}</dd>
+            <dd>{phone ? displayPhone(phone) : "Não informado"}</dd>
           </div>
           <div>
             <dt>Perfil</dt>
@@ -138,19 +140,20 @@ export default async function AccountPage({
               </EditForm>
               <EditForm
                 key={phone}
-                initialValues={{ phone }}
+                initialValues={{ phone: formatPhone(phone) }}
                 action={saveAccountPhone}
                 className="account-password-form"
                 saveLabel="Salvar telefone"
               >
                 <label>
                   Telefone
-                  <input
+                  <MaskedInput
                     name="phone"
+                    mask="phone"
                     type="tel"
                     autoComplete="tel"
                     defaultValue={phone}
-                    maxLength={30}
+                    placeholder="(00) 00000-0000"
                   />
                 </label>
               </EditForm>
@@ -169,6 +172,8 @@ export default async function AccountPage({
                     autoComplete="email"
                     defaultValue={access.user.email ?? ""}
                     maxLength={254}
+                    autoCapitalize="none"
+                    spellCheck={false}
                     required
                   />
                 </label>
@@ -283,7 +288,11 @@ export default async function AccountPage({
                   </div>
                   <div>
                     <dt>Telefone</dt>
-                    <dd>{member.phone || "Não informado"}</dd>
+                    <dd>
+                      {member.phone
+                        ? displayPhone(member.phone)
+                        : "Não informado"}
+                    </dd>
                   </div>
                   <div>
                     <dt>Cadastro</dt>

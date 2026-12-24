@@ -7,6 +7,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { invitePath } from "@/lib/onboarding";
 import { parseOperation } from "@/lib/operations/validation";
 import { isUuid, ValidationError } from "@/lib/inventory/validation";
+import { isValidEmail, normalizeEmail } from "@/lib/formatters";
 import type { Json } from "@/lib/inventory/types";
 
 export type OperationState = {
@@ -204,9 +205,7 @@ async function provisionMember(
       error:
         "O envio de convite precisa ser configurado pelo administrador do sistema.",
     };
-  const email = String(form.get("email") ?? "")
-    .trim()
-    .toLowerCase();
+  const email = normalizeEmail(String(form.get("email") ?? ""));
   const name = String(form.get("display_name") ?? "").trim();
   const department = form.get("department");
   const jobTitle = form.get("job_title");
@@ -223,8 +222,7 @@ async function provisionMember(
   const command = form.get("command_id");
   if (
     !isUuid(command) ||
-    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
-    email.length > 254 ||
+    !isValidEmail(email) ||
     name.length < 2 ||
     name.length > 120 ||
     ((member.role !== "admin" || reason.length > 0) && reason.length < 3) ||

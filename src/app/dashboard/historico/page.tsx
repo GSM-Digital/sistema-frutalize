@@ -1,5 +1,6 @@
 import { getAccess } from "@/lib/auth";
 import { dateTime } from "@/lib/inventory/format";
+import { displayCnpj, displayPhone } from "@/lib/formatters";
 import { catalogOptions } from "@/lib/inventory/queries";
 import { listParams } from "@/lib/inventory/validation";
 import type { CatalogOptions, Json, SearchParams } from "@/lib/inventory/types";
@@ -60,7 +61,11 @@ function Snapshot({ data, options }: { data: Json; options: CatalogOptions }) {
                     ? options.categories.find((x) => x.id === value)?.name
                     : key === "product_id"
                       ? options.products.find((x) => x.id === value)?.name
-                      : value;
+                      : key === "cnpj"
+                        ? displayCnpj(String(value ?? ""))
+                        : key === "phone"
+                          ? displayPhone(String(value ?? ""))
+                          : value;
           return (
             <div key={key}>
               <dt>{labels[key]}</dt>

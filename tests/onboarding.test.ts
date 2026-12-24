@@ -124,6 +124,8 @@ test("exige nome, sobrenome, telefone válido e data de nascimento válida", () 
   }
   assert.ok(validateOnboardingAnswer("last_name", " "));
   assert.ok(validateOnboardingAnswer("phone", "ligar amanhã"));
+  assert.ok(validateOnboardingAnswer("phone", "9999-1234"));
+  assert.equal(validateOnboardingAnswer("phone", "62999991234"), null);
   assert.ok(validateOnboardingAnswer("birth_date", "1995-02-29"));
   assert.ok(validateOnboardingAnswer("birth_date", "9999-01-01"));
   assert.equal(validateOnboardingAnswer("birth_date", "1996-02-29"), null);

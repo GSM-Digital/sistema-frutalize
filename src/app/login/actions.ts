@@ -4,18 +4,17 @@ import { redirect } from "next/navigation";
 
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { isValidEmail, normalizeEmail } from "@/lib/formatters";
 import { safeReturnPath } from "@/lib/inventory/validation";
 import { verifyTurnstile } from "@/lib/turnstile";
 
 export async function login(formData: FormData) {
   if (!isSupabaseConfigured())
     redirect("/login?erro=O+acesso+ainda+não+foi+configurado.");
-  const email = String(formData.get("email") ?? "")
-    .trim()
-    .toLowerCase();
+  const email = normalizeEmail(String(formData.get("email") ?? ""));
   const password = String(formData.get("password") ?? "");
 
-  if (!email || password.length < 8) {
+  if (!isValidEmail(email) || password.length < 8) {
     redirect(
       "/login?erro=Informe+o+e-mail+e+uma+senha+de+pelo+menos+8+caracteres.",
     );

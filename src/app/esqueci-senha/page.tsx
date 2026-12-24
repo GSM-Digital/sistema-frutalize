@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { isValidEmail, normalizeEmail } from "@/lib/formatters";
 
 const whatsappNumber = "5562982108841";
 
@@ -10,10 +11,9 @@ export default function ForgotPasswordPage() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const trimmedName = name.trim();
-  const trimmedEmail = email.trim().toLowerCase();
+  const trimmedEmail = normalizeEmail(email);
   const nameReady = trimmedName.replace(/\s/g, "").length >= 4;
-  const canContact =
-    nameReady && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail);
+  const canContact = nameReady && isValidEmail(trimmedEmail);
   const message = `Olá, tudo bem? Meu nome é ${trimmedName}. Gostaria de ajuda para recuperar a senha do sistema Frutalize, meu e-mail é ${trimmedEmail}. Consegue me ajudar?`;
   const whatsappUrl = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(message)}`;
 
@@ -73,6 +73,11 @@ export default function ForgotPasswordPage() {
                 placeholder="voce@frutalize.com.br"
                 value={email}
                 onChange={(event) => setEmail(event.currentTarget.value)}
+                onBlur={(event) =>
+                  setEmail(normalizeEmail(event.currentTarget.value))
+                }
+                autoCapitalize="none"
+                spellCheck={false}
                 required
               />
             </label>

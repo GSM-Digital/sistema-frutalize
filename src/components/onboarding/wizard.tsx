@@ -13,6 +13,7 @@ import { flushSync } from "react-dom";
 import { finishOnboarding } from "@/app/primeiro-acesso/actions";
 import { Icon } from "@/components/inventory/icon";
 import { SecretVisibilityToggle } from "@/components/secret-visibility-toggle";
+import { applyMask } from "@/lib/formatters";
 import { shortDate } from "@/lib/inventory/format";
 import { businessDate } from "@/lib/inventory/validation";
 import {
@@ -274,7 +275,11 @@ export function OnboardingWizard({
             }
             value={answers[answerKey]}
             onChange={(event) => {
-              setAnswers({ ...answers, [answerKey]: event.target.value });
+              const next =
+                answerKey === "phone"
+                  ? applyMask("phone", event.target.value)
+                  : event.target.value;
+              setAnswers({ ...answers, [answerKey]: next });
               if (error) setError("");
               if (message && result) setDismissedResult(result);
             }}
@@ -291,9 +296,15 @@ export function OnboardingWizard({
             }
             enterKeyHint={isLast ? "done" : "next"}
             placeholder={
-              answerKey === "birth_date" ? undefined : question.label
+              answerKey === "phone"
+                ? "(00) 00000-0000"
+                : answerKey === "birth_date"
+                  ? undefined
+                  : question.label
             }
             max={answerKey === "birth_date" ? businessDate() : undefined}
+            min={answerKey === "birth_date" ? "1900-01-01" : undefined}
+            inputMode={answerKey === "phone" ? "tel" : undefined}
             autoComplete={autocomplete[answerKey]}
             autoCapitalize={isSecret ? "none" : undefined}
             spellCheck={isSecret ? false : undefined}

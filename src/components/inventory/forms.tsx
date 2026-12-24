@@ -12,6 +12,16 @@ import {
   saveCatalog,
 } from "@/app/dashboard/inventory-actions";
 import { money, quantityInWords } from "@/lib/inventory/format";
+import {
+  applyMask,
+  formatCnpj,
+  formatPhone,
+  maskInputMode,
+  maskMaxLength,
+  maskMoneyBlur,
+  parseMoney,
+  type InputMask,
+} from "@/lib/formatters";
 import { finishedPulpCategory } from "@/lib/inventory/catalog";
 import {
   defaultFrozenShelfLifeMonths,
@@ -49,6 +59,7 @@ type FieldProps = {
   rows?: number;
   inputMode?: "decimal" | "numeric" | "text" | "tel";
   placeholder?: string;
+  mask?: InputMask;
 };
 function Field({
   label,
@@ -64,9 +75,12 @@ function Field({
   rows,
   inputMode,
   placeholder,
+  mask,
 }: FieldProps) {
   const id = useId();
-  const [fieldValue, setFieldValue] = useState(String(value));
+  const [fieldValue, setFieldValue] = useState(() =>
+    mask ? applyMask(mask, String(value)) : String(value),
+  );
   const shared = {
     id,
     name,
@@ -78,8 +92,9 @@ function Field({
         HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
       >,
     ) => {
-      setFieldValue(e.target.value);
-      onChange?.(e.target.value);
+      const next = mask ? applyMask(mask, e.target.value) : e.target.value;
+      setFieldValue(next);
+      onChange?.(next);
     },
   };
   return (
@@ -95,11 +110,23 @@ function Field({
       ) : (
         <input
           {...shared}
-          type={type}
-          maxLength={maxLength}
+          type={mask === "phone" ? "tel" : type}
+          maxLength={mask ? maskMaxLength(mask) : maxLength}
           max={max}
-          inputMode={inputMode}
+          inputMode={mask ? maskInputMode(mask) : inputMode}
           placeholder={placeholder}
+          autoCapitalize={
+            mask === "cnpj" || mask === "cpfCnpj" ? "characters" : undefined
+          }
+          onBlur={
+            mask === "money"
+              ? () => {
+                  const next = maskMoneyBlur(fieldValue);
+                  setFieldValue(next);
+                  onChange?.(next);
+                }
+              : undefined
+          }
         />
       )}{" "}
       {hint && <p id={`${id}-hint`}>{hint}</p>}
@@ -235,8 +262,12 @@ export function CatalogForm({
       : isFinishedPulp
         ? String(defaultFrozenShelfLifeMonths)
         : "");
-  const v = (key: string, fallback = "") =>
-    state.values?.[key] ?? String(record?.[key] ?? fallback);
+  const v = (key: string, fallback = "") => {
+    const raw = state.values?.[key] ?? String(record?.[key] ?? fallback);
+    if (key === "cnpj") return formatCnpj(raw);
+    if (key === "phone") return formatPhone(raw);
+    return raw;
+  };
   const initialValues = record
     ? Object.fromEntries(
         [
@@ -259,7 +290,11 @@ export function CatalogForm({
           key,
           key === "frozen_shelf_life_months"
             ? shelfLifeValue
-            : String(record[key] ?? ""),
+            : key === "cnpj"
+              ? formatCnpj(String(record[key] ?? ""))
+              : key === "phone"
+                ? formatPhone(String(record[key] ?? ""))
+                : String(record[key] ?? ""),
         ]),
       )
     : undefined;
@@ -418,15 +453,18 @@ export function CatalogForm({
               <Field
                 label="CNPJ"
                 name="cnpj"
-                maxLength={20}
+                mask="cnpj"
                 value={v("cnpj")}
+                placeholder="00.000.000/0000-00"
+                hint="Opcional. A máscara é aplicada enquanto você digita."
               />
               <Field
                 label="Telefone"
                 name="phone"
                 type="tel"
-                maxLength={30}
+                mask="phone"
                 value={v("phone")}
+                placeholder="(00) 00000-0000"
               />
               <Field
                 label="Pessoa de contato"
@@ -540,6 +578,15 @@ function validReceiptAmount(raw: string, decimals: number, allowZero = false) {
     return false;
   const value = Number(normalized);
   return value <= 999999999 && (allowZero ? value >= 0 : value > 0);
+}
+
+function validReceiptMoney(raw: string, allowZero = false) {
+  const value = parseMoney(raw);
+  return value !== null && (allowZero ? value >= 0 : value > 0);
+}
+
+function receiptMoneyValue(raw: string) {
+  return parseMoney(raw) ?? Number.NaN;
 }
 
 function suggestedExpiry(receivedAt: string) {
@@ -740,7 +787,7 @@ export function ReceiptForm({
       validReceiptAmount(item.quantity, 3) &&
       (!["un", "pct", "cx"].includes(item.unit) ||
         Number.isInteger(quantity)) &&
-      validReceiptAmount(item.total_cost, 2, true) &&
+      validReceiptMoney(item.total_cost, true) &&
       (!item.net_weight_kg || validReceiptAmount(item.net_weight_kg, 6)) &&
       item.inspection_notes.trim().length >= 3 &&
       item.inspection_photo_ids.length > 0 &&
@@ -898,7 +945,7 @@ export function ReceiptForm({
     [],
   );
   const totalCost = items.reduce((total, item) => {
-    const value = Number(item.total_cost.replace(",", "."));
+    const value = receiptMoneyValue(item.total_cost);
     return total + (Number.isFinite(value) ? value : 0);
   }, 0);
   return (
@@ -1049,7 +1096,7 @@ export function ReceiptForm({
                     (variant) => variant.id === item.variant_id,
                   );
                   const quantityValue = Number(item.quantity.replace(",", "."));
-                  const costValue = Number(item.total_cost.replace(",", "."));
+                  const costValue = receiptMoneyValue(item.total_cost);
                   const itemOpen = expandedItemKey === item.key;
                   const itemName = selected
                     ? `${selected.product_name}${selected.has_variants ? ` · ${selected.name}` : ""}`
@@ -1219,12 +1266,20 @@ export function ReceiptForm({
                                 id={`${item.key}-cost`}
                                 required
                                 inputMode="decimal"
+                                placeholder="0,00"
                                 value={item.total_cost}
                                 onChange={(event) =>
                                   changeItem(
                                     index,
                                     "total_cost",
-                                    event.target.value,
+                                    applyMask("money", event.target.value),
+                                  )
+                                }
+                                onBlur={(event) =>
+                                  changeItem(
+                                    index,
+                                    "total_cost",
+                                    maskMoneyBlur(event.target.value),
                                   )
                                 }
                               />
@@ -1458,9 +1513,7 @@ export function ReceiptForm({
                     const selected = receivable.find(
                       (option) => option.id === item.variant_id,
                     );
-                    const itemCost = Number(
-                      item.total_cost.trim().replace(",", "."),
-                    );
+                    const itemCost = receiptMoneyValue(item.total_cost);
                     return (
                       <li key={item.key} className="receipt-summary-item">
                         <div className="receipt-summary-item-details">
@@ -1477,7 +1530,7 @@ export function ReceiptForm({
                         <div className="receipt-summary-item-cost">
                           <small>Valor do item</small>
                           <strong>
-                            {validReceiptAmount(item.total_cost, 2, true) &&
+                            {validReceiptMoney(item.total_cost, true) &&
                             Number.isFinite(itemCost)
                               ? money(itemCost)
                               : "Valor não informado"}
@@ -1742,12 +1795,18 @@ export function ReceiptForm({
                 <fieldset disabled={supplierPending}>
                   <div className="form-grid">
                     <Field label="Nome do fornecedor" name="name" required />
-                    <Field label="CNPJ" name="cnpj" maxLength={20} />
+                    <Field
+                      label="CNPJ"
+                      name="cnpj"
+                      mask="cnpj"
+                      placeholder="00.000.000/0000-00"
+                    />
                     <Field
                       label="Telefone"
                       name="phone"
                       type="tel"
-                      maxLength={30}
+                      mask="phone"
+                      placeholder="(00) 00000-0000"
                     />
                     <Field label="Pessoa de contato" name="contact_name" />
                     <Field label="Endereço" name="address" maxLength={240} />

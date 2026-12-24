@@ -2,6 +2,12 @@ import type { Json } from "@/lib/inventory/types";
 import type { AgentActionOutcome, AgentActionTool } from "../database-types";
 import { toolError, type AgentContext } from "../context";
 import {
+  cnpjChars,
+  formatPhone,
+  isValidCnpj,
+  isValidPhone,
+} from "@/lib/formatters";
+import {
   containsPin,
   toDeliveryPayload,
   type MoveStockInput,
@@ -216,11 +222,44 @@ export async function movimentarEstoque(
   });
 }
 
+function normalizedCatalogValues(input: SaveCatalogInput) {
+  if (input.entity !== "suppliers") return input.values;
+  const values = { ...input.values };
+  if (typeof values.cnpj === "string") {
+    const cnpj = cnpjChars(values.cnpj);
+    if (cnpj && !isValidCnpj(cnpj))
+      throw new Error("Confira o CNPJ informado.");
+    values.cnpj = cnpj;
+  }
+  if (typeof values.phone === "string") {
+    const phone = values.phone.trim();
+    if (phone && !isValidPhone(phone))
+      throw new Error("Informe um telefone válido com DDD.");
+    values.phone = phone ? formatPhone(phone) : "";
+  }
+  return values;
+}
+
 export async function salvarCatalogo(
   ctx: AgentContext,
   mode: WriteMode,
   input: SaveCatalogInput,
 ) {
+  let values: SaveCatalogInput["values"];
+  try {
+    values = normalizedCatalogValues(input);
+  } catch (error) {
+    return {
+      ok: false,
+      status: "failed" as const,
+      error: error instanceof Error ? error.message : "Cadastro inválido.",
+      card: {
+        title: "Cadastro inválido",
+        lines: [],
+        needsPin: false,
+      },
+    };
+  }
   return submit(
     ctx,
     mode,
@@ -228,14 +267,14 @@ export async function salvarCatalogo(
     {
       entity: input.entity,
       id: input.id ?? "",
-      values: input.values,
+      values,
       reason: input.reason,
     },
     {
       title: input.id ? "Alteração de cadastro" : "Novo cadastro",
       lines: [
         { label: "Tipo", value: input.entity },
-        ...Object.entries(input.values).map(([key, value]) => ({
+        ...Object.entries(values).map(([key, value]) => ({
           label: key,
           value: String(value),
         })),

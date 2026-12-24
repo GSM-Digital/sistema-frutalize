@@ -1,5 +1,6 @@
 import type { Json } from "@/lib/inventory/types";
 import { isUuid, ValidationError } from "@/lib/inventory/validation";
+import { isValidEmail, normalizeEmail, parseMoney } from "@/lib/formatters";
 import { operationForms, type Field } from "./forms";
 import { operationsModules, type OperationsModule } from "./types";
 
@@ -49,7 +50,13 @@ export function parseOperation(form: FormData, isAdmin = false) {
         !isUuid(value)
       )
         throw new ValidationError(`Selecione ${item.label}.`);
-      if (item.type === "number") {
+      if (item.format === "money") {
+        const amount = parseMoney(value);
+        const allowZero = item.name === "price";
+        if (amount === null || (allowZero ? amount < 0 : amount <= 0))
+          throw new ValidationError(`Valor inválido: ${item.label}.`);
+        result[item.name] = amount.toFixed(2);
+      } else if (item.type === "number") {
         const decimal = value.replace(",", ".");
         if (
           !/^-?\d+(\.\d{1,6})?$/.test(decimal) ||
@@ -58,6 +65,11 @@ export function parseOperation(form: FormData, isAdmin = false) {
         )
           throw new ValidationError(`Valor inválido: ${item.label}.`);
         result[item.name] = decimal;
+      } else if (item.type === "email") {
+        const email = normalizeEmail(value);
+        if (!isValidEmail(email))
+          throw new ValidationError(`Confira o campo ${item.label}.`);
+        result[item.name] = email;
       } else if (item.type === "datetime-local") {
         if (
           !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value) ||

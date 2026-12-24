@@ -1,5 +1,6 @@
+import { displayPhone, isValidPhone } from "../formatters";
 import { shortDate } from "../inventory/format";
-import { onboardingBirthDate, validateOnboardingAnswer } from "../onboarding";
+import { onboardingBirthDate } from "../onboarding";
 
 const birthdayFormat = new Intl.DateTimeFormat("pt-BR", {
   timeZone: "America/Sao_Paulo",
@@ -40,8 +41,8 @@ export function personalProfileReply(
   if (asksPhone) {
     const phone = typeof profile.phone === "string" ? profile.phone.trim() : "";
     answers.push(
-      !validateOnboardingAnswer("phone", phone)
-        ? `Seu telefone cadastrado é **${phone}**.`
+      isValidPhone(phone)
+        ? `Seu telefone cadastrado é **${displayPhone(phone)}**.`
         : "Seu telefone ainda não está no cadastro.",
     );
   }

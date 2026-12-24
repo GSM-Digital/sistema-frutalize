@@ -31,7 +31,7 @@ export type ProductionCard = {
   waste_weight_kg: number | null;
 };
 
-export const customizableProductionStages = [2, 3, 4, 5] as const;
+export const productionBoardStages = [1, 2, 3, 4, 5] as const;
 
 export type ProductionColumn = {
   id: string;
@@ -39,6 +39,41 @@ export type ProductionColumn = {
   stage: StockStage;
   is_default: boolean;
 };
+
+export function fixedProductionColumns(columns: ProductionColumn[]) {
+  return productionBoardStages.flatMap((stage) => {
+    const column =
+      columns.find((entry) => entry.stage === stage && entry.is_default) ??
+      columns.find((entry) => entry.stage === stage);
+    return column
+      ? [{ ...column, title: stockStages[stage], stage, is_default: true }]
+      : [];
+  });
+}
+
+export function fixedProductionBoard(data: StockBoardData): StockBoardData {
+  const columns = fixedProductionColumns(data.columns);
+  const columnIdsByStage = new Map<StockStage, Set<string>>();
+  for (const column of data.columns) {
+    const ids = columnIdsByStage.get(column.stage) ?? new Set<string>();
+    ids.add(column.id);
+    columnIdsByStage.set(column.stage, ids);
+  }
+  const stats = columns.flatMap((column) => {
+    const ids = columnIdsByStage.get(column.stage) ?? new Set([column.id]);
+    const entries = data.stats.filter((entry) => ids.has(entry.column_id));
+    const samples = entries.reduce((sum, entry) => sum + entry.samples, 0);
+    if (!samples) return [];
+    const average_seconds = Math.round(
+      entries.reduce(
+        (sum, entry) => sum + entry.average_seconds * entry.samples,
+        0,
+      ) / samples,
+    );
+    return [{ column_id: column.id, samples, average_seconds }];
+  });
+  return { ...data, columns, stats };
+}
 
 export type StockBoardData = {
   server_time: number;

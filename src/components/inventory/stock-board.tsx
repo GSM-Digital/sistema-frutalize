@@ -2,18 +2,14 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
-import {
-  moveProductionCard,
-  saveProductionColumn,
-} from "@/app/dashboard/esteira/actions";
+import { moveProductionCard } from "@/app/dashboard/esteira/actions";
 import { Icon } from "@/components/inventory/icon";
 import { ReceiptPhoto } from "@/components/inventory/receipt-photo";
 import { quantity, shortDate } from "@/lib/inventory/format";
 import { estimatePreparationWaste } from "@/lib/inventory/preparation-weight";
 import {
+  fixedProductionBoard,
   stockStageDuration,
-  customizableProductionStages,
-  stockStages,
   type ProductionCard,
   type ProductionColumn,
   type StockBoardData,
@@ -58,7 +54,7 @@ type PendingMove = {
   requestId: string | null;
 };
 
-type Dragged = { card: ProductionCard } | { column: ProductionColumn };
+type Dragged = { card: ProductionCard };
 
 function canMove(
   card: ProductionCard,
@@ -66,29 +62,14 @@ function canMove(
   today: string,
 ) {
   const stage = target.stage;
-  if (target.id === card.column_id) return false;
-  if (stage === card.stage) return true;
+  if (target.id === card.column_id || stage === card.stage) return false;
   if (!card.can_move || Math.abs(stage - card.stage) !== 1) return false;
   if (stage < card.stage) return card.can_return;
   return card.stage === 4 || !card.expires_on || card.expires_on >= today;
 }
 
-function positionColumnMenu(trigger: HTMLButtonElement, menuId: string) {
-  const menu = document.getElementById(menuId);
-  if (!menu) return;
-
-  const { right, top, bottom } = trigger.getBoundingClientRect();
-  const viewportHeight = document.documentElement.clientHeight;
-  const spaceBelow = viewportHeight - bottom;
-  const openAbove = spaceBelow < 156 && top > spaceBelow;
-  menu.style.setProperty("--trigger-right", `${right}px`);
-  menu.style.top = openAbove ? "auto" : `${bottom + 6}px`;
-  menu.style.bottom = openAbove ? `${viewportHeight - top + 6}px` : "auto";
-  menu.style.maxHeight = `${(openAbove ? top : spaceBelow) - 14}px`;
-}
-
 export function StockBoard({
-  data,
+  data: snapshot,
   today,
   products,
   productsWithoutPackaging,
@@ -104,6 +85,7 @@ export function StockBoard({
   requestedOrder?: string;
   productInputs?: ProductionInputNeed[];
 }) {
+  const data = fixedProductionBoard(snapshot);
   const [clock, setClock] = useState(data.server_time);
   const [packagingId, setPackagingId] = useState("");
   const [producedQuantity, setProducedQuantity] = useState("");
@@ -151,16 +133,12 @@ export function StockBoard({
       recipeForProduction(productInputs, packaging.productId, packaging.id),
       producedCount,
     ).some((item) => item.needed > item.available);
-  const [columnEditor, setColumnEditor] = useState<{
-    column?: ProductionColumn;
-  } | null>(null);
   const [photoIds, setPhotoIds] = useState<string[]>([]);
   const [photoUploading, setPhotoUploading] = useState(false);
   const [preparedWeight, setPreparedWeight] = useState("");
   const [busy, startTransition] = useTransition();
   const inFlight = useRef(false);
   const dialog = useRef<HTMLDialogElement>(null);
-  const editor = useRef<HTMLDialogElement>(null);
   const columns = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -172,17 +150,11 @@ export function StockBoard({
     if (dialogMove && !dialog.current?.open) dialog.current?.showModal();
   }, [dialogMove]);
 
-  useEffect(() => {
-    if (columnEditor && !editor.current?.open) editor.current?.showModal();
-  }, [columnEditor]);
-
   function closeDialog() {
     dialog.current?.close();
-    editor.current?.close();
     setDialogMove(null);
     setPackagingId("");
     setProducedQuantity("");
-    setColumnEditor(null);
     setMessage(null);
     setPhotoIds([]);
     setPhotoUploading(false);
@@ -252,25 +224,6 @@ export function StockBoard({
     }
   }
 
-  function reorder(column: ProductionColumn, target: ProductionColumn) {
-    if (column.id === target.id || column.stage === 1 || target.stage === 1)
-      return;
-    run(
-      () =>
-        saveProductionColumn({
-          action: "move",
-          id: column.id,
-          target: target.id,
-        }),
-      () => {
-        setMessage("Ordem das colunas atualizada.");
-        columns.current
-          ?.querySelector(`[data-column="${column.id}"]`)
-          ?.scrollIntoView({ block: "nearest", inline: "nearest" });
-      },
-    );
-  }
-
   function endDrag() {
     setDragging(null);
     setHighlight(null);
@@ -278,36 +231,15 @@ export function StockBoard({
 
   return (
     <section aria-label="Quadro da esteira de produção" aria-busy={busy}>
-      <div className={styles.toolbar}>
-        <button
-          className="btn btn-secondary"
-          type="button"
-          disabled={busy}
-          onClick={() => {
-            setMessage(null);
-            setColumnEditor({});
-          }}
-        >
-          ＋ Adicionar coluna
-        </button>
+      {(busy || (!dialogMove && message)) && (
         <p className={styles.feedback} role="status">
-          {busy ? "Salvando…" : !dialogMove && !columnEditor && message}
+          {busy ? "Salvando…" : message}
         </p>
-      </div>
-      <div
-        className={styles.board}
-        ref={columns}
-        onScroll={(event) =>
-          event.currentTarget
-            .querySelector<HTMLElement>("[popover]:popover-open")
-            ?.hidePopover()
-        }
-      >
-        {data.columns.map((column, index) => {
+      )}
+      <div className={styles.board} ref={columns}>
+        {data.columns.map((column) => {
           const { id, stage, title } = column;
-          const pinned = stage === 1;
-          const menuId = `column-options-${id}`;
-          const cards = data.cards.filter((card) => card.column_id === id);
+          const cards = data.cards.filter((card) => card.stage === stage);
           const stat = data.stats.find((entry) => entry.column_id === id);
           return (
             <section
@@ -319,12 +251,7 @@ export function StockBoard({
               aria-labelledby={`stock-column-${id}`}
               onDragOver={(event) => {
                 if (busy || !dragging) return;
-                if (
-                  "card" in dragging
-                    ? !canMove(dragging.card, column, today)
-                    : pinned || dragging.column.id === id
-                )
-                  return;
+                if (!canMove(dragging.card, column, today)) return;
                 event.preventDefault();
                 event.dataTransfer.dropEffect = "move";
                 setHighlight(id);
@@ -340,108 +267,22 @@ export function StockBoard({
               onDrop={(event) => {
                 event.preventDefault();
                 const draggedId = event.dataTransfer.getData("text/plain");
-                if (
-                  dragging &&
-                  "card" in dragging &&
-                  dragging.card.id === draggedId
-                ) {
+                if (dragging && dragging.card.id === draggedId) {
                   choose(dragging.card, column);
-                } else if (
-                  dragging &&
-                  "column" in dragging &&
-                  dragging.column.id === draggedId
-                ) {
-                  reorder(dragging.column, column);
                 }
                 endDrag();
               }}
             >
               <header className={styles.columnHeader}>
                 <div className={styles.columnHeading}>
-                  <h2
-                    id={`stock-column-${id}`}
-                    draggable={!busy && !pinned}
-                    onDragStart={(event) => {
-                      const menu = document.getElementById(menuId);
-                      if (menu?.matches(":popover-open")) menu.hidePopover();
-                      event.dataTransfer.setData("text/plain", id);
-                      event.dataTransfer.effectAllowed = "move";
-                      setDragging({ column });
-                    }}
-                    onDragEnd={endDrag}
-                  >
-                    {title}
-                  </h2>
+                  <h2 id={`stock-column-${id}`}>{title}</h2>
                   <span
                     className={styles.count}
                     aria-label={`${cards.length} ${cards.length === 1 ? "lote" : "lotes"}`}
                   >
                     {cards.length}
                   </span>
-                  {!pinned && (
-                    <>
-                      <button
-                        className={styles.columnOptions}
-                        type="button"
-                        disabled={busy}
-                        aria-label={`Opções da coluna ${title}`}
-                        title="Opções da coluna"
-                        popoverTarget={menuId}
-                        onClick={(event) =>
-                          positionColumnMenu(event.currentTarget, menuId)
-                        }
-                      >
-                        <Icon name="more" size={20} />
-                      </button>
-                      <div
-                        className={styles.columnMenu}
-                        id={menuId}
-                        popover="auto"
-                        onToggle={(event) => {
-                          if (event.newState === "open")
-                            event.currentTarget
-                              .querySelector("button")
-                              ?.focus({ preventScroll: true });
-                        }}
-                      >
-                        <button
-                          type="button"
-                          popoverTarget={menuId}
-                          popoverTargetAction="hide"
-                          onClick={() => {
-                            setMessage(null);
-                            setColumnEditor({ column });
-                          }}
-                        >
-                          Editar título
-                        </button>
-                        <button
-                          type="button"
-                          disabled={index <= 1}
-                          popoverTarget={menuId}
-                          popoverTargetAction="hide"
-                          onClick={() =>
-                            reorder(column, data.columns[index - 1])
-                          }
-                        >
-                          Mover para a esquerda
-                        </button>
-                        <button
-                          type="button"
-                          disabled={index === data.columns.length - 1}
-                          popoverTarget={menuId}
-                          popoverTargetAction="hide"
-                          onClick={() =>
-                            reorder(column, data.columns[index + 1])
-                          }
-                        >
-                          Mover para a direita
-                        </button>
-                      </div>
-                    </>
-                  )}
                 </div>
-                {title !== stockStages[stage] && <p>{stockStages[stage]}</p>}
                 <p
                   title={
                     stat
@@ -574,90 +415,6 @@ export function StockBoard({
           );
         })}
       </div>
-      {columnEditor && (
-        <dialog
-          className={styles.dialog}
-          ref={editor}
-          aria-labelledby="production-column-heading"
-          onCancel={(event) => {
-            event.preventDefault();
-            if (!busy) closeDialog();
-          }}
-        >
-          <form
-            onSubmit={(event) => {
-              event.preventDefault();
-              const form = new FormData(event.currentTarget);
-              const title = String(form.get("title") ?? "");
-              const column = columnEditor.column;
-              const stage = customizableProductionStages.find(
-                (value) => value === Number(form.get("stage")),
-              );
-              const input = column
-                ? { action: "rename" as const, id: column.id, title }
-                : stage && { action: "add" as const, title, stage };
-              if (!input) return;
-              run(
-                () => saveProductionColumn(input),
-                () => {
-                  closeDialog();
-                  setMessage(
-                    column ? "Título da coluna salvo." : "Coluna adicionada.",
-                  );
-                },
-              );
-            }}
-          >
-            <h2 id="production-column-heading">
-              {columnEditor.column ? "Editar coluna" : "Adicionar coluna"}
-            </h2>
-            <div className="field">
-              <label htmlFor="board-title">Título</label>
-              <input
-                id="board-title"
-                name="title"
-                maxLength={60}
-                required
-                defaultValue={columnEditor.column?.title}
-              />
-            </div>
-            {columnEditor.column ? (
-              <p className="muted">
-                Etapa de produção · {stockStages[columnEditor.column.stage]}
-              </p>
-            ) : (
-              <div className="field">
-                <label htmlFor="board-stage">Etapa de produção</label>
-                <select id="board-stage" name="stage" required defaultValue="2">
-                  {customizableProductionStages.map((stage) => (
-                    <option value={stage} key={stage}>
-                      {stockStages[stage]}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
-            {message && (
-              <p className="notice" role="alert">
-                {message}
-              </p>
-            )}
-            <footer>
-              <button
-                className="btn btn-secondary"
-                type="button"
-                disabled={busy}
-                onClick={closeDialog}
-              >
-                Cancelar
-              </button>
-              <button className="btn btn-primary" type="submit" disabled={busy}>
-                Salvar coluna
-              </button>
-            </footer>
-          </form>
-        </dialog>
-      )}
       {dialogMove && (
         <dialog
           className={styles.dialog}

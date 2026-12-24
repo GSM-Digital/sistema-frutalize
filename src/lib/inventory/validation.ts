@@ -444,6 +444,23 @@ export function deliveryInput(data: FormData) {
     };
   });
 
+  const invoicePhoto = data.get("invoice_photo_id");
+  const invoice_photo_id =
+    typeof invoicePhoto === "string" && invoicePhoto.trim()
+      ? invoicePhoto.trim()
+      : "";
+  if (invoice_photo_id && !isUuid(invoice_photo_id))
+    throw new ValidationError("Foto da nota fiscal inválida.");
+  if (
+    invoice_photo_id &&
+    items.some(
+      (item) =>
+        Array.isArray(item.inspection_photo_ids) &&
+        item.inspection_photo_ids.includes(invoice_photo_id),
+    )
+  )
+    throw new ValidationError("Anexe a foto da nota separadamente dos itens.");
+
   return {
     p_request_id: uuidField(data, "request_id"),
     p_data: {
@@ -457,6 +474,7 @@ export function deliveryInput(data: FormData) {
       ),
       received_at: received,
       items,
+      ...(invoice_photo_id ? { invoice_photo_id } : {}),
     },
   };
 }

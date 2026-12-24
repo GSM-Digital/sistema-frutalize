@@ -1619,6 +1619,86 @@ test("operations: migration replay, atomic business rules and authorization", as
   );
 
   await t.test(
+    "invoice photo is stored on the receipt and visible from each lot",
+    async () => {
+      const request = randomUUID();
+      const itemPhoto = randomUUID();
+      const invoicePhoto = randomUUID();
+      const qualityPath = `quality/${admin}/${request}/${itemPhoto}.jpg`;
+      const invoicePath = `invoice/${admin}/${request}/${invoicePhoto}.jpg`;
+      await db.query(
+        `insert into storage.objects(bucket_id,name,metadata) values ('frutalize-receipts',$1,'{"mimetype":"image/jpeg","size":128}')`,
+        [qualityPath],
+      );
+      await user(collaborator);
+      await assert.rejects(
+        db.query(
+          `insert into storage.objects(bucket_id,name,metadata) values ('frutalize-receipts',$1,'{"mimetype":"image/jpeg","size":128}')`,
+          [`invoice/${collaborator}/${request}/${randomUUID()}.jpg`],
+        ),
+        /row-level security/,
+      );
+      await user(admin);
+      await db.query(
+        `insert into storage.objects(bucket_id,name,metadata) values ('frutalize-receipts',$1,'{"mimetype":"image/jpeg","size":128}')`,
+        [invoicePath],
+      );
+      const payload = {
+        supplier_id: supplier,
+        reference: "NF-FOTO-NOTA",
+        received_at: new Date(Date.now() - 60000).toISOString(),
+        invoice_photo_id: invoicePhoto,
+        items: [
+          {
+            variant_id: variant,
+            location_id: location,
+            quantity: 1,
+            unit: "un",
+            total_cost: 5,
+            expires_on: tomorrow,
+            expiry_source: "supplier",
+            inspection_notes: "Inspeção sintética",
+            inspection_photo_ids: [itemPhoto],
+          },
+        ],
+      };
+      const receipt = await scalar<string>(
+        "select receive_delivery_with_photos_many($1,$2)",
+        [request, JSON.stringify(payload)],
+      );
+      assert.equal(
+        await scalar("select receive_delivery_with_photos_many($1,$2)", [
+          request,
+          JSON.stringify(payload),
+        ]),
+        receipt,
+      );
+      const lotId = await scalar<string>(
+        "select lot_id from stock_movements where request_id=md5($1::text || ':1')::uuid",
+        [request],
+      );
+      assert.equal(
+        await scalar("select receipt_invoice_photo($1)", [lotId]),
+        invoicePhoto,
+      );
+      assert.deepEqual(
+        await scalar("select receipt_quality_photos($1)", [lotId]),
+        [itemPhoto],
+      );
+      await db.query("delete from storage.objects where name=$1", [
+        invoicePath,
+      ]);
+      assert.equal(
+        await scalar<number>(
+          "select count(*)::int from storage.objects where name=$1",
+          [invoicePath],
+        ),
+        1,
+      );
+    },
+  );
+
+  await t.test(
     "idempotent command retries cannot change intent or actor",
     async () => {
       const id = randomUUID();

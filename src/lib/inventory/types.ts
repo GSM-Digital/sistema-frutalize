@@ -443,6 +443,10 @@ export type Database = {
           Args: { p_lot_id: string };
           Returns: string[];
         };
+        receipt_invoice_photo: {
+          Args: { p_lot_id: string };
+          Returns: string | null;
+        };
         preparation_completion_photos: {
           Args: { p_lot_id: string };
           Returns: string[];

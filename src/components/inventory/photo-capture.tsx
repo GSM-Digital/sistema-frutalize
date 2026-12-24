@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { Icon } from "@/components/inventory/icon";
 import {
   photoCaptureLabel,
   prefersCameraCapture,
@@ -39,6 +40,7 @@ export function PhotoCapture({
         disabled={disabled}
         onClick={() => input.current?.click()}
       >
+        <Icon name="camera" />
         {photoCaptureLabel(camera)}
       </button>
       <input

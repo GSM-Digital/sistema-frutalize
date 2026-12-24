@@ -1912,6 +1912,35 @@ tbody tr:hover {
 .receipt-form {
   gap: 0.8rem;
 }
+.receipt-invoice-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+.receipt-invoice-row > input {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+.receipt-invoice-photo {
+  display: grid;
+  gap: 0.5rem;
+  min-width: min(100%, 16rem);
+}
+.receipt-invoice-preview {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.receipt-invoice-confirm {
+  display: grid;
+  gap: 0.65rem;
+}
+.receipt-invoice-confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
 .receipt-step {
   min-width: 0;
   overflow: hidden;

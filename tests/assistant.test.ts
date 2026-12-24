@@ -33,6 +33,7 @@ import {
   stockItemsNavigationLink,
   stockPackagingNavigationLink,
   stockProductsNavigationLink,
+  stockSuppliersNavigationLink,
   teamNavigationLink,
 } from "../src/lib/navigation";
 import { dictationMediaType, transcribeDictation } from "../src/lib/voice";
@@ -161,6 +162,7 @@ test("o Início separa Estoque da Esteira de produção", () => {
       ["Itens cadastrados", "/dashboard/cadastros/itens"],
       ["Produtos cadastrados", "/dashboard/cadastros/produtos"],
       ["Embalagens cadastradas", "/dashboard/cadastros/embalagens"],
+      ["Fornecedores cadastrados", "/dashboard/cadastros/fornecedores"],
       ["Equipes e usuários", "/dashboard/gestao/staff"],
     ],
   );
@@ -186,7 +188,12 @@ test("a Início agrupa os cards nas mesmas seções do menu, sem o próprio Iní
     [
       ["Assistente"],
       ["Receber mercadoria", "Estoque", "Esteira de produção", "Financeiro"],
-      ["Itens cadastrados", "Produtos cadastrados", "Embalagens cadastradas"],
+      [
+        "Itens cadastrados",
+        "Produtos cadastrados",
+        "Embalagens cadastradas",
+        "Fornecedores cadastrados",
+      ],
       ["Equipes e usuários"],
     ],
   );
@@ -263,7 +270,12 @@ test("o menu lateral separa os atalhos gerais, operação, cadastros e equipe", 
     [
       ["Início", "Assistente"],
       ["Receber mercadoria", "Estoque", "Esteira de produção", "Financeiro"],
-      ["Itens cadastrados", "Produtos cadastrados", "Embalagens cadastradas"],
+      [
+        "Itens cadastrados",
+        "Produtos cadastrados",
+        "Embalagens cadastradas",
+        "Fornecedores cadastrados",
+      ],
       ["Equipes e usuários"],
     ],
   );
@@ -302,10 +314,23 @@ test("os atalhos de estoque apontam para catálogos distintos", () => {
     stockPackagingNavigationLink.href,
     "/dashboard/cadastros/embalagens",
   );
+  assert.equal(stockSuppliersNavigationLink.label, "Fornecedores cadastrados");
+  assert.equal(
+    stockSuppliersNavigationLink.href,
+    "/dashboard/cadastros/fornecedores",
+  );
+  assert.equal(stockSuppliersNavigationLink.icon, "supplier");
   assert.equal(
     isNavActive(
       stockPackagingNavigationLink.href,
       stockPackagingNavigationLink.href,
+    ),
+    true,
+  );
+  assert.equal(
+    isNavActive(
+      stockSuppliersNavigationLink.href,
+      stockSuppliersNavigationLink.href,
     ),
     true,
   );
@@ -320,6 +345,13 @@ test("os atalhos de estoque apontam para catálogos distintos", () => {
     isNavActive(
       stockProductsNavigationLink.href,
       stockItemsNavigationLink.href,
+    ),
+    false,
+  );
+  assert.equal(
+    isNavActive(
+      stockSuppliersNavigationLink.href,
+      stockPackagingNavigationLink.href,
     ),
     false,
   );

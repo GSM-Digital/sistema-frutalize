@@ -10,6 +10,7 @@ import {
   isCatalogSlug,
   isPackagingCategory,
   stockCatalogKind,
+  supplierSearchFilter,
 } from "@/lib/inventory/catalog";
 import { isFinishedPulpCategory } from "@/lib/inventory/finished-pulp";
 import { catalogOptions } from "@/lib/inventory/queries";
@@ -134,7 +135,11 @@ export default async function CatalogPage({
       .order("name")
       .order("id")
       .range(from, to);
-    if (q) query = query.ilike("name", pattern);
+    if (q)
+      query =
+        config.entity === "suppliers"
+          ? query.or(supplierSearchFilter(q, pattern))
+          : query.ilike("name", pattern);
     const result = await query;
     if (result.error) return <DataNotice />;
     rows = result.data as CatalogRecord[];
@@ -252,7 +257,9 @@ export default async function CatalogPage({
           {showForm && !record && <input type="hidden" name="novo" value="1" />}
           <div className="filter-search">
             <label className="sr-only" htmlFor="catalog-search">
-              Buscar por nome
+              {config.entity === "suppliers"
+                ? "Buscar por nome, CNPJ, contato ou telefone"
+                : "Buscar por nome"}
             </label>
             <input
               id="catalog-search"
@@ -260,7 +267,11 @@ export default async function CatalogPage({
               name="q"
               defaultValue={q}
               maxLength={80}
-              placeholder="Buscar por nome…"
+              placeholder={
+                config.entity === "suppliers"
+                  ? "Buscar por nome, CNPJ ou contato…"
+                  : "Buscar por nome…"
+              }
             />
           </div>
           {q && (
@@ -272,7 +283,7 @@ export default async function CatalogPage({
         {rows.length ? (
           <div className="table-scroll">
             <table>
-              <caption className="sr-only">{config.title} cadastrados</caption>
+              <caption className="sr-only">{config.title}</caption>
               <thead>
                 <tr>
                   <th>Identificação</th>
@@ -364,7 +375,9 @@ export default async function CatalogPage({
             }
             description={
               q
-                ? "Tente outro nome ou limpe a busca."
+                ? config.entity === "suppliers"
+                  ? "Tente outro nome, CNPJ ou contato, ou limpe a busca."
+                  : "Tente outro nome ou limpe a busca."
                 : `Cadastre ${config.singular} para preparar o controle de estoque.`
             }
             href={q ? path : `${path}?novo=1`}

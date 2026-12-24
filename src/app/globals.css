@@ -2077,6 +2077,42 @@ tbody tr:hover {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--section-gap);
 }
+.bom-section {
+  display: grid;
+  gap: var(--item-gap);
+  margin-top: var(--section-gap);
+  padding-top: var(--section-gap);
+  border-top: 1px solid var(--line);
+}
+.bom-section h3 {
+  font-size: 1rem;
+  font-weight: 700;
+}
+.bom-list,
+.bom-preview {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bom-row {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0.85rem;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  background: var(--surface);
+}
+.bom-row .btn {
+  justify-self: start;
+}
+@media (min-width: 720px) {
+  .bom-row {
+    grid-template-columns: minmax(0, 1.4fr) minmax(8rem, 0.7fr) auto;
+    align-items: end;
+  }
+}
 .field {
   min-width: 0;
 }

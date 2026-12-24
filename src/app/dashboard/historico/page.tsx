@@ -20,6 +20,7 @@ const entities: Record<string, string> = {
   suppliers: "Fornecedor",
   storage_locations: "Local de estoque",
   production_runs: "Produção",
+  product_inputs: "Ficha técnica",
 };
 const labels: Record<string, string> = {
   name: "Nome",

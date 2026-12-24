@@ -19,6 +19,7 @@ import {
   enumField,
   isUuid,
   operationalDateField,
+  productInputsFromForm,
   receiptInput,
   textField,
   uuidField,
@@ -84,6 +85,16 @@ export async function saveCatalog(
     if (error) return failure(error, data);
     catalogId = id;
     catalogName = textField(data, "name", "Nome", 1, 120);
+    if (entity === "products" && data.has("product_inputs")) {
+      const { error: inputsError } = await supabase.rpc("save_product_inputs", {
+        p_product_id: catalogId,
+        p_inputs: productInputsFromForm(data),
+        p_reason: data.get("reason")?.toString().trim()
+          ? textField(data, "reason", "Motivo", 3, 240)
+          : "Registro administrativo",
+      });
+      if (inputsError) return failure(inputsError, data);
+    }
   } catch (error) {
     return failure(error, data);
   }

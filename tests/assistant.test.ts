@@ -153,15 +153,14 @@ test("o Início separa Estoque da Esteira de produção", () => {
   assert.deepEqual(
     dashboardAreas.map(({ label, href }) => [label, href]),
     [
-      ["Assistente", "/dashboard/assistente"],
       ["Receber mercadoria", "/dashboard/recebimentos/novo"],
-      ["Estoque", "/dashboard/lotes"],
       ["Esteira de produção", "/dashboard/esteira"],
+      ["Estoque", "/dashboard/lotes"],
       ["Financeiro", "/dashboard/financeiro"],
       ["Itens cadastrados", "/dashboard/cadastros/itens"],
       ["Produtos cadastrados", "/dashboard/cadastros/produtos"],
       ["Embalagens cadastradas", "/dashboard/cadastros/embalagens"],
-      ["Equipes e usuários", "/dashboard/gestao/staff"],
+      ["Usuários", "/dashboard/gestao/staff"],
     ],
   );
 });
@@ -170,7 +169,7 @@ test("a Início agrupa os cards nas mesmas seções do menu, sem o próprio Iní
   const menuGroups = dashboardNavGroups("admin").map(({ label, links }) => ({
     label,
     labels: links
-      .filter(({ href }) => href !== "/dashboard")
+      .filter(({ href, home }) => href !== "/dashboard" && home !== false)
       .map(({ label }) => label),
   }));
   const homeGroups = dashboardHomeGroups("admin");
@@ -182,18 +181,25 @@ test("a Início agrupa os cards nas mesmas seções do menu, sem o próprio Iní
     menuGroups.filter(({ labels }) => labels.length > 0),
   );
   assert.deepEqual(
-    homeGroups.map(({ links }) => links.map(({ label }) => label)),
+    homeGroups.map(({ label, links }) => [
+      label,
+      links.map(({ label }) => label),
+    ]),
     [
-      ["Assistente"],
-      ["Receber mercadoria", "Estoque", "Esteira de produção", "Financeiro"],
-      ["Itens cadastrados", "Produtos cadastrados", "Embalagens cadastradas"],
-      ["Equipes e usuários"],
+      ["Operação", ["Receber mercadoria", "Esteira de produção"]],
+      ["Estoque e financeiro", ["Estoque", "Financeiro"]],
+      [
+        "Cadastros de estoque",
+        ["Itens cadastrados", "Produtos cadastrados", "Embalagens cadastradas"],
+      ],
+      ["Equipe", ["Usuários"]],
     ],
   );
   for (const card of homeGroups.flatMap(({ links }) => links)) {
     assert.equal(typeof card.description, "string");
     assert.ok(card.description.trim().length > 0);
     assert.notEqual(card.href, "/dashboard");
+    assert.notEqual(card.href, "/dashboard/assistente");
   }
 });
 
@@ -219,6 +225,7 @@ test("a Início e o menu omitem seções vazias e atalhos sem permissão", () =>
           icon: "bot",
           description: "Pergunte à Liza.",
           roles: ["admin"],
+          home: false,
         },
       ],
     },
@@ -240,8 +247,8 @@ test("a Início e o menu omitem seções vazias e atalhos sem permissão", () =>
       links: [
         {
           href: "/dashboard/gestao/staff",
-          label: "Equipes e usuários",
-          shortLabel: "Equipe",
+          label: "Usuários",
+          shortLabel: "Usuários",
           icon: "users",
           description: "Gerencie equipes.",
         },
@@ -250,21 +257,31 @@ test("a Início e o menu omitem seções vazias e atalhos sem permissão", () =>
   ]);
   assert.deepEqual(
     groups.map(({ label, links }) => [label, links.map(({ label }) => label)]),
-    [
-      ["Geral", ["Assistente"]],
-      ["Equipe", ["Equipes e usuários"]],
-    ],
+    [["Equipe", ["Usuários"]]],
+  );
+  assert.deepEqual(
+    dashboardNavGroups("admin").map(({ links }) =>
+      links.map(({ label }) => label),
+    )[0],
+    ["Início", "Liza"],
   );
 });
 
 test("o menu lateral separa os atalhos gerais, operação, cadastros e equipe", () => {
   assert.deepEqual(
-    dashboardSidebarGroups.map(({ links }) => links.map(({ label }) => label)),
+    dashboardSidebarGroups.map(({ label, links }) => [
+      label,
+      links.map(({ label }) => label),
+    ]),
     [
-      ["Início", "Assistente"],
-      ["Receber mercadoria", "Estoque", "Esteira de produção", "Financeiro"],
-      ["Itens cadastrados", "Produtos cadastrados", "Embalagens cadastradas"],
-      ["Equipes e usuários"],
+      ["Geral", ["Início", "Liza"]],
+      ["Operação", ["Receber mercadoria", "Esteira de produção"]],
+      ["Estoque e financeiro", ["Estoque", "Financeiro"]],
+      [
+        "Cadastros de estoque",
+        ["Itens cadastrados", "Produtos cadastrados", "Embalagens cadastradas"],
+      ],
+      ["Equipe", ["Usuários"]],
     ],
   );
 });
@@ -332,7 +349,7 @@ test("exibe os três atalhos em ordem para o papel liberado pelo dashboard", () 
     [
       ["Início", "home", "/dashboard"],
       ["Menu", "overview", undefined],
-      ["Assistente", "bot", "/dashboard/assistente"],
+      ["Liza", "bot", "/dashboard/assistente"],
     ],
   );
   for (const role of ["manager", "operator", "collaborator", "", null]) {

@@ -23,7 +23,10 @@ import {
   parseMoney,
   type InputMask,
 } from "@/lib/formatters";
-import { finishedPulpCategory } from "@/lib/inventory/catalog";
+import {
+  finishedPulpCategory,
+  type StockCatalogKind,
+} from "@/lib/inventory/catalog";
 import { isFinishedPulpCategory } from "@/lib/inventory/finished-pulp";
 import {
   defaultFrozenShelfLifeMonths,
@@ -221,6 +224,7 @@ export function CatalogForm({
   productionOrder,
   presetCategory,
   presetProduct,
+  catalogKind,
 }: {
   entity: CatalogEntity;
   record?: CatalogRecord;
@@ -230,6 +234,7 @@ export function CatalogForm({
   productionOrder?: string;
   presetCategory?: string;
   presetProduct?: string;
+  catalogKind?: StockCatalogKind;
 }) {
   const [state, action, pending] = useActionState(saveCatalog, {});
   const [categorySelection, setCategorySelection] = useState<{
@@ -260,10 +265,14 @@ export function CatalogForm({
     categorySelection?.formKey === state.successId && categorySelection
       ? categorySelection.id
       : (state.values?.category_id ?? record?.category_id ?? presetCategory);
-  const isFinishedPulp = options.categories.some(
-    (category) =>
-      category.id === selectedCategory && isFinishedPulpCategory(category.name),
-  );
+  const isFinishedPulp =
+    catalogKind === "product" ||
+    options.categories.some(
+      (category) =>
+        category.id === selectedCategory &&
+        isFinishedPulpCategory(category.name),
+    );
+  const simpleStockItem = catalogKind === "item" || catalogKind === "packaging";
   const storedShelfLifeMonths = record ? frozenShelfLifeMonths(record) : null;
   const shelfLifeValue =
     state.values?.frozen_shelf_life_months ??
@@ -274,14 +283,18 @@ export function CatalogForm({
         : "");
   const hasVariantsValue = isFinishedPulp
     ? "true"
-    : (state.values?.has_variants ??
-      String(
-        record?.has_variants ??
-          (productionOrder && presetCategory ? "true" : "false"),
-      ));
+    : simpleStockItem
+      ? String(record?.has_variants ?? false)
+      : (state.values?.has_variants ??
+        String(
+          record?.has_variants ??
+            (productionOrder && presetCategory ? "true" : "false"),
+        ));
   const hasVariants = isFinishedPulp
     ? true
-    : (hasVariantsChoice ?? hasVariantsValue === "true");
+    : simpleStockItem
+      ? Boolean(record?.has_variants)
+      : (hasVariantsChoice ?? hasVariantsValue === "true");
   const v = (key: string, fallback = "") => {
     const raw = state.values?.[key] ?? String(record?.[key] ?? fallback);
     if (key === "cnpj") return formatCnpj(raw);
@@ -353,32 +366,55 @@ export function CatalogForm({
             hint={
               entity === "variants"
                 ? "Ex.: padrão, pacote de 500 g ou embalagem de 1 kg."
-                : undefined
+                : catalogKind === "packaging"
+                  ? "Ex.: Pacotes de 100g, caixa de papelão ou sacola."
+                  : catalogKind === "product"
+                    ? "Ex.: Polpa Goiaba ou Polpa Maracujá."
+                    : catalogKind === "item"
+                      ? "Ex.: Fruta Goiaba, Fruta Maracujá ou outro insumo."
+                      : undefined
             }
           />
           {entity === "products" && (
             <>
-              <Field
-                label="Categoria"
-                name="category_id"
-                required
-                value={v("category_id", presetCategory)}
-                onChange={(id) =>
-                  setCategorySelection({ id, formKey: state.successId })
-                }
-              >
-                <option value="">Selecione</option>
-                {options.categories.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                    {!c.active ? " (arquivada)" : ""}
-                  </option>
-                ))}
-              </Field>
+              {catalogKind === "product" && presetCategory ? (
+                <>
+                  <input
+                    type="hidden"
+                    name="category_id"
+                    value={v("category_id", presetCategory)}
+                  />
+                  <p className="muted text-sm">
+                    Categoria: Polpas prontas. Este cadastro é só para o que a
+                    fábrica produz.
+                  </p>
+                </>
+              ) : (
+                <Field
+                  label="Categoria"
+                  name="category_id"
+                  required
+                  value={v("category_id", presetCategory)}
+                  onChange={(id) =>
+                    setCategorySelection({ id, formKey: state.successId })
+                  }
+                >
+                  <option value="">Selecione</option>
+                  {options.categories.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                      {!c.active ? " (arquivada)" : ""}
+                    </option>
+                  ))}
+                </Field>
+              )}
               <Field
                 label="Exige validade no recebimento?"
                 name="requires_expiry"
-                value={v("requires_expiry", "true")}
+                value={v(
+                  "requires_expiry",
+                  catalogKind === "packaging" ? "false" : "true",
+                )}
               >
                 <option value="true">Sim</option>
                 <option value="false">Não</option>
@@ -390,6 +426,19 @@ export function CatalogForm({
                     Polpas prontas saem em Pacote 100g (0,1 kg). A embalagem é
                     aplicada automaticamente no cadastro e no registro da
                     produção.
+                  </p>
+                </>
+              ) : simpleStockItem ? (
+                <>
+                  <input
+                    type="hidden"
+                    name="has_variants"
+                    value={hasVariants ? "true" : "false"}
+                  />
+                  <p className="muted text-sm">
+                    {catalogKind === "packaging"
+                      ? "A embalagem entra no estoque por unidade e pode ser usada na ficha técnica das polpas."
+                      : "O item entra direto no estoque, sem tamanhos separados."}
                   </p>
                 </>
               ) : (
@@ -538,16 +587,18 @@ export function CatalogForm({
             value={state.values?.reason ?? ""}
           />
         </div>
-        {entity === "products" && (
-          <ProductInputsFields
-            productId={record?.id}
-            hasVariants={hasVariants}
-            singlePackage={isFinishedPulp}
-            variants={options.variants}
-            inputs={options.productInputs ?? []}
-            disabled={pending}
-          />
-        )}
+        {entity === "products" &&
+          catalogKind !== "item" &&
+          catalogKind !== "packaging" && (
+            <ProductInputsFields
+              productId={record?.id}
+              hasVariants={hasVariants}
+              singlePackage={isFinishedPulp}
+              variants={options.variants}
+              inputs={options.productInputs ?? []}
+              disabled={pending}
+            />
+          )}
       </fieldset>
       <Result state={state} />
       {productionOrder && state.success && (

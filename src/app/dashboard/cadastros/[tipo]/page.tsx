@@ -1,16 +1,19 @@
 import { FilterForm } from "@/components/filter-form";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { getAccess } from "@/lib/auth";
 import {
+  catalogPathForProduct,
   catalogs,
+  categoriesForStockKind,
   finishedPulpCategory,
   isCatalogSlug,
+  isPackagingCategory,
+  stockCatalogKind,
 } from "@/lib/inventory/catalog";
 import { isFinishedPulpCategory } from "@/lib/inventory/finished-pulp";
 import { catalogOptions } from "@/lib/inventory/queries";
 import { isUuid, listParams } from "@/lib/inventory/validation";
-import { quantity } from "@/lib/inventory/format";
 import { displayCnpj, displayPhone } from "@/lib/formatters";
 import {
   formatShelfLifeMonths,
@@ -27,6 +30,16 @@ import {
   Panel,
 } from "@/components/inventory/ui";
 export const instant = false;
+
+function searchSuffix(search: SearchParams) {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(search)) {
+    if (typeof value === "string" && value) params.set(key, value);
+  }
+  const query = params.toString();
+  return query ? `?${query}` : "";
+}
+
 export default async function CatalogPage({
   params,
   searchParams,
@@ -35,34 +48,98 @@ export default async function CatalogPage({
   searchParams: Promise<SearchParams>;
 }) {
   const { tipo } = await params;
+  const search = await searchParams;
+  if (tipo === "apresentacoes")
+    redirect(`/dashboard/cadastros/embalagens${searchSuffix(search)}`);
   if (!isCatalogSlug(tipo)) notFound();
   const access = await getAccess();
   if (access.status !== "ready") return null;
   const config = catalogs[tipo];
-  const search = await searchParams;
   const { q, page, from, to, pattern } = listParams(search);
   const path = `/dashboard/cadastros/${tipo}`;
-  let query = access.supabase
-    .from(config.table)
-    .select("*", { count: "exact" })
-    .order("name")
-    .order("id")
-    .range(from, to);
-  if (config.entity === "variants")
-    query = query
-      .eq("is_default" as never, false)
-      .is("inherited_from_variant_id" as never, null);
-  if (q) query = query.ilike("name", pattern);
-  const [result, optionsResult] = await Promise.all([
-    query,
-    catalogOptions(access.supabase)
-      .then((data) => ({ data, error: null }))
-      .catch(() => ({ data: null, error: true })),
-  ]);
-  if (result.error || optionsResult.error || !optionsResult.data)
-    return <DataNotice />;
+  const optionsResult = await catalogOptions(access.supabase)
+    .then((data) => ({ data, error: null }))
+    .catch(() => ({ data: null, error: true }));
+  if (optionsResult.error || !optionsResult.data) return <DataNotice />;
   const options = optionsResult.data;
-  const rows = result.data as CatalogRecord[];
+  const categoryName = (id: unknown) =>
+    options.categories.find((category) => category.id === id)?.name ?? "—";
+
+  if (typeof search.editar === "string" && config.kind) {
+    if (!isUuid(search.editar)) notFound();
+    const product = options.products.find((item) => item.id === search.editar);
+    if (product) {
+      const destination = catalogPathForProduct({
+        productId: product.id,
+        productName: product.name,
+        categoryId: product.category_id,
+        categoryName: categoryName(product.category_id),
+      });
+      if (destination !== path)
+        redirect(`${destination}${searchSuffix(search)}`);
+    } else {
+      const variant = await access.supabase
+        .from("item_variants")
+        .select("id, product_id, category_id, name")
+        .eq("id", search.editar)
+        .maybeSingle();
+      if (variant.error) return <DataNotice />;
+      if (variant.data?.product_id) {
+        const owner = options.products.find(
+          (item) => item.id === variant.data?.product_id,
+        );
+        const destination = catalogPathForProduct({
+          productId: owner?.id ?? variant.data.product_id,
+          productName: owner?.name,
+          categoryId: owner?.category_id,
+          categoryName: owner
+            ? categoryName(owner.category_id)
+            : categoryName(variant.data.category_id),
+        });
+        redirect(
+          `${destination}?editar=${variant.data.product_id}${
+            typeof search.ordem === "string" ? `&ordem=${search.ordem}` : ""
+          }`,
+        );
+      }
+      if (variant.data) redirect(`/dashboard/cadastros/produtos`);
+    }
+  }
+
+  let rows: CatalogRecord[] = [];
+  let count = 0;
+  if (config.kind) {
+    const filtered = options.products.filter((product) => {
+      const kind = stockCatalogKind({
+        productId: product.id,
+        productName: product.name,
+        categoryId: product.category_id,
+        categoryName: categoryName(product.category_id),
+      });
+      if (kind !== config.kind) return false;
+      if (!q) return true;
+      return product.name.toLowerCase().includes(q.toLowerCase());
+    });
+    filtered.sort(
+      (left, right) =>
+        left.name.localeCompare(right.name, "pt-BR") ||
+        left.id.localeCompare(right.id),
+    );
+    count = filtered.length;
+    rows = filtered.slice(from, to + 1) as unknown as CatalogRecord[];
+  } else {
+    let query = access.supabase
+      .from(config.table)
+      .select("*", { count: "exact" })
+      .order("name")
+      .order("id")
+      .range(from, to);
+    if (q) query = query.ilike("name", pattern);
+    const result = await query;
+    if (result.error) return <DataNotice />;
+    rows = result.data as CatalogRecord[];
+    count = result.count ?? 0;
+  }
   let record: CatalogRecord | undefined;
   if (typeof search.editar === "string") {
     if (!isUuid(search.editar)) notFound();
@@ -74,31 +151,38 @@ export default async function CatalogPage({
     if (selected.error) return <DataNotice />;
     if (!selected.data) notFound();
     record = selected.data as CatalogRecord;
-    if (config.entity === "variants" && record.inherited_from_variant_id)
-      notFound();
   }
   const showForm = search.novo === "1" || Boolean(record);
   const orderId =
-    isUuid(search.ordem) &&
-    ["produtos", "apresentacoes", "locais"].includes(tipo)
+    isUuid(search.ordem) && ["produtos", "locais"].includes(tipo)
       ? search.ordem
       : undefined;
-  const pulpCategory = orderId
-    ? options.categories.find(
-        ({ name, active }) =>
-          active && name.toLowerCase() === finishedPulpCategory.toLowerCase(),
+  const pulpCategory = options.categories.find(
+    ({ name, active }) =>
+      active && name.toLowerCase() === finishedPulpCategory.toLowerCase(),
+  );
+  const packagingCategory =
+    options.categories.find(
+      (category) => category.active && category.name === "Embalagens",
+    ) ??
+    options.categories.find(
+      (category) => category.active && isPackagingCategory(category),
+    );
+  const formCategories = config.kind
+    ? categoriesForStockKind(
+        options.categories,
+        config.kind,
+        typeof record?.category_id === "string"
+          ? record.category_id
+          : undefined,
       )
-    : undefined;
-  const packagedProduct =
-    tipo === "apresentacoes" && pulpCategory
-      ? options.products.find(
-          (product) =>
-            product.id === search.produto &&
-            product.active &&
-            product.has_variants &&
-            product.category_id === pulpCategory.id,
-        )
-      : undefined;
+    : options.categories;
+  const presetCategory =
+    config.kind === "product"
+      ? pulpCategory?.id
+      : config.kind === "packaging"
+        ? packagingCategory?.id
+        : undefined;
   const nameFor = (key: string, id: unknown) =>
     (key === "category_id" ? options.categories : options.products).find(
       (x) => x.id === id,
@@ -120,14 +204,6 @@ export default async function CatalogPage({
               Voltar à finalização
             </Link>
           )}
-          {tipo === "produtos" && (
-            <Link
-              href="/dashboard/cadastros/apresentacoes"
-              className="btn btn-secondary"
-            >
-              Tamanhos e embalagens
-            </Link>
-          )}
           <Link href={`${path}?novo=1`} className="btn btn-primary">
             ＋ Novo cadastro
           </Link>
@@ -147,10 +223,10 @@ export default async function CatalogPage({
               key={record?.id ?? `new-${tipo}`}
               entity={config.entity}
               record={record}
-              options={options}
+              options={{ ...options, categories: formCategories }}
+              catalogKind={config.kind ?? undefined}
               productionOrder={orderId}
-              presetCategory={pulpCategory?.id}
-              presetProduct={packagedProduct?.id}
+              presetCategory={presetCategory}
               skuSuggestion={`FRU-${crypto.randomUUID().slice(0, 8).toUpperCase()}`}
               cancelHref={orderId ? `${path}?ordem=${orderId}` : path}
             />
@@ -239,17 +315,6 @@ export default async function CatalogPage({
                             })()}
                           </span>
                         </>
-                      ) : config.entity === "variants" ? (
-                        <>
-                          {row.category_id
-                            ? `Categoria: ${nameFor("category_id", row.category_id)}`
-                            : `Item: ${nameFor("product_id", row.product_id)}`}
-                          <span className="table-sub">
-                            {typeof row.unit_weight_kg === "number"
-                              ? `${quantity(row.unit_weight_kg, "kg")} por unidade`
-                              : "Peso unitário não definido"}
-                          </span>
-                        </>
                       ) : config.entity === "suppliers" ? (
                         <>
                           {row.cnpj
@@ -306,12 +371,7 @@ export default async function CatalogPage({
             label={q ? "Limpar busca" : "Novo cadastro"}
           />
         )}
-        <Pagination
-          count={result.count ?? 0}
-          page={page}
-          path={path}
-          params={search}
-        />
+        <Pagination count={count} page={page} path={path} params={search} />
       </Panel>
     </>
   );

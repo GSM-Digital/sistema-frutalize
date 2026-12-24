@@ -30,7 +30,10 @@ import {
 } from "@/lib/inventory/product-inputs";
 import type { ProductionInputNeed } from "@/lib/inventory/types";
 import { businessDate } from "@/lib/inventory/validation";
-import { stockItemsNavigationLink } from "@/lib/navigation";
+import {
+  stockPackagingNavigationLink,
+  stockProductsNavigationLink,
+} from "@/lib/navigation";
 import styles from "./stock-board.module.css";
 
 type Choice = { id: string; name: string };
@@ -733,7 +736,7 @@ export function StockBoard({
                       <Link
                         key={id}
                         className="text-link"
-                        href={`${stockItemsNavigationLink.href}?editar=${id}&ordem=${dialogMove.card.production_id}`}
+                        href={`${stockProductsNavigationLink.href}?editar=${id}&ordem=${dialogMove.card.production_id}`}
                         onClick={closeDialog}
                       >
                         {`Revisar cadastro de ${name}`}
@@ -745,7 +748,7 @@ export function StockBoard({
                     Cadastre uma polpa pronta para registrar o lote.{" "}
                     <Link
                       className="text-link"
-                      href={`${stockItemsNavigationLink.href}?novo=1&ordem=${dialogMove.card.production_id}`}
+                      href={`${stockProductsNavigationLink.href}?novo=1&ordem=${dialogMove.card.production_id}`}
                       onClick={closeDialog}
                     >
                       Cadastrar polpa
@@ -792,7 +795,7 @@ export function StockBoard({
                     Cadastre o peso por pacote desta embalagem.{" "}
                     <Link
                       className="text-link"
-                      href={`/dashboard/cadastros/apresentacoes?editar=${packaging.id}&ordem=${dialogMove.card.production_id}`}
+                      href={`${stockPackagingNavigationLink.href}?editar=${packaging.id}&ordem=${dialogMove.card.production_id}`}
                       onClick={closeDialog}
                     >
                       Editar embalagem
@@ -858,7 +861,7 @@ export function StockBoard({
                       partir de hoje.{" "}
                       <Link
                         className="text-link"
-                        href={`${stockItemsNavigationLink.href}?editar=${packaging.productId}&ordem=${dialogMove.card.production_id}`}
+                        href={`${stockProductsNavigationLink.href}?editar=${packaging.productId}&ordem=${dialogMove.card.production_id}`}
                         onClick={closeDialog}
                       >
                         Alterar o prazo de validade

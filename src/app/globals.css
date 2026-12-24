@@ -800,6 +800,20 @@ textarea {
   line-height: 1.7;
   text-align: right;
 }
+.home-card-sections {
+  display: grid;
+  gap: var(--section-gap);
+}
+.home-card-section + .home-card-section {
+  position: relative;
+  padding-top: var(--section-gap);
+}
+.home-card-section + .home-card-section::before {
+  position: absolute;
+  inset: 0 0 auto;
+  border-top: 1px solid var(--line);
+  content: "";
+}
 .task-card-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));

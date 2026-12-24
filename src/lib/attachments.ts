@@ -56,6 +56,15 @@ export function isAnalysisImage(type: string) {
   return imageTypes.has(type);
 }
 
+export function isFinanceAttachment(type: string) {
+  return (
+    type === "image/jpeg" ||
+    type === "image/png" ||
+    type === "image/webp" ||
+    type === "application/pdf"
+  );
+}
+
 export function clipboardImages(data: Pick<DataTransfer, "files" | "items">) {
   const files = Array.from(data.files).filter((file) =>
     resolveType(file).startsWith("image/"),

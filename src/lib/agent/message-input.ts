@@ -3,7 +3,9 @@ import type { Json } from "../inventory/types";
 import {
   isAnalysisImage,
   MAX_ATTACHMENTS,
+  MAX_ATTACHMENT_BYTES,
   MAX_IMAGE_BYTES,
+  resolveType,
 } from "../attachments";
 import { AGENT_HISTORY_LIMIT } from "./config";
 
@@ -71,7 +73,7 @@ export async function readAgentInput(request: Request) {
       )
         throw new Error();
       body = JSON.parse(conversation);
-      uploads = form.getAll("image");
+      uploads = [...form.getAll("image"), ...form.getAll("document")];
     } else {
       body = await request.json();
     }
@@ -108,22 +110,31 @@ export async function readAgentInput(request: Request) {
 
   if (uploads.length > MAX_ATTACHMENTS)
     throw new AgentInputError(
-      `Envie até ${MAX_ATTACHMENTS} imagens por mensagem.`,
+      `Envie até ${MAX_ATTACHMENTS} arquivos por mensagem.`,
       413,
     );
-  const images = uploads.map((file) => {
-    if (typeof file === "string" || !file.size || !isAnalysisImage(file.type))
+  const files = uploads.map((file) => {
+    if (typeof file === "string" || !file.size)
+      throw new AgentInputError("Arquivo inválido.", 415);
+    const type = resolveType(file);
+    if (!isAnalysisImage(type) && type !== "application/pdf")
       throw new AgentInputError(
-        "Use imagens em PNG, JPEG, WebP, HEIC ou HEIF.",
+        "Use imagens em PNG, JPEG, WebP, HEIC ou HEIF, ou PDF.",
         415,
       );
     return file;
   });
+  const images = files.filter((file) => isAnalysisImage(resolveType(file)));
+  const documents = files.filter(
+    (file) => resolveType(file) === "application/pdf",
+  );
   if (images.reduce((total, file) => total + file.size, 0) > MAX_IMAGE_BYTES)
     throw new AgentInputError(
       "As imagens podem somar até 4 MB por mensagem.",
       413,
     );
+  if (documents.some((file) => file.size > MAX_ATTACHMENT_BYTES))
+    throw new AgentInputError("O PDF pode ter até 10 MB.", 413);
 
-  return { text, images };
+  return { text, images, documents, files };
 }

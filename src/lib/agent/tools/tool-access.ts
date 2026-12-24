@@ -13,6 +13,9 @@ export const toolAccess: Record<string, readonly AgentRole[]> = {
   buscar_fornecedores_e_catalogo: ["admin"],
   consultar_visao_geral: ["admin"],
   consultar_modulo: ["admin"],
+  criar_lancamento_financeiro: ["admin"],
+  listar_lancamentos_financeiros: ["admin"],
+  corrigir_lancamento_financeiro: ["admin"],
   receber_mercadoria: ["admin"],
   movimentar_estoque: ["admin"],
   salvar_catalogo: ["admin"],
@@ -24,6 +27,8 @@ export const writeTools = new Set([
   "movimentar_estoque",
   "salvar_catalogo",
   "preparar_fruta",
+  "criar_lancamento_financeiro",
+  "corrigir_lancamento_financeiro",
 ]);
 
 export function allowedToolNames(

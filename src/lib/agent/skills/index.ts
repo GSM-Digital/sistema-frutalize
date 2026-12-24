@@ -72,6 +72,18 @@ export const agentSkills = {
       "Balde preparado herda a validade do lote bruto; não conclua se a fruta está boa. Descarte é decisão humana.",
     ],
   },
+  "registrar-lancamento-financeiro": {
+    when: "Lançar conta, Pix, comprovante, venda ou recebimento no Financeiro a partir de texto, foto ou PDF.",
+    tool: "criar_lancamento_financeiro",
+    steps: [
+      "Papel exigido: administrador (can_manage_inventory).",
+      "Leia o comprovante: valor, data, vencimento, fornecedor ou pagador e descrição. Não invente números.",
+      "Saída usa kind payable e categoria funcionarios, energia, manutencao, embalagens, materia_prima ou outras. Entrada usa receivable.",
+      "Se já foi pago ou recebido, paid=true e informe a data. Se está a pagar, paid=false e due_on é obrigatório.",
+      "Se todos os dados essenciais estiverem claros, grave direto e resuma valor, categoria, status, data e referência. Se houver dúvida, pergunte antes.",
+      "Passe attachment_ids quando o comprovante tiver sido armazenado nesta conversa.",
+    ],
+  },
   "consultar-status-de-producao": {
     when: "Andamento de preparos e ordens de produção.",
     tool: "consultar_status_producao_preparo",

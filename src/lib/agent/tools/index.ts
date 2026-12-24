@@ -28,6 +28,16 @@ import {
   receiveDeliverySchema,
   saveCatalogSchema,
 } from "./schemas";
+import {
+  financeCorrectSchema,
+  financeEntrySchema,
+  financeListSchema,
+} from "@/lib/finance/agent-entries";
+import {
+  corrigirLancamentoFinanceiro,
+  criarLancamentoFinanceiro,
+  listarLancamentosFinanceiros,
+} from "./finance";
 import { allowedToolNames } from "./tool-access";
 import {
   movimentarEstoque,
@@ -120,6 +130,24 @@ export function buildAgentTools(
         "Resumo do estoque: produtos ativos, lotes com saldo, vencendo em 30 dias e vencidos.",
       inputSchema: z.object({}),
       execute: () => consultarVisaoGeral(ctx),
+    }),
+    listar_lancamentos_financeiros: tool({
+      description:
+        "Lista os lançamentos financeiros recentes com valor, categoria, vencimento e se já foram pagos. Use antes de corrigir ou estornar.",
+      inputSchema: financeListSchema,
+      execute: (input) => listarLancamentosFinanceiros(ctx, input.limite),
+    }),
+    criar_lancamento_financeiro: tool({
+      description:
+        "Registra um lançamento no Financeiro. kind payable = saída, receivable = entrada. Se paid=true, também dá baixa na conta ativa padrão. Só chame quando entrada/saída, valor, descrição, categoria e pago/a pagar com vencimento estiverem claros. Grava direto, sem cartão de confirmação.",
+      inputSchema: financeEntrySchema,
+      execute: (input) => criarLancamentoFinanceiro(ctx, input),
+    }),
+    corrigir_lancamento_financeiro: tool({
+      description:
+        "Atualiza ou estorna (void=true) um lançamento manual recente. Use o id devolvido pela listagem. Não altera títulos gerados por recebimento ou venda.",
+      inputSchema: financeCorrectSchema,
+      execute: (input) => corrigirLancamentoFinanceiro(ctx, input),
     }),
     consultar_modulo: tool({
       description:

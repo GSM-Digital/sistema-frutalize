@@ -10,41 +10,49 @@ const catalogs: {
   order: string;
 }[] = [
   {
-    title: "Itens de estoque",
+    title: "Itens cadastrados",
     description:
-      "Cadastre frutas, polpas, embalagens, materiais e demais itens.",
-    href: "/dashboard/cadastros/produtos",
+      "Frutas, insumos e materiais comprados que não são polpa pronta nem embalagem.",
+    href: "/dashboard/cadastros/itens",
     icon: "product",
     order: "1",
   },
   {
-    title: "Tamanhos e embalagens",
+    title: "Produtos cadastrados",
     description:
-      "Polpas prontas usam Pacote 100g. Outros tamanhos ficam disponíveis se a fábrica precisar.",
-    href: "/dashboard/cadastros/apresentacoes",
-    icon: "variant",
+      "Polpas prontas da fábrica, com Pacote 100g, validade congelada e ficha técnica.",
+    href: "/dashboard/cadastros/produtos",
+    icon: "sale",
     order: "2",
+  },
+  {
+    title: "Embalagens cadastradas",
+    description:
+      "Pacotes, caixas e sacolas usados no estoque e na ficha técnica das polpas.",
+    href: "/dashboard/cadastros/embalagens",
+    icon: "variant",
+    order: "3",
   },
   {
     title: "Fornecedores",
     description: "Organize a identificação e os contatos de cada fornecedor.",
     href: "/dashboard/cadastros/fornecedores",
     icon: "supplier",
-    order: "3",
+    order: "4",
   },
   {
     title: "Locais de estoque",
     description: "Configure áreas, estoques físicos e freezers da fábrica.",
     href: "/dashboard/cadastros/locais",
     icon: "location",
-    order: "4",
+    order: "5",
   },
   {
     title: "Categorias",
     description: "Agrupe os itens para facilitar consultas e recebimentos.",
     href: "/dashboard/cadastros/categorias",
     icon: "category",
-    order: "5",
+    order: "6",
   },
 ];
 
@@ -79,9 +87,9 @@ export default function CatalogsPage() {
       <aside className="catalog-flow-note">
         <span className="badge badge-green">Ordem recomendada</span>
         <p>
-          Para o primeiro recebimento, cadastre o item e o fornecedor. Crie
-          tamanhos ou embalagens apenas quando cada opção precisar de saldo
-          separado. Depois, informe o local físico onde o lote ficará guardado.
+          Cadastre os itens recebidos, as embalagens usadas na produção e as
+          polpas prontas. Depois informe o fornecedor e o local físico onde o
+          lote ficará guardado.
         </p>
         <Link className="text-link" href="/dashboard/recebimentos/novo">
           Ir para recebimento

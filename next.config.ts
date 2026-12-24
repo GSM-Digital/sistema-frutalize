@@ -39,6 +39,35 @@ const nextConfig: NextConfig = {
   experimental: { serverActions: { bodySizeLimit: "4mb" } },
   cacheComponents: true,
   partialPrefetching: true,
+  async redirects() {
+    return [
+      {
+        source: "/dashboard/cadastros/apresentacoes",
+        destination: "/dashboard/cadastros/embalagens",
+        permanent: false,
+      },
+      {
+        source: "/catalog/products",
+        destination: "/dashboard/cadastros/itens",
+        permanent: false,
+      },
+      {
+        source: "/catalog/variants",
+        destination: "/dashboard/cadastros/embalagens",
+        permanent: false,
+      },
+      {
+        source: "/dashboard/catalog/products",
+        destination: "/dashboard/cadastros/itens",
+        permanent: false,
+      },
+      {
+        source: "/dashboard/catalog/variants",
+        destination: "/dashboard/cadastros/embalagens",
+        permanent: false,
+      },
+    ];
+  },
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },

@@ -113,11 +113,21 @@ export const stockPackagingNavigationLink = {
     "Cadastre pacotes, caixas e sacolas usados no estoque e na produção.",
 } as const;
 
+export const stockSuppliersNavigationLink = {
+  href: "/dashboard/cadastros/fornecedores",
+  label: "Fornecedores cadastrados",
+  shortLabel: "Fornecedores",
+  icon: "supplier",
+  description:
+    "Cadastre e consulte os fornecedores usados no recebimento de mercadorias.",
+} as const;
+
 export const managementMenuLinks = [
   financeArea,
   stockItemsNavigationLink,
   stockProductsNavigationLink,
   stockPackagingNavigationLink,
+  stockSuppliersNavigationLink,
   supportArea,
   teamNavigationLink,
 ] as const;
@@ -149,6 +159,7 @@ export const dashboardSidebarGroups = [
       stockItemsNavigationLink,
       stockProductsNavigationLink,
       stockPackagingNavigationLink,
+      stockSuppliersNavigationLink,
     ],
   },
   {

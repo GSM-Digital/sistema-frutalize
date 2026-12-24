@@ -34,8 +34,9 @@ const catalogs: {
     order: "3",
   },
   {
-    title: "Fornecedores",
-    description: "Organize a identificação e os contatos de cada fornecedor.",
+    title: "Fornecedores cadastrados",
+    description:
+      "Organize a identificação e os contatos de cada fornecedor do recebimento.",
     href: "/dashboard/cadastros/fornecedores",
     icon: "supplier",
     order: "4",

@@ -1,3 +1,4 @@
+import { cnpjChars } from "../formatters";
 import type { CatalogEntity } from "./types";
 
 export const finishedPulpCategory = "Polpas prontas";
@@ -102,9 +103,10 @@ export const catalogs = {
     entity: "suppliers",
     table: "suppliers",
     kind: null,
-    title: "Fornecedores",
+    title: "Fornecedores cadastrados",
     singular: "fornecedor",
-    description: "Contatos e identificação dos parceiros de fornecimento.",
+    description:
+      "Contatos e identificação dos parceiros usados no recebimento de mercadorias.",
   },
   locais: {
     entity: "locations",
@@ -136,6 +138,24 @@ export const catalogs = {
 export type CatalogSlug = keyof typeof catalogs;
 export function isCatalogSlug(value: string): value is CatalogSlug {
   return Object.hasOwn(catalogs, value);
+}
+
+function quotedIlike(pattern: string) {
+  return `"${pattern.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
+}
+
+/** Busca de fornecedores por nome, contato, telefone ou CNPJ, inclusive com máscara. */
+export function supplierSearchFilter(q: string, pattern: string) {
+  const quoted = quotedIlike(pattern);
+  const filters = [
+    `name.ilike.${quoted}`,
+    `contact_name.ilike.${quoted}`,
+    `phone.ilike.${quoted}`,
+  ];
+  const cnpj = cnpjChars(q);
+  if (/\d/.test(q) && cnpj)
+    filters.push(`cnpj.ilike.${quotedIlike(`%${cnpj}%`)}`);
+  return filters.join(",");
 }
 
 export function categoriesForStockKind<

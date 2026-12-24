@@ -4,39 +4,66 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireStaff } from "@/lib/auth";
 import { isUuid } from "@/lib/inventory/validation";
-import { reportStatuses, type SupportReport } from "@/lib/support/types";
+import {
+  parseSupportQueueQuery,
+  supportPath,
+  supportQueueHref,
+} from "@/lib/support/queue";
+import {
+  canManageSupport,
+  isSupportReportStatus,
+  type SupportReport,
+} from "@/lib/support/types";
 
-export async function changeReportStatus(form: FormData) {
-  const { supabase } = await requireStaff();
+function supportRedirect(form: FormData, result: "salvo" | "erro"): never {
+  const query = parseSupportQueueQuery({
+    status: String(form.get("filterStatus") ?? ""),
+    q: String(form.get("q") ?? ""),
+    ordem: String(form.get("order") ?? ""),
+    pagina: String(form.get("page") ?? ""),
+  });
+  const href = supportQueueHref(query);
+  const params = new URLSearchParams(
+    href.includes("?") ? href.slice(href.indexOf("?") + 1) : "",
+  );
+  if (query.page > 1) params.set("pagina", String(query.page));
+  params.set(result, "1");
+  revalidatePath(supportPath);
+  redirect(`${supportPath}?${params}`);
+}
+
+export async function updateSupportReport(form: FormData) {
+  const { supabase, member } = await requireStaff();
+  if (!canManageSupport(member.role)) supportRedirect(form, "erro");
+
   const id = form.get("id");
-  const status = String(form.get("status")) as SupportReport["status"];
-  const currentStatus = String(
-    form.get("currentStatus"),
-  ) as SupportReport["status"];
-  const filters = new URLSearchParams();
-  const filterStatus = String(form.get("filterStatus"));
-  if (filterStatus === "all" || Object.hasOwn(reportStatuses, filterStatus))
-    filters.set("status", filterStatus);
-  if (form.get("order") === "asc") filters.set("ordem", "asc");
-  if (/^\d{1,6}$/.test(String(form.get("page"))))
-    filters.set("pagina", String(form.get("page")));
-  let updated = false;
+  const status = String(form.get("status"));
+  const currentStatus = String(form.get("currentStatus"));
+  const noteRaw = String(form.get("resolution_note") ?? "").trim();
+  const currentNote = String(form.get("currentNote") ?? "").trim();
+  const note = noteRaw.length ? noteRaw : null;
+
   if (
-    isUuid(id) &&
-    status !== currentStatus &&
-    Object.hasOwn(reportStatuses, status) &&
-    Object.hasOwn(reportStatuses, currentStatus)
-  ) {
-    const { data, error } = await supabase
-      .from("support_reports")
-      .update({ status })
-      .eq("id", id)
-      .eq("status", currentStatus)
-      .select("id")
-      .maybeSingle();
-    updated = Boolean(data && !error);
-  }
-  filters.set(updated ? "salvo" : "erro", "1");
-  revalidatePath("/dashboard/suporte");
-  redirect(`/dashboard/suporte?${filters}`);
+    !isUuid(id) ||
+    !isSupportReportStatus(status) ||
+    !isSupportReportStatus(currentStatus) ||
+    noteRaw.length > 4000
+  )
+    supportRedirect(form, "erro");
+
+  if (status === currentStatus && (note ?? "") === currentNote)
+    supportRedirect(form, "erro");
+
+  const { data, error } = await supabase
+    .from("support_reports")
+    .update({
+      status: status as SupportReport["status"],
+      resolution_note: note,
+    })
+    .eq("id", id)
+    .eq("status", currentStatus)
+    .select("id")
+    .maybeSingle();
+
+  supportRedirect(form, data && !error ? "salvo" : "erro");
 }

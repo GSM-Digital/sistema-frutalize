@@ -1,53 +1,80 @@
+import Link from "next/link";
 import { FilterForm } from "@/components/filter-form";
+import { EditForm } from "@/components/edit-form";
+import { PageHeading, Pagination } from "@/components/inventory/ui";
+import { ReportTrigger } from "@/components/support/report-dialog";
 import { getAccess } from "@/lib/auth";
 import { dateTime } from "@/lib/inventory/format";
-import { listParams } from "@/lib/inventory/validation";
-import { PageHeading, Pagination } from "@/components/inventory/ui";
-import { EditForm } from "@/components/edit-form";
+import type { SearchParams } from "@/lib/inventory/types";
 import {
+  countSupportReports,
+  parseSupportQueueQuery,
+  supportPath,
+  supportQueueFilterValues,
+  supportQueueHref,
+  supportQueueStatusEntries,
+  supportSearchFilter,
+  supportStatusFilterValues,
+} from "@/lib/support/queue";
+import {
+  canManageSupport,
   reportCategories,
   reportStatuses,
   supportBucket,
+  supportQueueStatuses,
   type SupportReport,
 } from "@/lib/support/types";
-import { changeReportStatus } from "./actions";
+import { updateSupportReport } from "./actions";
 
-const path = "/dashboard/suporte";
+export const instant = false;
+
 const imagePath = (report: SupportReport, name: string) =>
   `${report.author_id}/${report.id}/${name}`;
+
+function statusBadgeClass(status: SupportReport["status"]) {
+  if (status === "done") return "badge badge-green";
+  if (status === "in_progress" || status === "in_review")
+    return "badge badge-amber";
+  if (status === "discarded") return "badge badge-danger";
+  return "badge";
+}
 
 export default async function SupportPage({
   searchParams,
 }: {
-  searchParams: Promise<{
-    status?: string;
-    ordem?: string;
-    pagina?: string;
-    salvo?: string;
-    erro?: string;
-  }>;
+  searchParams: Promise<SearchParams>;
 }) {
   const access = await getAccess();
   if (access.status !== "ready") return null;
   const params = await searchParams;
-  const status =
-    params.status === "all"
-      ? "all"
-      : typeof params.status === "string" &&
-          Object.hasOwn(reportStatuses, params.status)
-        ? (params.status as SupportReport["status"])
-        : "todo";
-  const ascending = params.ordem === "asc";
-  const { from, to, page } = listParams(params);
-  const query = access.supabase
+  const query = parseSupportQueueQuery(params);
+  const canManage = canManageSupport(access.member.role);
+
+  let countQuery = access.supabase.from("support_reports").select("status");
+  let listQuery = access.supabase
     .from("support_reports")
     .select("*", { count: "exact" });
-  if (status !== "all") query.eq("status", status);
-  const { data, error, count } = await query
-    .order("created_at", { ascending })
-    .order("id", { ascending })
-    .range(from, to);
-  const reports = data ?? [];
+  const statusValues = supportStatusFilterValues(query.status);
+  if (statusValues) listQuery = listQuery.in("status", statusValues);
+  if (query.q) {
+    const search = supportSearchFilter(query.pattern);
+    countQuery = countQuery.or(search);
+    listQuery = listQuery.or(search);
+  }
+
+  const [{ data: statusRows, error: countError }, { data, error, count }] =
+    await Promise.all([
+      countQuery,
+      listQuery
+        .order("created_at", { ascending: query.ascending })
+        .order("id", { ascending: query.ascending })
+        .range(query.from, query.to),
+    ]);
+
+  const reports = (data ?? []) as SupportReport[];
+  const counts = countSupportReports(
+    ((statusRows ?? []) as Pick<SupportReport, "status">[]) ?? [],
+  );
   const images = reports.flatMap((report) =>
     report.attachments.map((name) => imagePath(report, name)),
   );
@@ -62,19 +89,65 @@ export default async function SupportPage({
 
   return (
     <>
-      <PageHeading title="Suporte" />
+      <PageHeading title="Suporte">
+        <ReportTrigger className="btn btn-primary">
+          Reportar problema
+        </ReportTrigger>
+      </PageHeading>
+      <p className="support-lead muted">
+        Acompanhe os relatos enviados pelo sistema, atualize a situação e
+        registre a resolução.
+      </p>
+      <section
+        className="support-status-grid"
+        aria-label="Resumo dos relatos por situação"
+      >
+        {supportQueueStatusEntries.map(([status, label]) => (
+          <Link
+            key={status}
+            href={supportQueueHref(query, status)}
+            className={`support-status-card${query.status === status ? " is-active" : ""}`}
+          >
+            <span>{label}</span>
+            <strong>{counts[status]}</strong>
+            <small>
+              {status === "todo"
+                ? "Novos relatos entram aqui"
+                : status === "done"
+                  ? "Chamados encerrados"
+                  : "Chamados nesta etapa"}
+            </small>
+          </Link>
+        ))}
+      </section>
       <FilterForm
-        action={path}
+        action={supportPath}
         className="filter-bar support-filters"
         label="Filtrar relatos"
-        values={{ status, ordem: ascending ? "asc" : "desc" }}
-        page={page}
+        values={supportQueueFilterValues(query)}
+        page={query.page}
       >
+        <div className="filter-search">
+          <label className="sr-only" htmlFor="support-search">
+            Buscar relatos
+          </label>
+          <input
+            id="support-search"
+            type="search"
+            name="q"
+            defaultValue={query.q}
+            maxLength={80}
+            placeholder="Descrição, pessoa, página ou resolução…"
+          />
+        </div>
         <label className="field">
           <span className="field-label">Situação</span>
-          <select name="status" defaultValue={status}>
-            <option value="all">Todas</option>
-            {Object.entries(reportStatuses).map(([value, label]) => (
+          <select
+            name="status"
+            defaultValue={query.status === "all" ? "" : query.status}
+          >
+            <option value="">Todas</option>
+            {supportQueueStatusEntries.map(([value, label]) => (
               <option key={value} value={value}>
                 {label}
               </option>
@@ -83,7 +156,7 @@ export default async function SupportPage({
         </label>
         <label className="field">
           <span className="field-label">Data de envio</span>
-          <select name="ordem" defaultValue={ascending ? "asc" : "desc"}>
+          <select name="ordem" defaultValue={query.ascending ? "asc" : "desc"}>
             <option value="desc">Mais recentes primeiro</option>
             <option value="asc">Mais antigos primeiro</option>
           </select>
@@ -91,15 +164,15 @@ export default async function SupportPage({
       </FilterForm>
       {params.salvo && (
         <p className="form-success" role="status">
-          Situação atualizada.
+          Chamado atualizado.
         </p>
       )}
       {params.erro && (
         <p className="form-error" role="alert">
-          Não foi possível atualizar a situação.
+          Não foi possível atualizar o chamado.
         </p>
       )}
-      {error ? (
+      {error || countError ? (
         <p className="notice" role="alert">
           Não foi possível consultar os relatos.
         </p>
@@ -109,12 +182,17 @@ export default async function SupportPage({
             <p className="panel panel-inset">Nenhum relato encontrado.</p>
           )}
           {reports.map((report) => (
-            <article key={report.id} className="panel panel-inset space-y-3">
+            <article
+              key={report.id}
+              className="panel panel-inset support-ticket"
+            >
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="font-semibold">
                   {reportCategories[report.category]}
                 </h2>
-                <span className="badge">{reportStatuses[report.status]}</span>
+                <span className={statusBadgeClass(report.status)}>
+                  {reportStatuses[report.status]}
+                </span>
               </div>
               <p className="muted text-sm [overflow-wrap:anywhere]">
                 <strong>
@@ -147,6 +225,11 @@ export default async function SupportPage({
               <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">
                 {report.description}
               </p>
+              {report.resolution_note && (
+                <p className="support-resolution">
+                  <strong>Resolução:</strong> {report.resolution_note}
+                </p>
+              )}
               {report.attachments.length > 0 && (
                 <ul
                   aria-label="Imagens anexadas"
@@ -175,45 +258,82 @@ export default async function SupportPage({
                   })}
                 </ul>
               )}
-              <EditForm
-                key={report.status}
-                action={changeReportStatus}
-                className="support-status-form"
-                initialValues={{ status: report.status }}
-                saveLabel="Salvar situação"
-              >
-                <input type="hidden" name="id" value={report.id} />
-                <input
-                  type="hidden"
-                  name="currentStatus"
-                  value={report.status}
-                />
-                <input type="hidden" name="filterStatus" value={status} />
-                <input
-                  type="hidden"
-                  name="order"
-                  value={ascending ? "asc" : "desc"}
-                />
-                <input type="hidden" name="page" value={page} />
-                <label className="field">
-                  <span className="field-label">Alterar situação</span>
-                  <select name="status" defaultValue={report.status}>
-                    {Object.entries(reportStatuses).map(([value, label]) => (
-                      <option key={value} value={value}>
-                        {label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              </EditForm>
+              {canManage && (
+                <EditForm
+                  key={`${report.id}-${report.status}-${report.resolution_note ?? ""}`}
+                  action={updateSupportReport}
+                  className="support-status-form"
+                  initialValues={{
+                    status:
+                      report.status === "discarded" ? "done" : report.status,
+                    resolution_note: report.resolution_note ?? "",
+                  }}
+                  saveLabel="Salvar chamado"
+                >
+                  <input type="hidden" name="id" value={report.id} />
+                  <input
+                    type="hidden"
+                    name="currentStatus"
+                    value={report.status}
+                  />
+                  <input
+                    type="hidden"
+                    name="currentNote"
+                    value={report.resolution_note ?? ""}
+                  />
+                  <input
+                    type="hidden"
+                    name="filterStatus"
+                    value={query.status}
+                  />
+                  <input type="hidden" name="q" value={query.q} />
+                  <input
+                    type="hidden"
+                    name="order"
+                    value={query.ascending ? "asc" : "desc"}
+                  />
+                  <input type="hidden" name="page" value={query.page} />
+                  <label className="field">
+                    <span className="field-label">Alterar situação</span>
+                    <select
+                      name="status"
+                      defaultValue={
+                        report.status === "discarded" ? "done" : report.status
+                      }
+                    >
+                      {Object.entries(supportQueueStatuses).map(
+                        ([value, label]) => (
+                          <option key={value} value={value}>
+                            {label}
+                          </option>
+                        ),
+                      )}
+                    </select>
+                  </label>
+                  <label className="field support-note-field">
+                    <span className="field-label">Nota de resolução</span>
+                    <textarea
+                      name="resolution_note"
+                      rows={3}
+                      maxLength={4000}
+                      defaultValue={report.resolution_note ?? ""}
+                      placeholder="Descreva a análise ou o que foi feito."
+                    />
+                  </label>
+                </EditForm>
+              )}
             </article>
           ))}
-          {((count ?? 0) > 25 || page > 1) && (
+          {((count ?? 0) > 25 || query.page > 1) && (
             <Pagination
               count={count ?? 0}
-              page={page}
-              path={path}
-              params={{ status, ordem: ascending ? "asc" : "desc" }}
+              page={query.page}
+              path={supportPath}
+              params={{
+                ...(query.status === "all" ? {} : { status: query.status }),
+                ...(query.q ? { q: query.q } : {}),
+                ordem: query.ascending ? "asc" : "desc",
+              }}
             />
           )}
         </section>

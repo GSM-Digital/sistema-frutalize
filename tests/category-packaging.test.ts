@@ -71,20 +71,16 @@ test("category packaging is inherited by every item in the category", async (t) 
     has_variants: true,
     active: true,
   });
-  const existing = await save("variants", {
-    name: "Pacote 100g",
-    product_id: goiaba,
-    sku: "GOIABA-100",
-    unit_weight_kg: 0.1,
-    active: true,
-  });
-  const categoryPack = await save("variants", {
-    name: "Pacote 100g",
-    category_id: category,
-    sku: "PCT-100-CAT",
-    unit_weight_kg: 0.1,
-    active: true,
-  });
+  const categoryPack = (
+    await db.query<{ id: string }>(
+      `select id from item_variants
+       where category_id=$1 and product_id is null
+         and lower(trim(name)) in ('pacote 100g', 'pacote 100 g')
+       order by created_at, id
+       limit 1`,
+      [category],
+    )
+  ).rows[0].id;
   const morango = await save("products", {
     name: "Polpa Morango",
     category_id: category,
@@ -111,30 +107,40 @@ test("category packaging is inherited by every item in the category", async (t) 
   const goiabaRows = copies.rows.filter((row) => row.product_id === goiaba);
   const morangoRows = copies.rows.filter((row) => row.product_id === morango);
   assert.equal(goiabaRows.length, 1);
-  assert.equal(goiabaRows[0].inherited_from_variant_id, null);
+  assert.equal(goiabaRows[0].inherited_from_variant_id, categoryPack);
   assert.equal(morangoRows.length, 1);
   assert.equal(morangoRows[0].inherited_from_variant_id, categoryPack);
   assert.equal(Number(morangoRows[0].unit_weight_kg), 0.1);
 
-  const visible = await db.query<{ id: string }>(
-    `select id from item_variants
-     where not is_default and inherited_from_variant_id is null
-     order by sku`,
+  const extraSize = await save("variants", {
+    name: "Pacote 500g",
+    category_id: category,
+    sku: "PCT-500-CAT",
+    unit_weight_kg: 0.5,
+    active: true,
+  });
+  const inheritedExtra = await db.query<{
+    inherited_from_variant_id: string | null;
+    unit_weight_kg: number;
+  }>(
+    `select inherited_from_variant_id, unit_weight_kg
+     from item_variants
+     where product_id=$1 and name='Pacote 500g'`,
+    [morango],
   );
-  assert.deepEqual(
-    visible.rows.map((row) => row.id).sort(),
-    [existing, categoryPack].sort(),
-  );
+  assert.equal(inheritedExtra.rows.length, 1);
+  assert.equal(inheritedExtra.rows[0].inherited_from_variant_id, extraSize);
+  assert.equal(Number(inheritedExtra.rows[0].unit_weight_kg), 0.5);
 
   await db.query("select save_catalog('variants',$1,$2,'Peso da categoria')", [
-    categoryPack,
-    JSON.stringify({ unit_weight_kg: 0.12 }),
+    extraSize,
+    JSON.stringify({ unit_weight_kg: 0.48 }),
   ]);
   const updated = await db.query<{ unit_weight_kg: number }>(
     "select unit_weight_kg from item_variants where product_id=$1 and inherited_from_variant_id=$2",
-    [morango, categoryPack],
+    [morango, extraSize],
   );
-  assert.equal(Number(updated.rows[0].unit_weight_kg), 0.12);
+  assert.equal(Number(updated.rows[0].unit_weight_kg), 0.48);
 });
 
 test("existing finished pulp with direct entry inherits category packaging", async (t) => {

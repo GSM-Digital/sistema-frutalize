@@ -7,6 +7,7 @@ import {
   finishedPulpCategory,
   isCatalogSlug,
 } from "@/lib/inventory/catalog";
+import { isFinishedPulpCategory } from "@/lib/inventory/finished-pulp";
 import { catalogOptions } from "@/lib/inventory/queries";
 import { isUuid, listParams } from "@/lib/inventory/validation";
 import { quantity } from "@/lib/inventory/format";
@@ -223,9 +224,13 @@ export default async function CatalogPage({
                             {row.requires_expiry
                               ? "Exige validade"
                               : "Validade opcional"}
-                            {row.has_variants
-                              ? " · tamanhos separados"
-                              : " · entrada direta"}
+                            {isFinishedPulpCategory(
+                              nameFor("category_id", row.category_id),
+                            )
+                              ? " · Pacote 100g"
+                              : row.has_variants
+                                ? " · tamanhos separados"
+                                : " · entrada direta"}
                             {(() => {
                               const months = frozenShelfLifeMonths(row);
                               return months

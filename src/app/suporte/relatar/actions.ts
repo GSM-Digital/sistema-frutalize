@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import {
   reportCategories,
@@ -100,5 +101,6 @@ export async function sendReport(
       await bucket.remove(attachments.map((name) => `${folder}/${name}`));
     return { error: "Não foi possível confirmar o envio do relato." };
   }
+  revalidatePath("/dashboard/suporte");
   return { success: true };
 }

@@ -1928,9 +1928,10 @@ test("operations: migration replay, atomic business rules and authorization", as
   );
 
   await t.test(
-    "support queue is admin-only and audit reasons are optional only for admins",
+    "support queue lets authors follow reports and staff triage them",
     async () => {
       const id = randomUUID();
+      const otherId = randomUUID();
       const submit = () =>
         db.query(
           "insert into support_reports(id,category,description,source_path) values ($1,'suggestion','Relato de teste','/dashboard/lotes')",
@@ -1958,11 +1959,48 @@ test("operations: migration replay, atomic business rules and authorization", as
       await submit();
       assert.equal(
         await scalar("select count(*)::int from support_reports"),
-        0,
+        1,
+      );
+      assert.equal(
+        await scalar("select status from support_reports where id=$1", [id]),
+        "todo",
       );
       await db.query(
         "update support_reports set status='discarded' where id=$1",
         [id],
+      );
+      assert.equal(
+        await scalar("select status from support_reports where id=$1", [id]),
+        "todo",
+      );
+      await user(manager);
+      await db.query(
+        "insert into support_reports(id,category,description,source_path) values ($1,'problem','Relato do gestor','/dashboard')",
+        [otherId],
+      );
+      assert.equal(
+        await scalar("select count(*)::int from support_reports"),
+        2,
+      );
+      await db.query(
+        "update support_reports set status='in_review', resolution_note='Analisando o print' where id=$1",
+        [id],
+      );
+      assert.equal(
+        await scalar("select status from support_reports where id=$1", [id]),
+        "in_review",
+      );
+      await user(collaborator);
+      assert.equal(
+        await scalar("select count(*)::int from support_reports"),
+        1,
+      );
+      assert.equal(
+        await scalar(
+          "select resolution_note from support_reports where id=$1",
+          [id],
+        ),
+        "Analisando o print",
       );
       await assert.rejects(
         command("time", "correct", { reason: "" }),
@@ -1981,10 +2019,6 @@ test("operations: migration replay, atomic business rules and authorization", as
         ]),
         "/dashboard/lotes",
       );
-      assert.equal(
-        await scalar("select status from support_reports where id=$1", [id]),
-        "todo",
-      );
       await db.query(
         "update support_reports set status='in_progress' where id=$1",
         [id],
@@ -1993,10 +2027,27 @@ test("operations: migration replay, atomic business rules and authorization", as
         await scalar("select status from support_reports where id=$1", [id]),
         "in_progress",
       );
+      await db.query(
+        "update support_reports set status='done', resolution_note='Corrigido no estoque' where id=$1",
+        [id],
+      );
+      assert.equal(
+        await scalar("select status from support_reports where id=$1", [id]),
+        "done",
+      );
       assert.equal(
         (await command("alerts", "evaluate", { reason: "" })).ok,
         true,
       );
+      const workflow = await readFile(
+        new URL(
+          "../supabase/migrations/20261225003000_support_ticket_workflow.sql",
+          import.meta.url,
+        ),
+        "utf8",
+      );
+      await db.exec("reset role");
+      await db.exec(workflow);
     },
   );
 

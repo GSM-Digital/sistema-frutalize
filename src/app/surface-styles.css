@@ -1175,6 +1175,62 @@ html:has(.report-dialog[open]) {
   display: grid;
   gap: 1rem;
 }
+.support-lead {
+  margin: -0.4rem 0 0.2rem;
+  max-width: 42rem;
+  line-height: 1.6;
+}
+.support-status-grid {
+  display: grid;
+  gap: var(--item-gap);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.support-status-card {
+  display: grid;
+  gap: 0.35rem;
+  min-height: 7.5rem;
+  padding: var(--panel-inset);
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: var(--surface);
+  text-align: left;
+  text-decoration: none;
+  color: inherit;
+}
+.support-status-card span {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+.support-status-card strong {
+  font-size: clamp(1.2rem, 2vw, 1.6rem);
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+.support-status-card small {
+  color: var(--muted);
+  font-size: 0.75rem;
+  line-height: 1.45;
+}
+.support-status-card.is-active {
+  border-color: light-dark(#b7d7b0, var(--dark-line));
+  background: light-dark(#f3faf1, var(--dark-raised));
+  box-shadow: 0 0 0 2px light-dark(#236b3c, var(--dark-accent));
+}
+.support-status-card.is-active span,
+.support-status-card.is-active strong {
+  color: light-dark(#236b3c, var(--dark-accent));
+}
+.support-ticket {
+  display: grid;
+  gap: 0.75rem;
+}
+.support-resolution {
+  padding: 0.75rem 0.9rem;
+  border-radius: 0.75rem;
+  background: light-dark(#f3faf1, var(--dark-raised));
+  line-height: 1.55;
+}
 .support-filters.filter-bar {
   padding: 0;
   border: 0;
@@ -1185,6 +1241,13 @@ html:has(.report-dialog[open]) {
   align-items: flex-end;
   gap: 0.75rem;
 }
+.support-note-field {
+  flex: 1 1 16rem;
+}
+.support-note-field textarea {
+  width: 100%;
+  min-height: 5.5rem;
+}
 .edit-form-actions {
   display: flex;
   flex-wrap: wrap;
@@ -1193,9 +1256,18 @@ html:has(.report-dialog[open]) {
 .support-status-form .btn {
   min-height: 44px;
 }
+@media (max-width: 1023px) {
+  .support-status-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 @media (max-width: 639px) {
+  .support-status-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .support-filters > .field,
-  .support-status-form > .field {
+  .support-status-form > .field,
+  .support-note-field {
     flex: 1 1 10rem;
   }
 }
@@ -1248,9 +1320,13 @@ html:has(.report-dialog[open]) {
   .sidebar-controls-open {
     z-index: 65;
   }
-  .sidebar-controls-open .sidebar-toggle {
+  .sidebar-controls-open .sidebar-controls-row,
+  .sidebar-controls-open .sidebar-toggle,
+  .sidebar-controls-open .sidebar-menu-button {
     position: relative;
     z-index: 1;
+  }
+  .sidebar-controls-open .sidebar-menu-button {
     background: var(--surface);
   }
   .sidebar-account-backdrop {
@@ -1259,7 +1335,6 @@ html:has(.report-dialog[open]) {
     inset: 0;
     border: 0;
     cursor: default;
-    pointer-events: none;
     animation: reveal-overlay 180ms ease both;
   }
 }

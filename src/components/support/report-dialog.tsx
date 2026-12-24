@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { useRouter } from "next/navigation";
 import { sendReport } from "@/app/suporte/relatar/actions";
 import { ReportForm } from "@/app/suporte/relatar/report-form";
 
@@ -68,6 +69,7 @@ function ReportDialog({
   const dialog = useRef<HTMLDialogElement>(null);
   const confirmation = useRef<HTMLHeadingElement>(null);
   const [state, action, pending] = useActionState(sendReport, {});
+  const router = useRouter();
 
   useEffect(() => {
     const element = dialog.current;
@@ -78,9 +80,10 @@ function ReportDialog({
     if (!state.success) return;
     const element = dialog.current;
     confirmation.current?.focus({ preventScroll: true });
+    router.refresh();
     const timer = window.setTimeout(() => element?.close(), 9000);
     return () => window.clearTimeout(timer);
-  }, [state.success]);
+  }, [router, state.success]);
 
   return (
     <dialog

@@ -11,6 +11,8 @@ export type DashboardNavLink = {
   description?: string;
   /** Quando omitido, o atalho segue `dashboardNavRoles`. */
   roles?: readonly string[];
+  /** Quando `false`, o atalho fica no menu e some dos cards da Início. */
+  home?: boolean;
 };
 
 export type DashboardNavGroup = {
@@ -61,16 +63,17 @@ export const financeArea = {
 
 const assistantArea = {
   href: "/dashboard/assistente",
-  label: "Assistente",
-  shortLabel: "Assistente",
+  label: "Liza",
+  shortLabel: "Liza",
   icon: "bot",
   description: "Pergunte à Liza sobre a Frutalize e organize seus lembretes.",
+  home: false,
 } as const;
 
 export const teamNavigationLink = {
   href: "/dashboard/gestao/staff",
-  label: "Equipes e usuários",
-  shortLabel: "Equipe",
+  label: "Usuários",
+  shortLabel: "Usuários",
   icon: "users",
   description: "Gerencie equipes, convites, papéis e o acesso de cada pessoa.",
 } as const;
@@ -124,7 +127,11 @@ export const dashboardSidebarGroups = [
   },
   {
     label: "Operação",
-    links: [receivingArea, stockArea, productionBoardArea, financeArea],
+    links: [receivingArea, productionBoardArea],
+  },
+  {
+    label: "Estoque e financeiro",
+    links: [stockArea, financeArea],
   },
   {
     label: "Cadastros de estoque",
@@ -169,15 +176,15 @@ function homeCardsFromLinks(
   links: readonly DashboardNavLink[],
 ): DashboardHomeCard[] {
   return links.flatMap((link) =>
-    link.href !== homeHref && link.description
+    link.href !== homeHref && link.home !== false && link.description
       ? [{ ...link, description: link.description }]
       : [],
   );
 }
 
 /**
- * Cards da página Início: mesmas seções e ordem do menu, sem o próprio Início
- * e sem seção ou linha divisória órfã.
+ * Cards da página Início: mesmas seções e ordem do menu, sem o próprio Início,
+ * sem atalhos marcados só para o menu e sem seção ou linha divisória órfã.
  */
 export function dashboardHomeGroups(
   role?: string | null,

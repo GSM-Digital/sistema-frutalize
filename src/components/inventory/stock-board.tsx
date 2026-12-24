@@ -23,6 +23,11 @@ import {
   resolvedShelfLifeMonths,
   suggestedFrozenExpiry,
 } from "@/lib/inventory/shelf-life";
+import {
+  plannedInputConsumption,
+  recipeForProduction,
+} from "@/lib/inventory/product-inputs";
+import type { ProductionInputNeed } from "@/lib/inventory/types";
 import { businessDate } from "@/lib/inventory/validation";
 import {
   stockItemsNavigationLink,
@@ -87,6 +92,7 @@ export function StockBoard({
   categoryHasPackaging,
   freezers,
   requestedOrder,
+  productInputs = [],
 }: {
   data: StockBoardData;
   today: string;
@@ -95,9 +101,11 @@ export function StockBoard({
   categoryHasPackaging: boolean;
   freezers: Choice[];
   requestedOrder?: string;
+  productInputs?: ProductionInputNeed[];
 }) {
   const [clock, setClock] = useState(data.server_time);
   const [packagingId, setPackagingId] = useState("");
+  const [producedQuantity, setProducedQuantity] = useState("");
   const packaging = products.find(
     (product) =>
       product.id ===
@@ -111,6 +119,15 @@ export function StockBoard({
     packaging && shelfLifeMonths
       ? suggestedFrozenExpiry(productionDate, shelfLifeMonths)
       : null;
+  const producedCount = Number(producedQuantity);
+  const missingInputs =
+    packaging != null &&
+    Number.isFinite(producedCount) &&
+    producedCount > 0 &&
+    plannedInputConsumption(
+      recipeForProduction(productInputs, packaging.productId, packaging.id),
+      producedCount,
+    ).some((item) => item.needed > item.available);
   const [message, setMessage] = useState<string | null>(null);
   const [dragging, setDragging] = useState<Dragged | null>(null);
   const [highlight, setHighlight] = useState<string | null>(null);
@@ -157,6 +174,7 @@ export function StockBoard({
     editor.current?.close();
     setDialogMove(null);
     setPackagingId("");
+    setProducedQuantity("");
     setColumnEditor(null);
     setMessage(null);
     setPhotoIds([]);
@@ -802,6 +820,10 @@ export function StockBoard({
                       pattern="[0-9]*[1-9][0-9]*"
                       maxLength={9}
                       required
+                      value={producedQuantity}
+                      onChange={(event) =>
+                        setProducedQuantity(event.target.value)
+                      }
                     />
                   </div>
                   <div className="field">
@@ -855,6 +877,16 @@ export function StockBoard({
                     </p>
                   )}
                 </div>
+                {packaging && (
+                  <ProductionInputsPreview
+                    recipes={recipeForProduction(
+                      productInputs,
+                      packaging.productId,
+                      packaging.id,
+                    )}
+                    quantity={Number(producedQuantity)}
+                  />
+                )}
                 <details>
                   <summary>Adicionar observação</summary>
                   <div className="field mt-2">
@@ -896,7 +928,9 @@ export function StockBoard({
                     dialogMove.target.stage === 3 &&
                     (photoIds.length < 1 || !preparedWeight.trim())) ||
                   (dialogMove.target.stage === 5 &&
-                    (!packaging?.unitWeightKg || !freezers.length))
+                    (!packaging?.unitWeightKg ||
+                      !freezers.length ||
+                      missingInputs))
                 }
               >
                 {busy
@@ -916,6 +950,52 @@ export function StockBoard({
       )}
     </section>
   );
+}
+
+function ProductionInputsPreview({
+  recipes,
+  quantity,
+}: {
+  recipes: ProductionInputNeed[];
+  quantity: number;
+}) {
+  if (!recipes.length) return null;
+  const planned = plannedInputConsumption(
+    recipes,
+    Number.isFinite(quantity) && quantity > 0 ? quantity : 0,
+  );
+  const missing = planned.some(
+    (item) => quantity > 0 && item.needed > item.available,
+  );
+  return (
+    <div className={missing ? "notice grid gap-2" : "grid gap-2"}>
+      <p>
+        <strong>Insumos que serão baixados</strong>
+      </p>
+      <ul className="bom-preview">
+        {planned.map((item) => (
+          <li key={item.inputVariantId}>
+            {item.inputName}:{" "}
+            {quantity > 0
+              ? quantityInWordsSafe(item.needed, item.unit)
+              : `${item.quantityPerUnit} por unidade`}
+            {" · "}
+            disponível {quantityInWordsSafe(item.available, item.unit)}
+          </li>
+        ))}
+      </ul>
+      {missing && (
+        <p>
+          O estoque atual não cobre a ficha técnica desta quantidade. Ajuste a
+          produção ou receba os insumos antes de registrar.
+        </p>
+      )}
+    </div>
+  );
+}
+
+function quantityInWordsSafe(value: number, unit: string | null) {
+  return quantity(value, unit ?? undefined);
 }
 
 function PreparationCompletionFields({

@@ -220,6 +220,68 @@ export function catalogInput(entity: CatalogEntity, data: FormData): Json {
   }
   return values;
 }
+export function productInputsFromForm(data: FormData): {
+  variant_id: string | null;
+  input_variant_id: string;
+  quantity_per_unit: number;
+}[] {
+  const raw = data.get("product_inputs");
+  if (raw === null || raw === "") return [];
+  if (typeof raw !== "string")
+    throw new ValidationError("Informe a ficha técnica de insumos.");
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    throw new ValidationError("Informe a ficha técnica de insumos.");
+  }
+  if (!Array.isArray(parsed) || parsed.length > 40)
+    throw new ValidationError("A ficha técnica aceita no máximo 40 insumos.");
+  const seen = new Set<string>();
+  return parsed.map((item) => {
+    if (!item || typeof item !== "object" || Array.isArray(item))
+      throw new ValidationError(
+        "Cada insumo da ficha técnica precisa de item e quantidade.",
+      );
+    const row = item as Record<string, unknown>;
+    const variantId =
+      row.variant_id === null || row.variant_id === ""
+        ? null
+        : typeof row.variant_id === "string"
+          ? row.variant_id
+          : "";
+    if (variantId !== null && !isUuid(variantId))
+      throw new ValidationError(
+        "Selecione um tamanho ou embalagem deste item.",
+      );
+    if (!isUuid(row.input_variant_id))
+      throw new ValidationError("Selecione o item de insumo.");
+    const quantityRaw =
+      typeof row.quantity_per_unit === "number"
+        ? String(row.quantity_per_unit)
+        : typeof row.quantity_per_unit === "string"
+          ? row.quantity_per_unit
+          : "";
+    const quantityData = new FormData();
+    quantityData.set("quantity_per_unit", quantityRaw.replace(".", ","));
+    const quantity = decimalField(quantityData, "quantity_per_unit");
+    if (quantity === null)
+      throw new ValidationError(
+        "Informe a quantidade consumida por unidade produzida.",
+      );
+    const key = `${variantId ?? ""}:${row.input_variant_id}`;
+    if (seen.has(key))
+      throw new ValidationError(
+        "Cada insumo pode aparecer uma vez na mesma ficha técnica.",
+      );
+    seen.add(key);
+    return {
+      variant_id: variantId,
+      input_variant_id: row.input_variant_id,
+      quantity_per_unit: quantity,
+    };
+  });
+}
 export function receiptInput(data: FormData) {
   const received = operationalDateField(data, "received_at");
   const manufactured = dateField(data, "manufactured_on", true);

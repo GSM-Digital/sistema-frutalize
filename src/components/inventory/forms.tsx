@@ -20,6 +20,7 @@ import {
 } from "@/lib/inventory/shelf-life";
 import { addDays } from "@/lib/inventory/validation";
 import { productionBoardArea } from "@/lib/navigation";
+import { ProductInputsFields } from "./product-inputs-fields";
 import {
   externalDestinations,
   isFruitCategory,
@@ -210,6 +211,23 @@ export function CatalogForm({
   const [variantLink, setVariantLink] = useState<"category" | "product">(
     record?.category_id ? "category" : "product",
   );
+  const [hasVariantsChoice, setHasVariantsChoice] = useState<boolean | null>(
+    null,
+  );
+  const productInputsValue = JSON.stringify(
+    (options.productInputs ?? [])
+      .filter((item) => item.product_id === record?.id)
+      .map((item) => ({
+        variant_id: item.variant_id,
+        input_variant_id: item.input_variant_id,
+        quantity_per_unit: Number(item.quantity_per_unit),
+      }))
+      .sort((left, right) =>
+        `${left.variant_id ?? ""}:${left.input_variant_id}`.localeCompare(
+          `${right.variant_id ?? ""}:${right.input_variant_id}`,
+        ),
+      ),
+  );
   const selectedCategory =
     categorySelection?.formKey === state.successId && categorySelection
       ? categorySelection.id
@@ -234,6 +252,9 @@ export function CatalogForm({
         record?.has_variants ??
           (productionOrder && presetCategory ? "true" : "false"),
       ));
+  const hasVariants = isFinishedPulp
+    ? true
+    : (hasVariantsChoice ?? hasVariantsValue === "true");
   const v = (key: string, fallback = "") =>
     state.values?.[key] ?? String(record?.[key] ?? fallback);
   const initialValues = record
@@ -264,6 +285,8 @@ export function CatalogForm({
         ]),
       )
     : undefined;
+  if (initialValues && entity === "products")
+    initialValues.product_inputs = productInputsValue;
   return (
     <EditForm
       key={state.successId ?? "initial"}
@@ -330,6 +353,7 @@ export function CatalogForm({
                 label="Possui tamanhos ou embalagens separados?"
                 name="has_variants"
                 value={hasVariantsValue}
+                onChange={(value) => setHasVariantsChoice(value === "true")}
                 hint={
                   isFinishedPulp
                     ? "Polpas prontas usam as embalagens da categoria, como Pacote 100 g. O saldo fica separado por embalagem."
@@ -475,6 +499,15 @@ export function CatalogForm({
             value={state.values?.reason ?? ""}
           />
         </div>
+        {entity === "products" && (
+          <ProductInputsFields
+            productId={record?.id}
+            hasVariants={hasVariants}
+            variants={options.variants}
+            inputs={options.productInputs ?? []}
+            disabled={pending}
+          />
+        )}
       </fieldset>
       <Result state={state} />
       {productionOrder && state.success && (

@@ -48,6 +48,7 @@ export default async function ProductionBoardPage({
         productsWithoutPackaging={catalog.productsWithoutPackaging}
         categoryHasPackaging={catalog.categoryHasPackaging}
         freezers={catalog.freezers}
+        productInputs={catalog.productInputs}
       />
     </>
   );

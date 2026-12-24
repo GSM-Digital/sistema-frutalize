@@ -11,6 +11,7 @@ export function EditForm({
   pending,
   children,
   cancel,
+  alwaysShowSave = false,
 }: {
   initialValues?: Record<string, string>;
   action: (data: FormData) => void | Promise<void>;
@@ -19,9 +20,10 @@ export function EditForm({
   pending?: boolean;
   children: React.ReactNode;
   cancel?: React.ReactNode;
+  alwaysShowSave?: boolean;
 }) {
   const [changed, setChanged] = useState(false);
-  const showSave = !initialValues || changed;
+  const showSave = alwaysShowSave || !initialValues || changed;
 
   function checkChanges(form: HTMLFormElement) {
     if (!initialValues) return;

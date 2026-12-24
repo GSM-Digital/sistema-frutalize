@@ -18,8 +18,13 @@ export async function GET(
   const attachment = snapshot?.attachments?.find((row) => row.id === id);
   if (error || !attachment || typeof attachment.object_name !== "string")
     return new NextResponse("Documento indisponível.", { status: 404 });
+  const isInvoicePhoto =
+    attachment.kind === "invoice" ||
+    (typeof attachment.object_name === "string" &&
+      attachment.object_name.startsWith("invoice/"));
   const isQualityPhoto = typeof attachment.lot_id === "string";
-  if (isQualityPhoto && attachment.mime_type !== "image/jpeg")
+  const isInlinePhoto = isQualityPhoto || isInvoicePhoto;
+  if (isInlinePhoto && attachment.mime_type !== "image/jpeg")
     return new NextResponse("Foto indisponível.", { status: 404 });
   // Serve the private file after fresh authorization.
   const { data: file, error: downloadError } = await access.supabase.storage
@@ -30,8 +35,14 @@ export async function GET(
   return new NextResponse(file, {
     headers: {
       "Content-Type": String(attachment.mime_type),
-      "Content-Disposition": isQualityPhoto
-        ? `inline; filename="${typeof attachment.board_move_id === "string" ? "foto-do-preparo" : "foto-da-conferencia"}.jpg"`
+      "Content-Disposition": isInlinePhoto
+        ? `inline; filename="${
+            isInvoicePhoto
+              ? "foto-da-nota-fiscal"
+              : typeof attachment.board_move_id === "string"
+                ? "foto-do-preparo"
+                : "foto-da-conferencia"
+          }.jpg"`
         : 'attachment; filename="documento-frutalize"',
       "Cache-Control": "private, no-store",
       "X-Content-Type-Options": "nosniff",

@@ -151,7 +151,7 @@ export default async function CatalogPage({
               presetCategory={pulpCategory?.id}
               presetProduct={packagedProduct?.id}
               skuSuggestion={`FRU-${crypto.randomUUID().slice(0, 8).toUpperCase()}`}
-              cancelHref={path}
+              cancelHref={orderId ? `${path}?ordem=${orderId}` : path}
             />
           </div>
         </Panel>

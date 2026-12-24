@@ -67,6 +67,10 @@ export default async function LotPage({
     lot.origin === "supplier" && lot.receipt_id
       ? await access.supabase.rpc("receipt_quality_photos", { p_lot_id: id })
       : { data: [] };
+  const { data: invoicePhotoId } =
+    lot.origin === "supplier" && lot.receipt_id
+      ? await access.supabase.rpc("receipt_invoice_photo", { p_lot_id: id })
+      : { data: null };
   const { data: preparationPhotoIds } = await access.supabase.rpc(
     "preparation_completion_photos",
     { p_lot_id: id },
@@ -168,6 +172,24 @@ export default async function LotPage({
           </p>
           {qualityPhotoIds && qualityPhotoIds.length > 0 && (
             <ReceiptPhotoViewer photoIds={qualityPhotoIds} lotCode={lot.code} />
+          )}
+          {invoicePhotoId && (
+            <div className="mt-3 flex flex-wrap items-center gap-3">
+              <ReceiptPhotoViewer
+                photoIds={[invoicePhotoId]}
+                lotCode={lot.code}
+                label="da nota fiscal"
+                title="Foto da nota fiscal"
+              />
+              <a
+                className="text-link"
+                href={`/dashboard/gestao/documento/${invoicePhotoId}`}
+                target="_blank"
+                rel="noreferrer"
+              >
+                Abrir nota fiscal
+              </a>
+            </div>
           )}
           {preparationPhotoIds && preparationPhotoIds.length > 0 && (
             <ReceiptPhotoViewer

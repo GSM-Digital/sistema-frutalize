@@ -309,6 +309,27 @@ export type Database = {
       suppliers: Table<Supplier>;
       storage_locations: Table<Location>;
       product_inputs: Table<ProductInput>;
+      finance_product_prices: Table<{
+        variant_id: string;
+        target_margin_pct: number | null;
+        sale_price: number | null;
+        updated_by: string;
+        updated_at: string;
+      }>;
+      finance_cost_settings: Table<{
+        id: boolean;
+        labor_hourly_cost: number | null;
+        monthly_salary: number | null;
+        hours_per_month: number | null;
+        minutes_per_pack: number | null;
+        packs_per_hour: number | null;
+        energy_hourly_cost: number | null;
+        monthly_energy: number | null;
+        monthly_fixed_costs: number | null;
+        monthly_pack_volume: number | null;
+        updated_by: string;
+        updated_at: string;
+      }>;
       receipts: Table<{
         id: string;
         request_id: string;

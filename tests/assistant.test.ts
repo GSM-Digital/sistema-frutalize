@@ -155,6 +155,7 @@ test("o Início separa Estoque da Esteira de produção", () => {
       ["Assistente", "/dashboard/assistente"],
       ["Estoque", "/dashboard/lotes"],
       ["Esteira de produção", "/dashboard/esteira"],
+      ["Financeiro", "/dashboard/financeiro"],
     ],
   );
 });
@@ -164,7 +165,7 @@ test("o menu lateral separa os atalhos gerais, operação, cadastros e equipe", 
     dashboardSidebarGroups.map(({ links }) => links.map(({ label }) => label)),
     [
       ["Início", "Assistente"],
-      ["Receber mercadoria", "Estoque", "Esteira de produção"],
+      ["Receber mercadoria", "Estoque", "Esteira de produção", "Financeiro"],
       ["Itens cadastrados", "Produtos cadastrados", "Embalagens cadastradas"],
       ["Equipes e usuários"],
     ],

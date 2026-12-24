@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "./icon";
 import {
-  dashboardSidebarGroups,
+  dashboardNavGroups,
   isNavActive,
   mobileActiveIndex,
   mobileBarItems,
@@ -157,11 +157,12 @@ export function Navigation({ account }: { account: AccountMenuProfile }) {
   }
   const isActive = (href: string) => isNavActive(pathname, href);
   const mobileItems = mobileBarItems(account.role);
+  const sidebarGroups = dashboardNavGroups(account.role);
   const activeIndex = mobileActiveIndex(mobileItems, pathname, menuOpen);
   return (
     <>
       <nav className="main-nav" aria-label="Menu principal">
-        {dashboardSidebarGroups.map(({ label, links }) => (
+        {sidebarGroups.map(({ label, links }) => (
           <div
             key={label}
             className="nav-section"

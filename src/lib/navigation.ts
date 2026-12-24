@@ -1,3 +1,32 @@
+import type { IconName } from "@/components/inventory/icon";
+
+/** Papéis que enxergam o dashboard. O layout já restringe o acesso a admin. */
+export const dashboardNavRoles = ["admin"] as const;
+
+export type DashboardNavLink = {
+  href: string;
+  label: string;
+  shortLabel: string;
+  icon: IconName;
+  description?: string;
+  /** Quando omitido, o atalho segue `dashboardNavRoles`. */
+  roles?: readonly string[];
+};
+
+export type DashboardNavGroup = {
+  label: string;
+  links: readonly DashboardNavLink[];
+};
+
+export type DashboardHomeCard = DashboardNavLink & { description: string };
+
+export type DashboardHomeGroup = {
+  label: string;
+  links: DashboardHomeCard[];
+};
+
+const homeHref = "/dashboard";
+
 export const stockArea = {
   href: "/dashboard/lotes",
   label: "Estoque",
@@ -38,19 +67,12 @@ const assistantArea = {
   description: "Pergunte à Liza sobre a Frutalize e organize seus lembretes.",
 } as const;
 
-export const dashboardAreas = [
-  receivingArea,
-  assistantArea,
-  stockArea,
-  productionBoardArea,
-  financeArea,
-] as const;
-
 export const teamNavigationLink = {
   href: "/dashboard/gestao/staff",
   label: "Equipes e usuários",
   shortLabel: "Equipe",
   icon: "users",
+  description: "Gerencie equipes, convites, papéis e o acesso de cada pessoa.",
 } as const;
 
 export const stockItemsNavigationLink = {
@@ -58,6 +80,7 @@ export const stockItemsNavigationLink = {
   label: "Itens cadastrados",
   shortLabel: "Itens",
   icon: "product",
+  description: "Cadastre frutas, insumos e materiais comprados para o estoque.",
 } as const;
 
 export const stockProductsNavigationLink = {
@@ -65,6 +88,8 @@ export const stockProductsNavigationLink = {
   label: "Produtos cadastrados",
   shortLabel: "Produtos",
   icon: "sale",
+  description:
+    "Cadastre as polpas prontas, com embalagem, validade e ficha técnica.",
 } as const;
 
 export const stockPackagingNavigationLink = {
@@ -72,6 +97,8 @@ export const stockPackagingNavigationLink = {
   label: "Embalagens cadastradas",
   shortLabel: "Embalagens",
   icon: "variant",
+  description:
+    "Cadastre pacotes, caixas e sacolas usados no estoque e na produção.",
 } as const;
 
 export const managementMenuLinks = [
@@ -87,7 +114,7 @@ export const dashboardSidebarGroups = [
     label: "Geral",
     links: [
       {
-        href: "/dashboard",
+        href: homeHref,
         label: "Início",
         shortLabel: "Início",
         icon: "overview",
@@ -111,7 +138,63 @@ export const dashboardSidebarGroups = [
     label: "Equipe",
     links: [teamNavigationLink],
   },
-] as const;
+] as const satisfies readonly DashboardNavGroup[];
+
+function linkVisibleForRole(link: DashboardNavLink, role?: string | null) {
+  const allowed = link.roles ?? dashboardNavRoles;
+  return Boolean(role && allowed.includes(role));
+}
+
+function groupsWithVisibleLinks(
+  groups: readonly DashboardNavGroup[],
+  role?: string | null,
+): DashboardNavGroup[] {
+  return groups
+    .map((group) => ({
+      label: group.label,
+      links: group.links.filter((link) => linkVisibleForRole(link, role)),
+    }))
+    .filter((group) => group.links.length > 0);
+}
+
+/** Grupos do menu lateral já filtrados pelo perfil, sem seção vazia. */
+export function dashboardNavGroups(
+  role?: string | null,
+  groups: readonly DashboardNavGroup[] = dashboardSidebarGroups,
+): DashboardNavGroup[] {
+  return groupsWithVisibleLinks(groups, role);
+}
+
+function homeCardsFromLinks(
+  links: readonly DashboardNavLink[],
+): DashboardHomeCard[] {
+  return links.flatMap((link) =>
+    link.href !== homeHref && link.description
+      ? [{ ...link, description: link.description }]
+      : [],
+  );
+}
+
+/**
+ * Cards da página Início: mesmas seções e ordem do menu, sem o próprio Início
+ * e sem seção ou linha divisória órfã.
+ */
+export function dashboardHomeGroups(
+  role?: string | null,
+  groups: readonly DashboardNavGroup[] = dashboardSidebarGroups,
+): DashboardHomeGroup[] {
+  return dashboardNavGroups(role, groups)
+    .map((group) => ({
+      label: group.label,
+      links: homeCardsFromLinks(group.links),
+    }))
+    .filter((group) => group.links.length > 0);
+}
+
+/** Atalhos da Início em lista plana, na ordem das seções do menu. */
+export const dashboardAreas = dashboardHomeGroups("admin").flatMap(
+  (group) => group.links,
+);
 
 // Itens do menu inferior mobile. Lógica pura para ser testada sem React.
 export type MobileBarItem = {
@@ -123,7 +206,7 @@ export type MobileBarItem = {
 };
 
 const mobileBar: MobileBarItem[] = [
-  { id: "home", label: "Início", icon: "home", href: "/dashboard" },
+  { id: "home", label: "Início", icon: "home", href: homeHref },
   { id: "menu", label: "Menu", icon: "overview" },
   {
     id: "assistant",

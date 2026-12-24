@@ -24,6 +24,8 @@ import { personalProfileReply } from "../src/lib/agent/personal-profile";
 import { replyWithReadableLabels } from "../src/lib/agent/reply-labels";
 import {
   dashboardAreas,
+  dashboardHomeGroups,
+  dashboardNavGroups,
   dashboardSidebarGroups,
   isNavActive,
   mobileActiveIndex,
@@ -151,11 +153,106 @@ test("o Início separa Estoque da Esteira de produção", () => {
   assert.deepEqual(
     dashboardAreas.map(({ label, href }) => [label, href]),
     [
-      ["Receber mercadoria", "/dashboard/recebimentos/novo"],
       ["Assistente", "/dashboard/assistente"],
+      ["Receber mercadoria", "/dashboard/recebimentos/novo"],
       ["Estoque", "/dashboard/lotes"],
       ["Esteira de produção", "/dashboard/esteira"],
       ["Financeiro", "/dashboard/financeiro"],
+      ["Itens cadastrados", "/dashboard/cadastros/itens"],
+      ["Produtos cadastrados", "/dashboard/cadastros/produtos"],
+      ["Embalagens cadastradas", "/dashboard/cadastros/embalagens"],
+      ["Equipes e usuários", "/dashboard/gestao/staff"],
+    ],
+  );
+});
+
+test("a Início agrupa os cards nas mesmas seções do menu, sem o próprio Início", () => {
+  const menuGroups = dashboardNavGroups("admin").map(({ label, links }) => ({
+    label,
+    labels: links
+      .filter(({ href }) => href !== "/dashboard")
+      .map(({ label }) => label),
+  }));
+  const homeGroups = dashboardHomeGroups("admin");
+  assert.deepEqual(
+    homeGroups.map(({ label, links }) => ({
+      label,
+      labels: links.map(({ label }) => label),
+    })),
+    menuGroups.filter(({ labels }) => labels.length > 0),
+  );
+  assert.deepEqual(
+    homeGroups.map(({ links }) => links.map(({ label }) => label)),
+    [
+      ["Assistente"],
+      ["Receber mercadoria", "Estoque", "Esteira de produção", "Financeiro"],
+      ["Itens cadastrados", "Produtos cadastrados", "Embalagens cadastradas"],
+      ["Equipes e usuários"],
+    ],
+  );
+  for (const card of homeGroups.flatMap(({ links }) => links)) {
+    assert.equal(typeof card.description, "string");
+    assert.ok(card.description.trim().length > 0);
+    assert.notEqual(card.href, "/dashboard");
+  }
+});
+
+test("a Início e o menu omitem seções vazias e atalhos sem permissão", () => {
+  assert.deepEqual(dashboardHomeGroups("manager"), []);
+  assert.deepEqual(dashboardNavGroups("manager"), []);
+  assert.deepEqual(dashboardHomeGroups(null), []);
+
+  const groups = dashboardHomeGroups("admin", [
+    {
+      label: "Geral",
+      links: [
+        {
+          href: "/dashboard",
+          label: "Início",
+          shortLabel: "Início",
+          icon: "overview",
+        },
+        {
+          href: "/dashboard/assistente",
+          label: "Assistente",
+          shortLabel: "Assistente",
+          icon: "bot",
+          description: "Pergunte à Liza.",
+          roles: ["admin"],
+        },
+      ],
+    },
+    {
+      label: "Restrito",
+      links: [
+        {
+          href: "/dashboard/financeiro",
+          label: "Financeiro",
+          shortLabel: "Financeiro",
+          icon: "finance",
+          description: "Acompanhe o caixa.",
+          roles: ["manager"],
+        },
+      ],
+    },
+    {
+      label: "Equipe",
+      links: [
+        {
+          href: "/dashboard/gestao/staff",
+          label: "Equipes e usuários",
+          shortLabel: "Equipe",
+          icon: "users",
+          description: "Gerencie equipes.",
+        },
+      ],
+    },
+  ]);
+  assert.deepEqual(
+    groups.map(({ label, links }) => [label, links.map(({ label }) => label)]),
+    [
+      ["Geral", ["Assistente"]],
+      ["Equipe", ["Equipes e usuários"]],
     ],
   );
 });

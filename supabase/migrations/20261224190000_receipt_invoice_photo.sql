@@ -4,6 +4,8 @@
 alter table public.private_attachments
   add column if not exists kind text;
 
+-- O histórico de anexos é imutável; o backfill precisa pausar o trigger.
+alter table public.private_attachments disable trigger user;
 update public.private_attachments
 set kind = case
   when board_move_id is not null then 'preparation'
@@ -11,6 +13,7 @@ set kind = case
   else 'document'
 end
 where kind is null;
+alter table public.private_attachments enable trigger user;
 
 alter table public.private_attachments
   alter column kind set default 'document',

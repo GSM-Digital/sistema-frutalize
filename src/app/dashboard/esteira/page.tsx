@@ -47,6 +47,7 @@ export default async function ProductionBoardPage({
         products={catalog.products}
         productsWithoutPackaging={catalog.productsWithoutPackaging}
         freezers={catalog.freezers}
+        productInputs={catalog.productInputs}
       />
     </>
   );

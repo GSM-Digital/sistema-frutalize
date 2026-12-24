@@ -19,6 +19,7 @@ import {
 } from "@/lib/inventory/shelf-life";
 import { addDays } from "@/lib/inventory/validation";
 import { productionBoardArea } from "@/lib/navigation";
+import { ProductInputsFields } from "./product-inputs-fields";
 import {
   externalDestinations,
   isFruitCategory,
@@ -209,6 +210,26 @@ export function CatalogForm({
   const [variantLink, setVariantLink] = useState<"category" | "product">(
     record?.category_id ? "category" : "product",
   );
+  const [hasVariants, setHasVariants] = useState(
+    String(
+      record?.has_variants ??
+        (productionOrder && presetCategory ? "true" : "false"),
+    ) === "true",
+  );
+  const productInputsValue = JSON.stringify(
+    (options.productInputs ?? [])
+      .filter((item) => item.product_id === record?.id)
+      .map((item) => ({
+        variant_id: item.variant_id,
+        input_variant_id: item.input_variant_id,
+        quantity_per_unit: Number(item.quantity_per_unit),
+      }))
+      .sort((left, right) =>
+        `${left.variant_id ?? ""}:${left.input_variant_id}`.localeCompare(
+          `${right.variant_id ?? ""}:${right.input_variant_id}`,
+        ),
+      ),
+  );
   const selectedCategory =
     categorySelection?.formKey === state.successId && categorySelection
       ? categorySelection.id
@@ -263,6 +284,8 @@ export function CatalogForm({
         ]),
       )
     : undefined;
+  if (initialValues && entity === "products")
+    initialValues.product_inputs = productInputsValue;
   return (
     <EditForm
       key={state.successId ?? "initial"}
@@ -330,6 +353,7 @@ export function CatalogForm({
                   "has_variants",
                   productionOrder && presetCategory ? "true" : "false",
                 )}
+                onChange={(value) => setHasVariants(value === "true")}
                 hint="Use Não para frutas, toucas, uniformes e itens recebidos diretamente. Use Sim quando cada tamanho ou embalagem precisa de saldo próprio, como polpa de 500 g e 1 kg."
               >
                 <option value="false">Não, entrada direta</option>
@@ -465,6 +489,15 @@ export function CatalogForm({
             value={state.values?.reason ?? ""}
           />
         </div>
+        {entity === "products" && (
+          <ProductInputsFields
+            productId={record?.id}
+            hasVariants={hasVariants}
+            variants={options.variants}
+            inputs={options.productInputs ?? []}
+            disabled={pending}
+          />
+        )}
       </fieldset>
       <Result state={state} />
       {productionOrder && state.success && (

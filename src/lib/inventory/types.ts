@@ -81,6 +81,30 @@ export type Supplier = BaseCatalog & {
   contact_name: string;
 };
 export type Location = BaseCatalog & { description: string };
+export type ProductInput = {
+  id: string;
+  product_id: string;
+  variant_id: string | null;
+  input_variant_id: string;
+  quantity_per_unit: number;
+  active: boolean;
+  created_at: string;
+  updated_at: string;
+};
+export type ProductInputDraft = {
+  variant_id: string | null;
+  input_variant_id: string;
+  quantity_per_unit: number;
+};
+export type ProductionInputNeed = {
+  productId: string;
+  variantId: string | null;
+  inputVariantId: string;
+  inputName: string;
+  quantityPerUnit: number;
+  unit: Unit | null;
+  available: number;
+};
 export type InventoryVariant = Variant & {
   product_id: string;
   product_name: string;
@@ -256,6 +280,7 @@ export type CatalogOptions = {
   variants: InventoryVariant[];
   suppliers: Supplier[];
   locations: Location[];
+  productInputs: ProductInput[];
 };
 type Table<Row> = {
   Row: Row;
@@ -283,6 +308,7 @@ export type Database = {
       item_variants: Table<Variant>;
       suppliers: Table<Supplier>;
       storage_locations: Table<Location>;
+      product_inputs: Table<ProductInput>;
       receipts: Table<{
         id: string;
         request_id: string;
@@ -381,6 +407,14 @@ export type Database = {
             p_reason: string;
           };
           Returns: string;
+        };
+        save_product_inputs: {
+          Args: {
+            p_product_id: string;
+            p_inputs: Json;
+            p_reason: string;
+          };
+          Returns: undefined;
         };
         receive_lot: {
           Args: { p_request_id: string; p_data: Json };

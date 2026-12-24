@@ -1,5 +1,11 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { CatalogOptions, Database } from "./types";
+import type {
+  CatalogOptions,
+  Database,
+  ProductInput,
+  ProductionInputNeed,
+  Unit,
+} from "./types";
 import { finishedPulpCategory } from "./catalog";
 import { frozenShelfLifeMonths } from "./shelf-life";
 
@@ -22,7 +28,7 @@ async function readAll<Row>(
 export async function catalogOptions(
   client: SupabaseClient<Database>,
 ): Promise<CatalogOptions> {
-  const [categories, products, variants, suppliers, locations] =
+  const [categories, products, variants, suppliers, locations, productInputs] =
     await Promise.all([
       readAll((from, to) =>
         client
@@ -64,47 +70,88 @@ export async function catalogOptions(
           .order("id")
           .range(from, to),
       ),
+      readAll((from, to) =>
+        client
+          .from("product_inputs")
+          .select("*")
+          .eq("active", true)
+          .order("created_at")
+          .order("id")
+          .range(from, to),
+      ),
     ]);
-  return { categories, products, variants, suppliers, locations };
+  return {
+    categories,
+    products,
+    variants,
+    suppliers,
+    locations,
+    productInputs: productInputs as ProductInput[],
+  };
 }
 
 export async function stockBoardOptions(client: SupabaseClient<Database>) {
-  const [variants, freezers, categories] = await Promise.all([
-    readAll((from, to) =>
-      client
-        .from("inventory_variants")
-        .select("id, name, product_id, product_name, unit_weight_kg")
-        .eq("is_default", false)
-        .eq("has_variants", true)
-        .ilike("category_name", finishedPulpCategory)
-        .eq("active", true)
-        .eq("product_active", true)
-        .eq("category_active", true)
-        .order("product_name")
-        .order("name")
-        .order("id")
-        .range(from, to),
-    ),
-    readAll((from, to) =>
-      client
-        .from("storage_locations")
-        .select("id, name")
-        .eq("active", true)
-        .ilike("name", "freezer %")
-        .order("name")
-        .order("id")
-        .range(from, to),
-    ),
-    readAll((from, to) =>
-      client
-        .from("categories")
-        .select("id")
-        .ilike("name", finishedPulpCategory)
-        .eq("active", true)
-        .order("id")
-        .range(from, to),
-    ),
-  ]);
+  const [variants, freezers, categories, recipes, lots, inputVariants] =
+    await Promise.all([
+      readAll((from, to) =>
+        client
+          .from("inventory_variants")
+          .select("id, name, product_id, product_name, unit_weight_kg")
+          .eq("is_default", false)
+          .eq("has_variants", true)
+          .ilike("category_name", finishedPulpCategory)
+          .eq("active", true)
+          .eq("product_active", true)
+          .eq("category_active", true)
+          .order("product_name")
+          .order("name")
+          .order("id")
+          .range(from, to),
+      ),
+      readAll((from, to) =>
+        client
+          .from("storage_locations")
+          .select("id, name")
+          .eq("active", true)
+          .ilike("name", "freezer %")
+          .order("name")
+          .order("id")
+          .range(from, to),
+      ),
+      readAll((from, to) =>
+        client
+          .from("categories")
+          .select("id")
+          .ilike("name", finishedPulpCategory)
+          .eq("active", true)
+          .order("id")
+          .range(from, to),
+      ),
+      readAll((from, to) =>
+        client
+          .from("product_inputs")
+          .select("product_id, variant_id, input_variant_id, quantity_per_unit")
+          .eq("active", true)
+          .order("id")
+          .range(from, to),
+      ),
+      readAll((from, to) =>
+        client
+          .from("available_inventory_lots")
+          .select("variant_id, quantity, unit, expires_on")
+          .gt("quantity", 0)
+          .order("id")
+          .range(from, to),
+      ),
+      readAll((from, to) =>
+        client
+          .from("inventory_variants")
+          .select("id, name, product_id, product_name, is_default")
+          .eq("active", true)
+          .order("id")
+          .range(from, to),
+      ),
+    ]);
   const availableProductIds = new Set(
     variants.map((variant) => variant.product_id),
   );
@@ -142,5 +189,70 @@ export async function stockBoardOptions(client: SupabaseClient<Database>) {
       (product) => !availableProductIds.has(product.id),
     ),
     freezers,
+    productInputs: summarizeProductionInputs(recipes, lots, inputVariants),
   };
+}
+
+function summarizeProductionInputs(
+  recipes: {
+    product_id: string;
+    variant_id: string | null;
+    input_variant_id: string;
+    quantity_per_unit: number;
+  }[],
+  lots: {
+    variant_id: string;
+    quantity: number;
+    unit: Unit;
+    expires_on: string | null;
+  }[],
+  variants: {
+    id: string;
+    name: string;
+    product_id: string;
+    product_name: string;
+    is_default?: boolean;
+  }[],
+): ProductionInputNeed[] {
+  const today = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Sao_Paulo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+  const stock = new Map<
+    string,
+    { available: number; unit: Unit | null; mixed: boolean }
+  >();
+  for (const lot of lots) {
+    if (lot.expires_on && lot.expires_on < today) continue;
+    const current = stock.get(lot.variant_id) ?? {
+      available: 0,
+      unit: lot.unit,
+      mixed: false,
+    };
+    current.available += Number(lot.quantity);
+    if (current.unit && current.unit !== lot.unit) current.mixed = true;
+    stock.set(lot.variant_id, current);
+  }
+  const names = new Map(
+    variants.map((variant) => [
+      variant.id,
+      variant.is_default
+        ? variant.product_name
+        : `${variant.product_name} · ${variant.name}`,
+    ]),
+  );
+  return recipes.map((recipe) => {
+    const balance = stock.get(recipe.input_variant_id);
+    return {
+      productId: recipe.product_id,
+      variantId: recipe.variant_id,
+      inputVariantId: recipe.input_variant_id,
+      inputName: names.get(recipe.input_variant_id) ?? "Insumo",
+      quantityPerUnit: Number(recipe.quantity_per_unit),
+      unit: balance?.mixed ? null : (balance?.unit ?? null),
+      available: balance?.available ?? 0,
+    };
+  });
 }

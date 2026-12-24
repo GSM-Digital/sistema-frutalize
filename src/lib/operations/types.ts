@@ -179,6 +179,7 @@ export const snapshotLists: Record<OperationsModule, readonly string[]> = {
     "settlements",
     "reconciliations",
     "receipts",
+    "attachments",
     "balances",
   ],
   commercial: [

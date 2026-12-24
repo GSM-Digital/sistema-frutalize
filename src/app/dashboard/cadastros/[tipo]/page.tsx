@@ -200,8 +200,8 @@ export default async function CatalogPage({
                 <tr>
                   <th>Identificação</th>
                   <th>Detalhes</th>
-                  <th>Situação</th>
-                  <th>
+                  <th className="table-status">Situação</th>
+                  <th className="table-actions">
                     <span className="sr-only">Ações</span>
                   </th>
                 </tr>
@@ -264,14 +264,14 @@ export default async function CatalogPage({
                         String(row.description || "—")
                       )}
                     </td>
-                    <td>
+                    <td className="table-status">
                       <span
                         className={`badge ${row.active ? "badge-green" : ""}`}
                       >
                         {row.active ? "Ativo" : "Arquivado"}
                       </span>
                     </td>
-                    <td>
+                    <td className="table-actions">
                       <Link
                         className="text-link"
                         aria-label={`Editar ${row.name}`}

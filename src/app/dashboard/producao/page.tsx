@@ -171,7 +171,7 @@ export default async function ProductionPage({
                     <th>Início</th>
                     <th>Insumos</th>
                     <th>Saída</th>
-                    <th>
+                    <th className="table-actions">
                       <span className="sr-only">Ações</span>
                     </th>
                   </tr>
@@ -195,7 +195,7 @@ export default async function ProductionPage({
                       <td>{dateTime(run.started_at)}</td>
                       <td>{run.input_count}</td>
                       <td>{run.output_lot_code ?? "—"}</td>
-                      <td>
+                      <td className="table-actions">
                         <Link
                           className="text-link"
                           href={`/dashboard/producao/${run.id}`}

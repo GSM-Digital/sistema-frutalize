@@ -484,6 +484,32 @@ export function deliveryInput(data: FormData) {
       );
 
     const expiry_source = expires_on ? "internal" : "not_applicable";
+    const paid =
+      item.paid !== false && item.paid !== "false" && item.paid !== "nao";
+    const paid_on = paid
+      ? (objectDate(item, "paid_on", true) ?? received.slice(0, 10))
+      : null;
+    const due_on = paid ? null : objectDate(item, "due_on");
+    if (paid && paid_on && paid_on > businessDate())
+      throw new ValidationError(
+        `A data de pagamento do item ${index + 1} não pode ser futura.`,
+      );
+    if (!paid && !due_on)
+      throw new ValidationError(
+        `Informe o vencimento do item ${index + 1} pago a prazo.`,
+      );
+    const payment_method =
+      typeof item.payment_method === "string" ? item.payment_method.trim() : "";
+    const payment_notes =
+      typeof item.payment_notes === "string" ? item.payment_notes.trim() : "";
+    if (payment_method.length > 80)
+      throw new ValidationError(
+        `Forma de pagamento do item ${index + 1}: informe até 80 caracteres.`,
+      );
+    if (payment_notes.length > 240)
+      throw new ValidationError(
+        `Observação de pagamento do item ${index + 1}: informe até 240 caracteres.`,
+      );
 
     return {
       variant_id: objectUuid(item, "variant_id"),
@@ -511,6 +537,11 @@ export function deliveryInput(data: FormData) {
         3,
         1000,
       ),
+      paid,
+      paid_on,
+      due_on,
+      payment_method,
+      payment_notes,
     };
   });
 

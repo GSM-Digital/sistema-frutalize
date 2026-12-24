@@ -95,22 +95,12 @@ create policy finance_product_prices_admin_update on public.finance_product_pric
 
 do $$
 declare
-  v_command text := replace(
-    pg_get_functiondef('private.operations_command(uuid,text,text,jsonb)'::regprocedure),
-    chr(13) || chr(10),
-    chr(10)
+  v_command text := pg_get_functiondef(
+    'private.operations_command(uuid,text,text,jsonb)'::regprocedure
   );
-  v_insert text := $anchor$insert into public.financial_titles(id,kind,description,amount,competence_on,due_on,source_type,source_id,created_by)
-        values(v_id,v_data->>'kind',private.operations_text(v_data,'description',3,240),v_amount,(v_data->>'competence_on')::date,
-          (v_data->>'due_on')::date,nullif(v_data->>'source_type',''),v_source,v_actor);$anchor$;
-begin
-  if strpos(v_command, 'expense_category') > 0 then
-    return;
-  end if;
-  if strpos(v_command, v_insert) = 0 then
-    raise exception 'O comando de título financeiro não corresponde à versão esperada.';
-  end if;
-  v_command := replace(v_command, v_insert, $change$insert into public.financial_titles(
+  v_pattern text :=
+    'insert[[:space:]]+into[[:space:]]+public\.financial_titles[[:space:]]*\([[:space:]]*id[[:space:]]*,[[:space:]]*kind[[:space:]]*,[[:space:]]*description[[:space:]]*,[[:space:]]*amount[[:space:]]*,[[:space:]]*competence_on[[:space:]]*,[[:space:]]*due_on[[:space:]]*,[[:space:]]*source_type[[:space:]]*,[[:space:]]*source_id[[:space:]]*,[[:space:]]*created_by[[:space:]]*\)[[:space:]]*values[[:space:]]*\([[:space:]]*v_id[[:space:]]*,[[:space:]]*v_data->>''kind''[[:space:]]*,[[:space:]]*private\.operations_text\(v_data,''description'',3,240\)[[:space:]]*,[[:space:]]*v_amount[[:space:]]*,[[:space:]]*\(v_data->>''competence_on''\)::date[[:space:]]*,[[:space:]]*\(v_data->>''due_on''\)::date[[:space:]]*,[[:space:]]*nullif\(v_data->>''source_type'',''''\)[[:space:]]*,[[:space:]]*v_source[[:space:]]*,[[:space:]]*v_actor[[:space:]]*\)[[:space:]]*;';
+  v_change text := $change$insert into public.financial_titles(
           id, kind, description, amount, competence_on, due_on, source_type, source_id, created_by,
           expense_category, sale_variant_id, sale_quantity, sale_unit_price, sale_channel
         ) values (
@@ -128,6 +118,14 @@ begin
           nullif(v_data->>'sale_quantity','')::numeric,
           nullif(v_data->>'sale_unit_price','')::numeric,
           nullif(trim(v_data->>'sale_channel'),'')
-        );$change$);
-  execute v_command;
+        );$change$;
+begin
+  v_command := replace(replace(v_command, chr(13) || chr(10), chr(10)), chr(13), chr(10));
+  if strpos(v_command, 'expense_category') > 0 then
+    return;
+  end if;
+  if v_command !~ v_pattern then
+    raise exception 'O comando de título financeiro não corresponde à versão esperada.';
+  end if;
+  execute regexp_replace(v_command, v_pattern, v_change, 'n');
 end $$;

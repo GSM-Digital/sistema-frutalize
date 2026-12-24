@@ -54,15 +54,22 @@ export const teamNavigationLink = {
 } as const;
 
 export const stockItemsNavigationLink = {
-  href: "/dashboard/cadastros/produtos",
-  label: "Itens de estoque",
+  href: "/dashboard/cadastros/itens",
+  label: "Itens cadastrados",
   shortLabel: "Itens",
   icon: "product",
 } as const;
 
+export const stockProductsNavigationLink = {
+  href: "/dashboard/cadastros/produtos",
+  label: "Produtos cadastrados",
+  shortLabel: "Produtos",
+  icon: "sale",
+} as const;
+
 export const stockPackagingNavigationLink = {
-  href: "/dashboard/cadastros/apresentacoes",
-  label: "Tamanhos e embalagens",
+  href: "/dashboard/cadastros/embalagens",
+  label: "Embalagens cadastradas",
   shortLabel: "Embalagens",
   icon: "variant",
 } as const;
@@ -70,6 +77,7 @@ export const stockPackagingNavigationLink = {
 export const managementMenuLinks = [
   financeArea,
   stockItemsNavigationLink,
+  stockProductsNavigationLink,
   stockPackagingNavigationLink,
   teamNavigationLink,
 ] as const;
@@ -93,7 +101,11 @@ export const dashboardSidebarGroups = [
   },
   {
     label: "Cadastros de estoque",
-    links: [stockItemsNavigationLink, stockPackagingNavigationLink],
+    links: [
+      stockItemsNavigationLink,
+      stockProductsNavigationLink,
+      stockPackagingNavigationLink,
+    ],
   },
   {
     label: "Equipe",

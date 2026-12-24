@@ -30,6 +30,7 @@ import {
   mobileBarItems,
   stockItemsNavigationLink,
   stockPackagingNavigationLink,
+  stockProductsNavigationLink,
   teamNavigationLink,
 } from "../src/lib/navigation";
 import { dictationMediaType, transcribeDictation } from "../src/lib/voice";
@@ -165,7 +166,7 @@ test("o menu lateral separa os atalhos gerais, operação, cadastros e equipe", 
     [
       ["Início", "Assistente"],
       ["Receber mercadoria", "Estoque", "Esteira de produção", "Financeiro"],
-      ["Itens de estoque", "Tamanhos e embalagens"],
+      ["Itens cadastrados", "Produtos cadastrados", "Embalagens cadastradas"],
       ["Equipes e usuários"],
     ],
   );
@@ -192,12 +193,17 @@ test("o menu lateral destaca o atalho correspondente à página", () => {
 });
 
 test("os atalhos de estoque apontam para catálogos distintos", () => {
-  assert.equal(stockItemsNavigationLink.label, "Itens de estoque");
-  assert.equal(stockItemsNavigationLink.href, "/dashboard/cadastros/produtos");
-  assert.equal(stockPackagingNavigationLink.label, "Tamanhos e embalagens");
+  assert.equal(stockItemsNavigationLink.label, "Itens cadastrados");
+  assert.equal(stockItemsNavigationLink.href, "/dashboard/cadastros/itens");
+  assert.equal(stockProductsNavigationLink.label, "Produtos cadastrados");
+  assert.equal(
+    stockProductsNavigationLink.href,
+    "/dashboard/cadastros/produtos",
+  );
+  assert.equal(stockPackagingNavigationLink.label, "Embalagens cadastradas");
   assert.equal(
     stockPackagingNavigationLink.href,
-    "/dashboard/cadastros/apresentacoes",
+    "/dashboard/cadastros/embalagens",
   );
   assert.equal(
     isNavActive(
@@ -210,6 +216,13 @@ test("os atalhos de estoque apontam para catálogos distintos", () => {
     isNavActive(
       stockItemsNavigationLink.href,
       stockPackagingNavigationLink.href,
+    ),
+    false,
+  );
+  assert.equal(
+    isNavActive(
+      stockProductsNavigationLink.href,
+      stockItemsNavigationLink.href,
     ),
     false,
   );

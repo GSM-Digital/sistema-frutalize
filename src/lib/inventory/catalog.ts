@@ -1,26 +1,107 @@
 import type { CatalogEntity } from "./types";
 
 export const finishedPulpCategory = "Polpas prontas";
+
+function isFinishedPulpCategory(name: string | null | undefined) {
+  return name?.trim().toLowerCase() === finishedPulpCategory.toLowerCase();
+}
+
+/** Categoria de produção informada para o insumo Pacotes de 100g. */
+export const knownPackagingCategoryIds = [
+  "59d72dcd-27cf-453f-864b-f4e7a7b953c1",
+] as const;
+
+export type StockCatalogKind = "item" | "product" | "packaging";
+
+const packagingCategoryHints = ["embalag", "caixa", "sacola", "pacote"];
+const packagingNameHints = ["pacote", "embalag", "caixa", "sacola"];
+
+function normalize(value: string | null | undefined) {
+  return value?.trim().toLowerCase() ?? "";
+}
+
+export function isPackagingCategory(category: {
+  id?: string | null;
+  name?: string | null;
+}) {
+  if (
+    category.id &&
+    knownPackagingCategoryIds.includes(
+      category.id as (typeof knownPackagingCategoryIds)[number],
+    )
+  )
+    return true;
+  const name = normalize(category.name);
+  return packagingCategoryHints.some((hint) => name.includes(hint));
+}
+
+export function isPackagingProductName(name: string | null | undefined) {
+  const normalized = normalize(name);
+  return packagingNameHints.some((hint) => normalized.includes(hint));
+}
+
+export function stockCatalogKind(input: {
+  productId?: string | null;
+  productName?: string | null;
+  categoryId?: string | null;
+  categoryName?: string | null;
+}): StockCatalogKind {
+  if (isFinishedPulpCategory(input.categoryName)) return "product";
+  if (
+    isPackagingCategory({ id: input.categoryId, name: input.categoryName }) ||
+    isPackagingProductName(input.productName)
+  )
+    return "packaging";
+  return "item";
+}
+
+export function catalogPathForKind(kind: StockCatalogKind) {
+  if (kind === "product") return "/dashboard/cadastros/produtos";
+  if (kind === "packaging") return "/dashboard/cadastros/embalagens";
+  return "/dashboard/cadastros/itens";
+}
+
+export function catalogPathForProduct(input: {
+  productId?: string | null;
+  productName?: string | null;
+  categoryId?: string | null;
+  categoryName?: string | null;
+}) {
+  return catalogPathForKind(stockCatalogKind(input));
+}
+
 export const catalogs = {
+  itens: {
+    entity: "products",
+    table: "products",
+    kind: "item",
+    title: "Itens cadastrados",
+    singular: "item",
+    description:
+      "Matérias-primas e insumos gerais comprados e estocados, como frutas e materiais que não são polpa pronta nem embalagem.",
+  },
   produtos: {
     entity: "products",
     table: "products",
-    title: "Itens de estoque",
-    singular: "item",
+    kind: "product",
+    title: "Produtos cadastrados",
+    singular: "produto",
     description:
-      "Cadastre frutas, insumos e materiais recebidos, além das polpas prontas produzidas na fábrica.",
+      "Polpas prontas produzidas na fábrica. Cada produto sai em Pacote 100g (0,1 kg), com validade congelada e ficha técnica de insumos.",
   },
-  apresentacoes: {
-    entity: "variants",
-    table: "item_variants",
-    title: "Tamanhos e embalagens",
-    singular: "variação",
+  embalagens: {
+    entity: "products",
+    table: "products",
+    kind: "packaging",
+    title: "Embalagens cadastradas",
+    singular: "embalagem",
     description:
-      "Polpas prontas já saem em Pacote 100g (0,1 kg). Cadastre outro tamanho só quando a fábrica passar a produzir outra gramatura, ou vincule embalagens a itens que precisem de saldo separado.",
+      "Pacotes, caixas, sacolas e demais embalagens usadas no estoque e na ficha técnica das polpas.",
   },
   fornecedores: {
     entity: "suppliers",
     table: "suppliers",
+    kind: null,
     title: "Fornecedores",
     singular: "fornecedor",
     description: "Contatos e identificação dos parceiros de fornecimento.",
@@ -28,6 +109,7 @@ export const catalogs = {
   locais: {
     entity: "locations",
     table: "storage_locations",
+    kind: null,
     title: "Locais de estoque",
     singular: "local",
     description: "Saiba em qual área ou freezer cada lote está armazenado.",
@@ -35,6 +117,7 @@ export const catalogs = {
   categorias: {
     entity: "categories",
     table: "categories",
+    kind: null,
     title: "Categorias",
     singular: "categoria",
     description: "Organize frutas, polpas, embalagens e os demais materiais.",
@@ -44,6 +127,7 @@ export const catalogs = {
   {
     entity: CatalogEntity;
     table: string;
+    kind: StockCatalogKind | null;
     title: string;
     singular: string;
     description: string;
@@ -52,4 +136,23 @@ export const catalogs = {
 export type CatalogSlug = keyof typeof catalogs;
 export function isCatalogSlug(value: string): value is CatalogSlug {
   return Object.hasOwn(catalogs, value);
+}
+
+export function categoriesForStockKind<
+  T extends { id: string; name: string; active: boolean },
+>(categories: T[], kind: StockCatalogKind, selectedId?: string) {
+  const matches = (category: T) => {
+    if (selectedId && category.id === selectedId) return true;
+    if (kind === "product") return isFinishedPulpCategory(category.name);
+    if (kind === "packaging") return isPackagingCategory(category);
+    return (
+      !isFinishedPulpCategory(category.name) && !isPackagingCategory(category)
+    );
+  };
+  const filtered = categories.filter(matches);
+  if (filtered.length || kind === "product") return filtered;
+  return categories.filter((category) => {
+    if (selectedId && category.id === selectedId) return true;
+    return !isFinishedPulpCategory(category.name);
+  });
 }

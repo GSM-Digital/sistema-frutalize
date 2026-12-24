@@ -41,7 +41,7 @@ export const productionBoardArea = {
   href: "/dashboard/esteira",
   label: "Esteira de produção",
   shortLabel: "Esteira",
-  icon: "production",
+  icon: "kanban",
   description: "Mova os lotes entre as etapas, do estoque ao congelamento.",
 } as const;
 

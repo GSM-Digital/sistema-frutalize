@@ -24,6 +24,7 @@ import {
   type InputMask,
 } from "@/lib/formatters";
 import { finishedPulpCategory } from "@/lib/inventory/catalog";
+import { isFinishedPulpCategory } from "@/lib/inventory/finished-pulp";
 import {
   defaultFrozenShelfLifeMonths,
   frozenShelfLifeMonths,
@@ -261,8 +262,7 @@ export function CatalogForm({
       : (state.values?.category_id ?? record?.category_id ?? presetCategory);
   const isFinishedPulp = options.categories.some(
     (category) =>
-      category.id === selectedCategory &&
-      category.name.trim().toLowerCase() === finishedPulpCategory.toLowerCase(),
+      category.id === selectedCategory && isFinishedPulpCategory(category.name),
   );
   const storedShelfLifeMonths = record ? frozenShelfLifeMonths(record) : null;
   const shelfLifeValue =
@@ -383,27 +383,28 @@ export function CatalogForm({
                 <option value="true">Sim</option>
                 <option value="false">Não</option>
               </Field>
-              <Field
-                key={`has-variants-${isFinishedPulp ? "pulp" : "item"}`}
-                label="Possui tamanhos ou embalagens separados?"
-                name="has_variants"
-                value={hasVariantsValue}
-                onChange={(value) => setHasVariantsChoice(value === "true")}
-                hint={
-                  isFinishedPulp
-                    ? "Polpas prontas usam as embalagens da categoria, como Pacote 100 g. O saldo fica separado por embalagem."
-                    : "Use Não para frutas, toucas, uniformes e itens recebidos diretamente. Use Sim quando cada tamanho ou embalagem precisa de saldo próprio, como polpa de 500 g e 1 kg."
-                }
-              >
-                {isFinishedPulp ? (
+              {isFinishedPulp ? (
+                <>
+                  <input type="hidden" name="has_variants" value="true" />
+                  <p className="muted text-sm">
+                    Polpas prontas saem em Pacote 100g (0,1 kg). A embalagem é
+                    aplicada automaticamente no cadastro e no registro da
+                    produção.
+                  </p>
+                </>
+              ) : (
+                <Field
+                  key="has-variants-item"
+                  label="Possui tamanhos ou embalagens separados?"
+                  name="has_variants"
+                  value={hasVariantsValue}
+                  onChange={(value) => setHasVariantsChoice(value === "true")}
+                  hint="Use Não para frutas, toucas, uniformes e itens recebidos diretamente. Use Sim quando cada tamanho ou embalagem precisa de saldo próprio, como polpa de 500 g e 1 kg."
+                >
+                  <option value="false">Não, entrada direta</option>
                   <option value="true">Sim, controlar separadamente</option>
-                ) : (
-                  <>
-                    <option value="false">Não, entrada direta</option>
-                    <option value="true">Sim, controlar separadamente</option>
-                  </>
-                )}
-              </Field>
+                </Field>
+              )}
               {isFinishedPulp && (
                 <Field
                   key={`shelf-life-${selectedCategory ?? "none"}`}
@@ -427,7 +428,7 @@ export function CatalogForm({
                 onChange={(value) =>
                   setVariantLink(value === "category" ? "category" : "product")
                 }
-                hint="Use a categoria quando a mesma embalagem vale para todos os itens, como Pacote 100 g nas polpas prontas."
+                hint="Polpas prontas já usam Pacote 100g. Vincule à categoria só se a fábrica passar a produzir outro tamanho para todos os itens."
               >
                 <option value="category">Categoria</option>
                 <option value="product">Item específico</option>
@@ -541,6 +542,7 @@ export function CatalogForm({
           <ProductInputsFields
             productId={record?.id}
             hasVariants={hasVariants}
+            singlePackage={isFinishedPulp}
             variants={options.variants}
             inputs={options.productInputs ?? []}
             disabled={pending}

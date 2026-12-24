@@ -7,6 +7,7 @@ import type {
   Unit,
 } from "./types";
 import { finishedPulpCategory } from "./catalog";
+import { finishedPulpPackagingLabel } from "./finished-pulp";
 import { frozenShelfLifeMonths } from "./shelf-life";
 
 // PostgREST caps response sizes. Paginate selectors too, avoiding silent loss
@@ -172,39 +173,35 @@ export async function stockBoardOptions(client: SupabaseClient<Database>) {
           .range(from, to),
       )
     : [];
-  const categoryPackaging = categories.length
-    ? await readAll((from, to) =>
-        client
-          .from("item_variants")
-          .select("id")
-          .in(
-            "category_id",
-            categories.map(({ id }) => id),
-          )
-          .eq("active", true)
-          .is("product_id", null)
-          .order("id")
-          .range(from, to),
-      )
-    : [];
   const productsById = new Map(
     pulpProducts.map((product) => [product.id, product]),
   );
-  const categoryHasPackaging = categoryPackaging.length > 0;
+  const packagingCountByProduct = new Map<string, number>();
+  for (const variant of variants) {
+    packagingCountByProduct.set(
+      variant.product_id,
+      (packagingCountByProduct.get(variant.product_id) ?? 0) + 1,
+    );
+  }
   return {
     products: variants.map((variant) => ({
       id: variant.id,
-      name: `${variant.product_name} · ${variant.name}`,
+      name: finishedPulpPackagingLabel(
+        variant.product_name,
+        variant.name,
+        packagingCountByProduct.get(variant.product_id) ?? 1,
+      ),
       productId: variant.product_id,
+      productName: variant.product_name,
+      variantName: variant.name,
       unitWeightKg: variant.unit_weight_kg,
       shelfLifeMonths: frozenShelfLifeMonths(
         productsById.get(variant.product_id) ?? {},
       ),
     })),
-    productsWithoutPackaging: categoryHasPackaging
-      ? []
-      : pulpProducts.filter((product) => !availableProductIds.has(product.id)),
-    categoryHasPackaging,
+    productsWithoutPackaging: pulpProducts.filter(
+      (product) => !availableProductIds.has(product.id),
+    ),
     freezers,
     productInputs: summarizeProductionInputs(recipes, lots, inputVariants),
   };

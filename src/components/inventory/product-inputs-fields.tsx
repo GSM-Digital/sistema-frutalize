@@ -35,6 +35,7 @@ function variantLabel(variant: InventoryVariant) {
 export function ProductInputsFields({
   productId,
   hasVariants,
+  singlePackage = false,
   variants,
   inputs,
   disabled,
@@ -42,6 +43,7 @@ export function ProductInputsFields({
 }: {
   productId?: string;
   hasVariants: boolean;
+  singlePackage?: boolean;
   variants: InventoryVariant[];
   inputs: ProductInput[];
   disabled?: boolean;
@@ -75,8 +77,11 @@ export function ProductInputsFields({
       ),
     [productId, variants],
   );
+  const useVariantScope = hasVariants && !singlePackage;
   const visibleRows = rows.filter((row) =>
-    hasVariants ? (row.variant_id ?? "") === scope : row.variant_id === null,
+    useVariantScope
+      ? (row.variant_id ?? "") === scope
+      : row.variant_id === null,
   );
   useEffect(() => {
     hidden.current?.form?.dispatchEvent(new Event("input", { bubbles: true }));
@@ -93,11 +98,12 @@ export function ProductInputsFields({
       <div>
         <h3 id={headingId}>Insumos consumidos por unidade</h3>
         <p className="muted text-sm">
-          Ficha técnica: o que sai do estoque para produzir 1 unidade deste
-          item. A produção baixa essas quantidades automaticamente.
+          {singlePackage
+            ? "Ficha técnica: o que sai do estoque para produzir 1 Pacote 100g desta polpa. A produção baixa essas quantidades automaticamente."
+            : "Ficha técnica: o que sai do estoque para produzir 1 unidade deste item. A produção baixa essas quantidades automaticamente."}
         </p>
       </div>
-      {hasVariants && (
+      {useVariantScope && (
         <div className="field">
           <label htmlFor={`${headingId}-scope`}>Aplicar a</label>
           <select
@@ -212,7 +218,7 @@ export function ProductInputsFields({
             ...rows,
             {
               key: crypto.randomUUID(),
-              variant_id: hasVariants && scope ? scope : null,
+              variant_id: useVariantScope && scope ? scope : null,
               input_variant_id: "",
               quantity_per_unit: 1,
             },

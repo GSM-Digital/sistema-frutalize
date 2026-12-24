@@ -23,21 +23,21 @@ import {
   resolvedShelfLifeMonths,
   suggestedFrozenExpiry,
 } from "@/lib/inventory/shelf-life";
+import { matchingFinishedPulpPackaging } from "@/lib/inventory/finished-pulp";
 import {
   plannedInputConsumption,
   recipeForProduction,
 } from "@/lib/inventory/product-inputs";
 import type { ProductionInputNeed } from "@/lib/inventory/types";
 import { businessDate } from "@/lib/inventory/validation";
-import {
-  stockItemsNavigationLink,
-  stockPackagingNavigationLink,
-} from "@/lib/navigation";
+import { stockItemsNavigationLink } from "@/lib/navigation";
 import styles from "./stock-board.module.css";
 
 type Choice = { id: string; name: string };
 type PulpPackaging = Choice & {
   productId: string;
+  productName: string;
+  variantName: string;
   unitWeightKg: number | null;
   shelfLifeMonths: number | null;
 };
@@ -89,7 +89,6 @@ export function StockBoard({
   today,
   products,
   productsWithoutPackaging,
-  categoryHasPackaging,
   freezers,
   requestedOrder,
   productInputs = [],
@@ -98,7 +97,6 @@ export function StockBoard({
   today: string;
   products: PulpPackaging[];
   productsWithoutPackaging: (Choice & { has_variants: boolean })[];
-  categoryHasPackaging: boolean;
   freezers: Choice[];
   requestedOrder?: string;
   productInputs?: ProductionInputNeed[];
@@ -106,10 +104,32 @@ export function StockBoard({
   const [clock, setClock] = useState(data.server_time);
   const [packagingId, setPackagingId] = useState("");
   const [producedQuantity, setProducedQuantity] = useState("");
+  const [message, setMessage] = useState<string | null>(null);
+  const [dragging, setDragging] = useState<Dragged | null>(null);
+  const [highlight, setHighlight] = useState<string | null>(null);
+  const [dialogMove, setDialogMove] = useState<PendingMove | null>(() => {
+    if (!requestedOrder) return null;
+    const card = data.cards.find(
+      (entry) =>
+        entry.production_id === requestedOrder &&
+        entry.stage === 4 &&
+        entry.can_move,
+    );
+    const target = data.columns.find(
+      (column) => column.stage === 5 && column.is_default,
+    );
+    return card && target ? { card, target, requestId: null } : null;
+  });
+  const matchedPackaging =
+    dialogMove?.target.stage === 5
+      ? matchingFinishedPulpPackaging(dialogMove.card.product_name, products)
+      : undefined;
   const packaging = products.find(
     (product) =>
       product.id ===
-      (packagingId || (products.length === 1 ? products[0].id : "")),
+      (packagingId ||
+        matchedPackaging?.id ||
+        (products.length === 1 ? products[0].id : "")),
   );
   const productionDate = businessDate(new Date(clock));
   const shelfLifeMonths = packaging
@@ -128,22 +148,6 @@ export function StockBoard({
       recipeForProduction(productInputs, packaging.productId, packaging.id),
       producedCount,
     ).some((item) => item.needed > item.available);
-  const [message, setMessage] = useState<string | null>(null);
-  const [dragging, setDragging] = useState<Dragged | null>(null);
-  const [highlight, setHighlight] = useState<string | null>(null);
-  const [dialogMove, setDialogMove] = useState<PendingMove | null>(() => {
-    if (!requestedOrder) return null;
-    const card = data.cards.find(
-      (entry) =>
-        entry.production_id === requestedOrder &&
-        entry.stage === 4 &&
-        entry.can_move,
-    );
-    const target = data.columns.find(
-      (column) => column.stage === 5 && column.is_default,
-    );
-    return card && target ? { card, target, requestId: null } : null;
-  });
   const [columnEditor, setColumnEditor] = useState<{
     column?: ProductionColumn;
   } | null>(null);
@@ -719,34 +723,20 @@ export function StockBoard({
               </div>
             ) : (
               <fieldset disabled={busy}>
-                {!categoryHasPackaging ? (
+                {productsWithoutPackaging.length > 0 ? (
                   <div className="notice grid gap-2">
                     <p>
-                      Cadastre a embalagem e o peso por pacote da categoria
-                      Polpas prontas.
-                    </p>
-                    <Link
-                      className="text-link"
-                      href={`${stockPackagingNavigationLink.href}?novo=1&ordem=${dialogMove.card.production_id}`}
-                      onClick={closeDialog}
-                    >
-                      Cadastrar embalagem da categoria
-                    </Link>
-                  </div>
-                ) : productsWithoutPackaging.length > 0 ? (
-                  <div className="notice grid gap-2">
-                    <p>
-                      Cadastre a embalagem e o peso por pacote das polpas
-                      abaixo.
+                      Estas polpas ainda não têm o Pacote 100g disponível para o
+                      registro.
                     </p>
                     {productsWithoutPackaging.map(({ id, name }) => (
                       <Link
                         key={id}
                         className="text-link"
-                        href={`${stockPackagingNavigationLink.href}?novo=1&produto=${id}&ordem=${dialogMove.card.production_id}`}
+                        href={`${stockItemsNavigationLink.href}?editar=${id}&ordem=${dialogMove.card.production_id}`}
                         onClick={closeDialog}
                       >
-                        {`Cadastrar embalagem de ${name}`}
+                        {`Revisar cadastro de ${name}`}
                       </Link>
                     ))}
                   </div>
@@ -775,9 +765,8 @@ export function StockBoard({
                   </p>
                 )}
                 <div className="field">
-                  <label htmlFor="board-variant_id">
-                    Polpa pronta e embalagem
-                  </label>
+                  <label htmlFor="board-variant_id">Polpa pronta</label>
+                  <p className="muted text-sm">Pacote 100g · 0,1 kg</p>
                   <select
                     id="board-variant_id"
                     name="variant_id"

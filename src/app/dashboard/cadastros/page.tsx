@@ -19,7 +19,8 @@ const catalogs: {
   },
   {
     title: "Tamanhos e embalagens",
-    description: "Defina variações como polpa de 100 g, 500 g ou 1 kg.",
+    description:
+      "Polpas prontas usam Pacote 100g. Outros tamanhos ficam disponíveis se a fábrica precisar.",
     href: "/dashboard/cadastros/apresentacoes",
     icon: "variant",
     order: "2",

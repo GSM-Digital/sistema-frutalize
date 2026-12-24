@@ -46,7 +46,6 @@ export default async function ProductionBoardPage({
         today={businessDate()}
         products={catalog.products}
         productsWithoutPackaging={catalog.productsWithoutPackaging}
-        categoryHasPackaging={catalog.categoryHasPackaging}
         freezers={catalog.freezers}
         productInputs={catalog.productInputs}
       />

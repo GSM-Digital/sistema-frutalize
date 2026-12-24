@@ -181,12 +181,14 @@ test("ficha técnica baixa insumos em FEFO ao finalizar a produção", async (t)
     has_variants: true,
     frozen_shelf_life_months: 12,
   });
-  const pulpVariant = await save("variants", {
-    name: "Pacote 100g",
-    product_id: pulp,
-    sku: "GOIABA-BOM-100",
-    unit_weight_kg: 0.1,
-  });
+  const pulpVariant = await scalar<string>(
+    `select id from item_variants
+     where product_id=$1 and not is_default
+       and lower(trim(name)) in ('pacote 100g', 'pacote 100 g')
+     order by inherited_from_variant_id nulls first, created_at, id
+     limit 1`,
+    [pulp],
+  );
   const supplier = await save("suppliers", { name: "Fornecedor BOM" });
   const today = businessDate();
   const later = new Date(Date.now() + 20 * 86400000).toISOString().slice(0, 10);
@@ -397,12 +399,14 @@ test("ficha técnica baixa insumos em FEFO ao finalizar a produção", async (t)
     has_variants: true,
     frozen_shelf_life_months: 12,
   });
-  const pulpNoBomVariant = await save("variants", {
-    name: "Pacote 100g",
-    product_id: pulpNoBom,
-    sku: "SEM-FICHA-100",
-    unit_weight_kg: 0.1,
-  });
+  const pulpNoBomVariant = await scalar<string>(
+    `select id from item_variants
+     where product_id=$1 and not is_default
+       and lower(trim(name)) in ('pacote 100g', 'pacote 100 g')
+     order by inherited_from_variant_id nulls first, created_at, id
+     limit 1`,
+    [pulpNoBom],
+  );
   await receive("NF-GOIABA-SEM-FICHA", [
     {
       variant_id: fruitVariant,

@@ -1,0 +1,385 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import {
+  registerInternalSale,
+  saveCostSettings,
+  savePulpPrice,
+  type FinanceActionState,
+} from "@/app/dashboard/financeiro/actions";
+import { MaskedInput } from "@/components/masked-input";
+import { money } from "@/lib/inventory/format";
+import { finishedPulpPackagingLabel } from "@/lib/inventory/finished-pulp";
+import type {
+  FinanceCostSettings,
+  PulpPricingRow,
+} from "@/lib/finance/pricing";
+
+function moneyDefault(value: number | null) {
+  return value !== null ? value.toFixed(2).replace(".", ",") : "";
+}
+
+export function FinancePricing({
+  pricing,
+  costSettings,
+  suggestedPackVolume,
+  today,
+}: {
+  pricing: PulpPricingRow[];
+  costSettings: FinanceCostSettings;
+  suggestedPackVolume: number;
+  today: string;
+}) {
+  const router = useRouter();
+  const [state, setState] = useState<FinanceActionState>({});
+  const [pending, setPending] = useState(false);
+  const [saleOpen, setSaleOpen] = useState(false);
+  const [variantId, setVariantId] = useState(pricing[0]?.variantId ?? "");
+  const selected = useMemo(
+    () => pricing.find((row) => row.variantId === variantId) ?? pricing[0],
+    [pricing, variantId],
+  );
+
+  async function submit(
+    action: (form: FormData) => Promise<FinanceActionState>,
+    form: FormData,
+  ) {
+    if (pending) return;
+    setPending(true);
+    const result = await action(form);
+    setState(result);
+    setPending(false);
+    if (result.success) router.refresh();
+    return result;
+  }
+
+  async function saveSale(form: FormData) {
+    form.set("command_id", crypto.randomUUID());
+    form.set("settle_command_id", crypto.randomUUID());
+    form.set("account_command_id", crypto.randomUUID());
+    const result = await submit(registerInternalSale, form);
+    if (result?.success) setSaleOpen(false);
+  }
+
+  return (
+    <details className="panel finance-side-panel no-print">
+      <summary className="finance-side-summary">Custo e Precificação</summary>
+      <div className="finance-side-body">
+        <p className="muted">
+          O custo total de cada pacote de 100g soma o custo direto da produção
+          com mão de obra, energia e o rateio dos custos fixos da fábrica. Os
+          campos são opcionais e podem ficar zerados.
+        </p>
+        <form
+          action={async (form) => {
+            await submit(saveCostSettings, form);
+          }}
+          className="finance-cost-grid"
+        >
+          <fieldset>
+            <legend>Mão de obra</legend>
+            <label>
+              Custo/hora
+              <MaskedInput
+                name="labor_hourly_cost"
+                mask="money"
+                defaultValue={moneyDefault(costSettings.laborHourlyCost)}
+              />
+            </label>
+            <label>
+              Salário mensal
+              <MaskedInput
+                name="monthly_salary"
+                mask="money"
+                defaultValue={moneyDefault(costSettings.monthlySalary)}
+              />
+            </label>
+            <label>
+              Horas/mês
+              <input
+                name="hours_per_month"
+                inputMode="decimal"
+                defaultValue={costSettings.hoursPerMonth ?? ""}
+              />
+            </label>
+            <label>
+              Minutos por pacote
+              <input
+                name="minutes_per_pack"
+                inputMode="decimal"
+                defaultValue={costSettings.minutesPerPack ?? ""}
+              />
+            </label>
+            <label>
+              Pacotes por hora
+              <input
+                name="packs_per_hour"
+                inputMode="decimal"
+                defaultValue={costSettings.packsPerHour ?? ""}
+              />
+            </label>
+          </fieldset>
+          <fieldset>
+            <legend>Energia / máquinas</legend>
+            <label>
+              Custo/hora
+              <MaskedInput
+                name="energy_hourly_cost"
+                mask="money"
+                defaultValue={moneyDefault(costSettings.energyHourlyCost)}
+              />
+            </label>
+            <label>
+              Rateio mensal
+              <MaskedInput
+                name="monthly_energy"
+                mask="money"
+                defaultValue={moneyDefault(costSettings.monthlyEnergy)}
+              />
+            </label>
+          </fieldset>
+          <fieldset>
+            <legend>Custos fixos da operação</legend>
+            <label>
+              Água, freezer, manutenção e outros / mês
+              <MaskedInput
+                name="monthly_fixed_costs"
+                mask="money"
+                defaultValue={moneyDefault(costSettings.monthlyFixedCosts)}
+              />
+            </label>
+            <label>
+              Pacotes no mês
+              <input
+                name="monthly_pack_volume"
+                inputMode="decimal"
+                defaultValue={
+                  costSettings.monthlyPackVolume ?? (suggestedPackVolume || "")
+                }
+              />
+            </label>
+            {suggestedPackVolume > 0 && (
+              <p className="muted">
+                Produção real deste mês: {suggestedPackVolume} pacotes.
+              </p>
+            )}
+          </fieldset>
+          <button
+            className="btn btn-secondary"
+            type="submit"
+            disabled={pending}
+          >
+            Salvar premissas
+          </button>
+        </form>
+
+        {pricing.length ? (
+          <ul className="finance-pricing-list">
+            {pricing.map((row) => (
+              <li key={row.variantId} className="finance-pricing-card">
+                <strong>
+                  {finishedPulpPackagingLabel(
+                    row.productName,
+                    row.variantName,
+                    1,
+                  )}
+                </strong>
+                <dl className="finance-cost-breakdown">
+                  <div>
+                    <dt>Custo direto (fruta + embalagem)</dt>
+                    <dd>{money(row.breakdown.directCost, 4)}</dd>
+                  </div>
+                  <div>
+                    <dt>Mão de obra</dt>
+                    <dd>{money(row.breakdown.laborCost, 4)}</dd>
+                  </div>
+                  <div>
+                    <dt>Energia / máquinas</dt>
+                    <dd>{money(row.breakdown.energyCost, 4)}</dd>
+                  </div>
+                  <div>
+                    <dt>Custos fixos (rateio)</dt>
+                    <dd>{money(row.breakdown.fixedCost, 4)}</dd>
+                  </div>
+                  <div>
+                    <dt>Custo total unitário</dt>
+                    <dd>{money(row.breakdown.totalCost, 4)}</dd>
+                  </div>
+                </dl>
+                <form
+                  action={async (form) => {
+                    await submit(savePulpPrice, form);
+                  }}
+                  className="finance-price-form"
+                >
+                  <input
+                    type="hidden"
+                    name="variant_id"
+                    value={row.variantId}
+                  />
+                  <label>
+                    Margem %
+                    <input
+                      name="target_margin_pct"
+                      inputMode="decimal"
+                      defaultValue={row.targetMarginPct ?? ""}
+                      placeholder="40"
+                    />
+                  </label>
+                  <label>
+                    Preço
+                    <MaskedInput
+                      name="sale_price"
+                      mask="money"
+                      defaultValue={moneyDefault(row.salePrice)}
+                    />
+                  </label>
+                  <span className="muted">
+                    Sugerido{" "}
+                    {row.suggestedPrice !== null
+                      ? money(row.suggestedPrice)
+                      : "—"}
+                    {row.realizedMarginPct !== null
+                      ? ` · margem ${row.realizedMarginPct}%`
+                      : ""}
+                  </span>
+                  <button
+                    className="btn btn-secondary"
+                    type="submit"
+                    disabled={pending}
+                  >
+                    Salvar preço
+                  </button>
+                </form>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="muted">
+            Cadastre as polpas prontas para definir preço e margem.
+          </p>
+        )}
+        <div className="finance-toolbar">
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={!pricing.length}
+            onClick={() => {
+              setState({});
+              setSaleOpen(true);
+            }}
+          >
+            Registrar venda / retirada
+          </button>
+        </div>
+        {state.error && (
+          <p className="text-sm text-danger" role="alert">
+            {state.error}
+          </p>
+        )}
+        {state.success && (
+          <p className="notice" role="status">
+            {state.success}
+          </p>
+        )}
+      </div>
+      {saleOpen && selected && (
+        <dialog
+          open
+          className="finance-dialog"
+          aria-labelledby="finance-sale-title"
+        >
+          <form action={saveSale} className="finance-dialog-form">
+            <h2 id="finance-sale-title">Venda / retirada</h2>
+            <label>
+              Canal
+              <input
+                name="sale_channel"
+                defaultValue="Cantinho Frio"
+                maxLength={80}
+                required
+              />
+            </label>
+            <label>
+              Produto
+              <select
+                name="variant_id"
+                value={selected.variantId}
+                onChange={(event) => setVariantId(event.target.value)}
+              >
+                {pricing.map((row) => (
+                  <option key={row.variantId} value={row.variantId}>
+                    {finishedPulpPackagingLabel(
+                      row.productName,
+                      row.variantName,
+                      1,
+                    )}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <input
+              type="hidden"
+              name="product_name"
+              value={finishedPulpPackagingLabel(
+                selected.productName,
+                selected.variantName,
+                1,
+              )}
+            />
+            <label>
+              Quantidade
+              <input
+                name="quantity"
+                inputMode="decimal"
+                required
+                placeholder="Ex.: 20"
+              />
+            </label>
+            <label>
+              Preço unitário
+              <MaskedInput
+                name="unit_price"
+                mask="money"
+                required
+                defaultValue={moneyDefault(selected.salePrice)}
+              />
+            </label>
+            <label>
+              Data
+              <input
+                type="date"
+                name="sold_on"
+                defaultValue={today}
+                max={today}
+                required
+              />
+            </label>
+            {state.error && (
+              <p className="text-sm text-danger" role="alert">
+                {state.error}
+              </p>
+            )}
+            <div className="finance-dialog-actions">
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => setSaleOpen(false)}
+              >
+                Cancelar
+              </button>
+              <button
+                className="btn btn-primary"
+                type="submit"
+                disabled={pending}
+              >
+                {pending ? "Salvando…" : "Registrar venda"}
+              </button>
+            </div>
+          </form>
+        </dialog>
+      )}
+    </details>
+  );
+}

@@ -52,6 +52,17 @@ export async function ManagementPage({
       })
     : { data: null, error: { code: "42501" } };
   const snapshot = data as Snapshot | null;
+  if (
+    snapshot &&
+    selectedModule === "finance" &&
+    access.member.role === "admin"
+  ) {
+    const commercial = await access.supabase.rpc("operations_snapshot", {
+      p_module: "commercial",
+    });
+    if (!commercial.error && commercial.data)
+      snapshot.commercial = commercial.data as Snapshot[string];
+  }
   if (snapshot && access.member.role === "admin") {
     const [variants, categories] = await Promise.all([
       access.supabase

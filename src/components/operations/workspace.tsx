@@ -1105,41 +1105,40 @@ export function OperationsWorkspace({
       {module === "finance" && (
         <FinanceOverview
           snapshot={snapshot}
+          commercial={
+            snapshot.commercial &&
+            typeof snapshot.commercial === "object" &&
+            !Array.isArray(snapshot.commercial)
+              ? (snapshot.commercial as Snapshot)
+              : null
+          }
           documentBasePath={documentBasePath}
         />
       )}
-      <div className="grid gap-3 lg:grid-cols-2">
-        {operationForms[module].map((definition) => (
-          <CommandForm
-            definition={definition}
-            module={module}
+      {module !== "finance" && (
+        <>
+          <div className="grid gap-3 lg:grid-cols-2">
+            {operationForms[module].map((definition) => (
+              <CommandForm
+                definition={definition}
+                module={module}
+                snapshot={snapshot}
+                key={definition.action}
+              />
+            ))}
+            {module === "staff" && (
+              <SpecialForm kind="invite" snapshot={snapshot} />
+            )}
+            {module === "receiving" && (
+              <SpecialForm kind="upload" snapshot={snapshot} />
+            )}
+          </div>
+          <SnapshotTables
             snapshot={snapshot}
-            key={definition.action}
+            documentBasePath={documentBasePath}
           />
-        ))}
-        {module === "staff" && (
-          <SpecialForm kind="invite" snapshot={snapshot} />
-        )}
-        {module === "receiving" && (
-          <SpecialForm kind="upload" snapshot={snapshot} />
-        )}
-      </div>
-      <SnapshotTables
-        snapshot={snapshot}
-        documentBasePath={documentBasePath}
-        only={
-          module === "finance"
-            ? [
-                "accounts",
-                "settlements",
-                "reconciliations",
-                "receipts",
-                "attachments",
-                "balances",
-              ]
-            : undefined
-        }
-      />
+        </>
+      )}
     </div>
   );
 }

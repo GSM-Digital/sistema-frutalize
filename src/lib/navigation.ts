@@ -22,6 +22,14 @@ const receivingArea = {
   description: "Registre a entrada de frutas, embalagens e outros materiais.",
 } as const;
 
+export const financeArea = {
+  href: "/dashboard/financeiro",
+  label: "Financeiro",
+  shortLabel: "Financeiro",
+  icon: "finance",
+  description: "Acompanhe o caixa, as vendas, os custos e as contas a pagar.",
+} as const;
+
 const assistantArea = {
   href: "/dashboard/assistente",
   label: "Assistente",
@@ -35,6 +43,7 @@ export const dashboardAreas = [
   assistantArea,
   stockArea,
   productionBoardArea,
+  financeArea,
 ] as const;
 
 export const teamNavigationLink = {
@@ -59,6 +68,7 @@ export const stockPackagingNavigationLink = {
 } as const;
 
 export const managementMenuLinks = [
+  financeArea,
   stockItemsNavigationLink,
   stockPackagingNavigationLink,
   teamNavigationLink,
@@ -79,7 +89,7 @@ export const dashboardSidebarGroups = [
   },
   {
     label: "Operação",
-    links: [receivingArea, stockArea, productionBoardArea],
+    links: [receivingArea, stockArea, productionBoardArea, financeArea],
   },
   {
     label: "Cadastros de estoque",

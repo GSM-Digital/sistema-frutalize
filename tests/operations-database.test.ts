@@ -1147,6 +1147,239 @@ test("operations: migration replay, atomic business rules and authorization", as
   );
 
   await t.test(
+    "histórico da polpa pronta não mistura produções parciais irmãs",
+    async () => {
+      await db.exec("reset role");
+      await db.query(
+        "update staff_members set onboarding_completed_at = now() where user_id = $1",
+        [admin],
+      );
+      await user(admin);
+      const pulpCategory = await scalar(
+        "select id from categories where name='Polpas prontas'",
+      );
+      const pulpProduct = await save("products", {
+        name: "Polpa histórico separado",
+        category_id: pulpCategory,
+        requires_expiry: true,
+        has_variants: true,
+      });
+      const pulpVariant = await save("variants", {
+        name: "Pacote 100 g",
+        product_id: pulpProduct,
+        sku: "PULP-HIST-SPLIT",
+        unit_weight_kg: 0.1,
+      });
+      const receipt = await scalar<string>("select receive_delivery($1,$2)", [
+        randomUUID(),
+        JSON.stringify({
+          supplier_id: supplier,
+          reference: "NF-HIST-PARCIAL",
+          received_at: new Date(Date.now() - 60000).toISOString(),
+          items: [
+            {
+              variant_id: variant,
+              location_id: location,
+              quantity: 10,
+              unit: "un",
+              total_cost: 50,
+              expires_on: tomorrow,
+              expiry_source: "internal",
+              inspection_notes: "Dez unidades para duas produções parciais",
+            },
+          ],
+        }),
+      ]);
+      const fruitLot = await scalar<string>(
+        "select id from lots where receipt_id=$1",
+        [receipt],
+      );
+      const columns = (
+        await scalar<{ columns: { id: string; stage: number }[] }>(
+          "select production_board_snapshot()",
+        )
+      ).columns;
+      const fruitStock = columns.find((column) => column.stage === 1)!;
+      const preparation = columns.find((column) => column.stage === 2)!;
+      const waiting = columns.find((column) => column.stage === 3)!;
+      const production = columns.find((column) => column.stage === 4)!;
+      const freezer = columns.find((column) => column.stage === 5)!;
+      const cardsOf = async (lotId: string) =>
+        (
+          await scalar<{
+            cards: {
+              id: string;
+              history_lot_id: string;
+              stage: number;
+              quantity: number;
+            }[];
+          }>("select production_board_snapshot()")
+        ).cards.filter((card) => card.history_lot_id === lotId);
+      await db.query("select move_production_board_card($1,$2,$3,$4,10,null)", [
+        randomUUID(),
+        fruitLot,
+        fruitStock.id,
+        preparation.id,
+      ]);
+      const prepCard = (await cardsOf(fruitLot)).find(
+        (card) => card.stage === 2,
+      )!;
+      const prepRequest = randomUUID();
+      await db.query("select move_production_board_card($1,$2,$3,$4,null,$5)", [
+        prepRequest,
+        prepCard.id,
+        preparation.id,
+        waiting.id,
+        JSON.stringify(await completionOutput(prepRequest, 10)),
+      ]);
+      const waitingCard = (await cardsOf(fruitLot)).find(
+        (card) => card.stage === 3,
+      )!;
+      await db.query("select move_production_board_card($1,$2,$3,$4,5,null)", [
+        randomUUID(),
+        waitingCard.id,
+        waiting.id,
+        production.id,
+      ]);
+      const runA = (await cardsOf(fruitLot)).find((card) => card.stage === 4)!;
+      await db.query("select move_production_board_card($1,$2,$3,$4,null,$5)", [
+        randomUUID(),
+        runA.id,
+        production.id,
+        freezer.id,
+        JSON.stringify({
+          variant_id: pulpVariant,
+          location_id: location,
+          quantity_mode: "packages",
+          quantity: 50,
+        }),
+      ]);
+      const pulpA = await scalar<string>(
+        "select id from lots where production_run_id=$1",
+        [runA.id],
+      );
+      const remaining = (await cardsOf(fruitLot)).find(
+        (card) => card.stage === 3,
+      )!;
+      assert.equal(Number(remaining.quantity), 5);
+      await db.query("select move_production_board_card($1,$2,$3,$4,3,null)", [
+        randomUUID(),
+        remaining.id,
+        waiting.id,
+        production.id,
+      ]);
+      const runB = (await cardsOf(fruitLot)).find((card) => card.stage === 4)!;
+      await db.query("select move_production_board_card($1,$2,$3,$4,null,$5)", [
+        randomUUID(),
+        runB.id,
+        production.id,
+        freezer.id,
+        JSON.stringify({
+          variant_id: pulpVariant,
+          location_id: location,
+          quantity_mode: "packages",
+          quantity: 30,
+        }),
+      ]);
+      const pulpB = await scalar<string>(
+        "select id from lots where production_run_id=$1",
+        [runB.id],
+      );
+      type HistoryEvent = {
+        from_stage: number | null;
+        to_stage: number | null;
+        quantity: number | null;
+        output_lot_id: string | null;
+      };
+      const historyOf = (id: string) =>
+        scalar<HistoryEvent[]>("select production_board_history($1)", [id]);
+      const historyA = await historyOf(pulpA);
+      const historyB = await historyOf(pulpB);
+      const fruitHistory = await historyOf(fruitLot);
+      assert.deepEqual(
+        historyA
+          .filter((event) => event.from_stage === 3 && event.to_stage === 4)
+          .map((event) => Number(event.quantity)),
+        [5],
+      );
+      assert.deepEqual(
+        historyB
+          .filter((event) => event.from_stage === 3 && event.to_stage === 4)
+          .map((event) => Number(event.quantity)),
+        [3],
+      );
+      assert.equal(
+        historyA.some((event) => event.output_lot_id === pulpB),
+        false,
+      );
+      assert.equal(
+        historyB.some((event) => event.output_lot_id === pulpA),
+        false,
+      );
+      assert.equal(
+        historyA.some((event) => event.output_lot_id === pulpA),
+        true,
+      );
+      assert.equal(
+        historyB.some((event) => event.output_lot_id === pulpB),
+        true,
+      );
+      assert.ok(
+        historyA.some(
+          (event) => event.from_stage === 1 && event.to_stage === 2,
+        ),
+      );
+      assert.ok(
+        historyA.some(
+          (event) => event.from_stage === 2 && event.to_stage === 3,
+        ),
+      );
+      assert.deepEqual(
+        fruitHistory
+          .filter((event) => event.from_stage === 3 && event.to_stage === 4)
+          .map((event) => Number(event.quantity))
+          .sort((left, right) => left - right),
+        [3, 5],
+      );
+      assert.equal(
+        fruitHistory.some((event) => event.output_lot_id === pulpA),
+        true,
+      );
+      assert.equal(
+        fruitHistory.some((event) => event.output_lot_id === pulpB),
+        true,
+      );
+      const pulpAQuantity = await scalar<number>(
+        "select quantity::int from lots where id=$1",
+        [pulpA],
+      );
+      await db.query("select move_stock($1,$2,'loss',$3,'',now())", [
+        randomUUID(),
+        pulpA,
+        pulpAQuantity,
+      ]);
+      const historyAAfterExit = await historyOf(pulpA);
+      const historyBAfterExit = await historyOf(pulpB);
+      const fruitHistoryAfterExit = await historyOf(fruitLot);
+      assert.equal(historyAAfterExit[0]?.to_stage, null);
+      assert.equal(
+        historyBAfterExit.some((event) => event.to_stage === null),
+        false,
+      );
+      assert.equal(
+        fruitHistoryAfterExit.some((event) => event.to_stage === null),
+        true,
+      );
+      await db.exec("reset role");
+      await db.query(
+        "update staff_members set onboarding_completed_at = null where user_id = $1",
+        [admin],
+      );
+      await user(admin);
+    },
+  );
+
+  await t.test(
     "iniciar produção usa o peso da balança depois do descarte do preparo",
     async () => {
       await db.exec("reset role");

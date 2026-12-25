@@ -41,6 +41,7 @@ export const knowledgeTopics = {
       "No recebimento, a conferência (inspection_notes) é obrigatória e precisa vir do usuário. A validade não pode ser anterior à data do recebimento.",
       "O prazo de validade da polpa congelada é cadastrado em meses no item de Polpas prontas. A sugestão é 12 meses. Se o item ainda não tiver prazo, o registro no freezer usa 12 meses. A validade de cada lote é a data do registro somada a esses meses e pode ser ajustada no lote.",
       "Polpas prontas saem no padrão único Pacote 100g (0,1 kg). A embalagem é aplicada automaticamente no cadastro da polpa e no registro da produção. Outros tamanhos só entram se a fábrica passar a produzi-los.",
+      "Despachar mercadoria envia polpas prontas ao cliente, baixa o estoque pelos lotes com validade mais próxima e registra a venda no Financeiro, recebida ou a receber.",
     ],
   },
   preparo_de_frutas: {

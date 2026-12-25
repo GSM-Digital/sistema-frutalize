@@ -2502,6 +2502,13 @@ tbody tr:hover {
   border-color: light-dark(#abc1aa, var(--dark-line));
   background: light-dark(#f1f6ed, var(--dark-raised));
 }
+.receipt-picker-choices button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+.receipt-summary-item-details .field {
+  margin-top: 0.65rem;
+}
 .receipt-picker-choices strong,
 .receipt-picker-choices span {
   display: block;

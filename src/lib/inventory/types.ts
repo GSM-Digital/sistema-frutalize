@@ -262,6 +262,7 @@ export type ActionState = {
   catalogName?: string;
   lotId?: string;
   receiptId?: string;
+  dispatchId?: string;
   productionId?: string;
   successId?: string;
 };
@@ -343,6 +344,22 @@ export type Database = {
       }>;
       lots: Table<Lot>;
       stock_movements: Table<Movement>;
+      merchandise_dispatches: Table<{
+        id: string;
+        request_id: string;
+        destination: string;
+        dispatched_on: string;
+        notes: string | null;
+        paid: boolean;
+        paid_on: string | null;
+        due_on: string;
+        payment_method: string | null;
+        payment_notes: string | null;
+        item_count: number;
+        total_amount: number;
+        created_by: string;
+        created_at: string;
+      }>;
       production_runs: Table<ProductionRun>;
       production_inputs: Table<ProductionInput>;
       audit_events: Table<AuditEvent>;
@@ -450,6 +467,10 @@ export type Database = {
           Returns: string;
         };
         receive_delivery_with_photos_many: {
+          Args: { p_request_id: string; p_data: Json };
+          Returns: string;
+        };
+        dispatch_merchandise: {
           Args: { p_request_id: string; p_data: Json };
           Returns: string;
         };

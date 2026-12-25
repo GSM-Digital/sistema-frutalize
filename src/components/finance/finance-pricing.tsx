@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   registerInternalSale,
@@ -123,11 +123,17 @@ export function FinancePricing({
     draftFromSettings(costSettings, suggestedPackVolume),
   );
   const [saleOpen, setSaleOpen] = useState(false);
+  const saleDialog = useRef<HTMLDialogElement>(null);
   const [variantId, setVariantId] = useState(pricing[0]?.variantId ?? "");
   const selected = useMemo(
     () => pricing.find((row) => row.variantId === variantId) ?? pricing[0],
     [pricing, variantId],
   );
+
+  useEffect(() => {
+    const element = saleDialog.current;
+    if (saleOpen && selected && element && !element.open) element.showModal();
+  }, [saleOpen, selected]);
 
   async function submit(
     action: (form: FormData) => Promise<FinanceActionState>,
@@ -464,9 +470,10 @@ export function FinancePricing({
       </div>
       {saleOpen && selected && (
         <dialog
-          open
+          ref={saleDialog}
           className="finance-dialog"
           aria-labelledby="finance-sale-title"
+          onClose={() => setSaleOpen(false)}
         >
           <form action={saveSale} className="finance-dialog-form">
             <h2 id="finance-sale-title">Venda / retirada</h2>
@@ -543,7 +550,7 @@ export function FinancePricing({
               <button
                 type="button"
                 className="btn btn-secondary"
-                onClick={() => setSaleOpen(false)}
+                onClick={() => saleDialog.current?.close()}
               >
                 Cancelar
               </button>

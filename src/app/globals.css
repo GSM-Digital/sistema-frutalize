@@ -5094,7 +5094,13 @@ tbody tr:hover {
   line-height: 1.55;
 }
 .finance-dialog {
+  position: fixed;
+  inset: 0;
   width: min(calc(100% - 1.5rem), 28rem);
+  max-height: calc(100dvh - 1.5rem);
+  margin: auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 0;
   border: 1px solid var(--line);
   border-radius: 1rem;

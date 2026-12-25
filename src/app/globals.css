@@ -2656,6 +2656,25 @@ tbody tr:hover {
   color: light-dark(#40503a, var(--dark-text));
   overflow-wrap: anywhere;
 }
+.lot-attachment-actions {
+  display: grid;
+  justify-items: start;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+}
+.receipt-photo-trigger {
+  display: inline-flex;
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--brand);
+  font: inherit;
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: left;
+}
 .audit-list article {
   padding: var(--panel-inset);
   border-top: 1px solid light-dark(#edf0e9, var(--dark-line));
@@ -5109,7 +5128,13 @@ tbody tr:hover {
   line-height: 1.55;
 }
 .finance-dialog {
+  position: fixed;
+  inset: 0;
   width: min(calc(100% - 1.5rem), 28rem);
+  max-height: calc(100dvh - 1.5rem);
+  margin: auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 0;
   border: 1px solid var(--line);
   border-radius: 1rem;

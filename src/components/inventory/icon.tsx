@@ -44,6 +44,7 @@ const paths = {
   ],
   history: ["M3 11a9 9 0 1 1 3 8", "M3 3v8h8", "M12 7v5l3 2"],
   receive: ["M4 9h16v11H4z", "M8 4h8", "M12 3v11", "M9 11l3 3 3-3"],
+  dispatch: ["M4 9h16v11H4z", "M8 4h8", "M12 14V3", "M9 6l3-3 3 3"],
   kanban: ["M5 3v14", "M12 3v8", "M19 3v18"],
   finance: ["M3 6h18v13H3z", "M3 10h18", "M7 15h4"],
   sale: ["M5 8h14l-1 13H6z", "M8 10V7a4 4 0 0 1 8 0v3"],

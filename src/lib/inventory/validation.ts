@@ -579,6 +579,93 @@ export function deliveryInput(data: FormData) {
     },
   };
 }
+export function dispatchInput(data: FormData) {
+  const dispatchedOn = dateField(data, "dispatched_on");
+  if (!dispatchedOn || dispatchedOn > businessDate())
+    throw new ValidationError("A data do despacho não pode estar no futuro.");
+  const destination = textField(
+    data,
+    "destination",
+    "Cliente ou destino",
+    3,
+    80,
+  );
+  const notesRaw = data.get("notes");
+  const notes = typeof notesRaw === "string" ? notesRaw.trim() : "";
+  if (notes.length > 240)
+    throw new ValidationError("Observação: informe até 240 caracteres.");
+  const paid = data.get("paid") !== "false";
+  const paidOn = paid
+    ? typeof data.get("paid_on") === "string" &&
+      String(data.get("paid_on")).trim()
+      ? dateField(data, "paid_on")
+      : dispatchedOn
+    : null;
+  if (paid && paidOn && paidOn > businessDate())
+    throw new ValidationError(
+      "A data do recebimento não pode estar no futuro.",
+    );
+  const dueOn = paid ? paidOn : dateField(data, "due_on");
+  const paymentMethodRaw = data.get("payment_method");
+  const paymentNotesRaw = data.get("payment_notes");
+  const payment_method =
+    typeof paymentMethodRaw === "string" ? paymentMethodRaw.trim() : "";
+  const payment_notes =
+    typeof paymentNotesRaw === "string" ? paymentNotesRaw.trim() : "";
+  if (payment_method.length > 80)
+    throw new ValidationError("Forma de pagamento: informe até 80 caracteres.");
+  if (payment_notes.length > 240)
+    throw new ValidationError(
+      "Observação de pagamento: informe até 240 caracteres.",
+    );
+
+  let rawItems: unknown;
+  try {
+    rawItems = JSON.parse(textField(data, "items", "Itens", 2, 100000));
+  } catch {
+    throw new ValidationError("Confira os itens deste despacho.");
+  }
+  if (!Array.isArray(rawItems) || rawItems.length < 1 || rawItems.length > 50)
+    throw new ValidationError("Informe de 1 a 50 itens por despacho.");
+
+  const seen = new Set<string>();
+  const items = rawItems.map((rawItem, index) => {
+    if (!rawItem || typeof rawItem !== "object" || Array.isArray(rawItem))
+      throw new ValidationError("Confira os itens deste despacho.");
+    const item = rawItem as Record<string, unknown>;
+    const variant_id = objectUuid(item, "variant_id");
+    if (seen.has(variant_id))
+      throw new ValidationError(
+        `O produto do item ${index + 1} já está neste despacho.`,
+      );
+    seen.add(variant_id);
+    const unit = objectText(item, "unit", "Unidade", 1, 3);
+    if (!Object.hasOwn(units, unit))
+      throw new ValidationError("Selecione uma unidade válida.");
+    const quantity = objectDecimal(item, "quantity")!;
+    if (["un", "pct", "cx"].includes(unit) && !Number.isInteger(quantity))
+      throw new ValidationError(
+        "Unidades, pacotes e caixas exigem quantidade inteira.",
+      );
+    const unit_price = objectMoney(item, "unit_price")!;
+    return { variant_id, quantity, unit, unit_price };
+  });
+
+  return {
+    p_request_id: uuidField(data, "request_id"),
+    p_data: {
+      destination,
+      dispatched_on: dispatchedOn,
+      notes,
+      paid,
+      paid_on: paidOn,
+      due_on: dueOn,
+      payment_method,
+      payment_notes,
+      items,
+    },
+  };
+}
 export function safeReturnPath(value: unknown) {
   return typeof value === "string" &&
     (value === "/suporte/relatar" ||

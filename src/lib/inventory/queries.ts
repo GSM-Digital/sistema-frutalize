@@ -2,10 +2,12 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type {
   CatalogOptions,
   Database,
+  InventoryLot,
   ProductInput,
   ProductionInputNeed,
   Unit,
 } from "./types";
+import type { DispatchLotOption, DispatchStockOption } from "./dispatch";
 import { finishedPulpCategory } from "./catalog";
 import { finishedPulpPackagingLabel } from "./finished-pulp";
 import { frozenShelfLifeMonths } from "./shelf-life";
@@ -205,6 +207,99 @@ export async function stockBoardOptions(client: SupabaseClient<Database>) {
     freezers,
     productInputs: summarizeProductionInputs(recipes, lots, inputVariants),
   };
+}
+
+export async function dispatchStockOptions(
+  client: SupabaseClient<Database>,
+  today: string,
+): Promise<DispatchStockOption[]> {
+  const [variants, lots] = await Promise.all([
+    readAll((from, to) =>
+      client
+        .from("inventory_variants")
+        .select("id, name, product_id, product_name, is_default, has_variants")
+        .eq("active", true)
+        .eq("product_active", true)
+        .eq("category_active", true)
+        .ilike("category_name", finishedPulpCategory)
+        .order("product_name")
+        .order("name")
+        .order("id")
+        .range(from, to),
+    ),
+    readAll((from, to) =>
+      client
+        .from("available_inventory_lots")
+        .select(
+          "id, variant_id, code, quantity, unit, expires_on, location_name, category_name",
+        )
+        .gt("quantity", 0)
+        .ilike("category_name", finishedPulpCategory)
+        .order("expires_on", { ascending: true, nullsFirst: false })
+        .order("id")
+        .range(from, to),
+    ),
+  ]);
+  const lotsByVariant = new Map<string, DispatchLotOption[]>();
+  for (const lot of lots as Pick<
+    InventoryLot,
+    | "id"
+    | "variant_id"
+    | "code"
+    | "quantity"
+    | "unit"
+    | "expires_on"
+    | "location_name"
+    | "category_name"
+  >[]) {
+    if (lot.expires_on && lot.expires_on < today) continue;
+    const list = lotsByVariant.get(lot.variant_id) ?? [];
+    list.push({
+      id: lot.id,
+      variantId: lot.variant_id,
+      code: lot.code,
+      quantity: Number(lot.quantity),
+      unit: lot.unit,
+      expiresOn: lot.expires_on,
+      locationName: lot.location_name,
+    });
+    lotsByVariant.set(lot.variant_id, list);
+  }
+  const packagingCountByProduct = new Map<string, number>();
+  for (const variant of variants) {
+    packagingCountByProduct.set(
+      variant.product_id,
+      (packagingCountByProduct.get(variant.product_id) ?? 0) + 1,
+    );
+  }
+  return variants.flatMap((variant) => {
+    const variantLots = lotsByVariant.get(variant.id) ?? [];
+    const available = variantLots.reduce(
+      (sum, lot) => sum + Number(lot.quantity),
+      0,
+    );
+    if (available <= 0 || variantLots.length === 0) return [];
+    return [
+      {
+        variantId: variant.id,
+        productId: variant.product_id,
+        productName: variant.product_name,
+        variantName: variant.name,
+        label: finishedPulpPackagingLabel(
+          variant.product_name,
+          variant.name,
+          packagingCountByProduct.get(variant.product_id) ?? 1,
+        ),
+        unit: variantLots[0].unit,
+        available,
+        lots: variantLots,
+        salePrice: null,
+        suggestedPrice: null,
+        savedPrice: null,
+        priceSource: "missing" as const,
+      },
+    ];
+  });
 }
 
 function summarizeProductionInputs(

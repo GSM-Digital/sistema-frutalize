@@ -157,6 +157,7 @@ test("o Início separa Estoque da Esteira de produção", () => {
     [
       ["Receber mercadoria", "/dashboard/recebimentos/novo"],
       ["Esteira de produção", "/dashboard/esteira"],
+      ["Despachar mercadoria", "/dashboard/despachos/novo"],
       ["Estoque", "/dashboard/lotes"],
       ["Financeiro", "/dashboard/financeiro"],
       ["Itens cadastrados", "/dashboard/cadastros/itens"],
@@ -190,7 +191,10 @@ test("a Início agrupa os cards nas mesmas seções do menu, sem o próprio Iní
       links.map(({ label }) => label),
     ]),
     [
-      ["Operação", ["Receber mercadoria", "Esteira de produção"]],
+      [
+        "Operação",
+        ["Receber mercadoria", "Esteira de produção", "Despachar mercadoria"],
+      ],
       ["Estoque e financeiro", ["Estoque", "Financeiro"]],
       [
         "Cadastros de estoque",
@@ -285,7 +289,10 @@ test("o menu lateral separa os atalhos gerais, operação, cadastros, suporte e 
     ]),
     [
       ["Geral", ["Início", "Liza"]],
-      ["Operação", ["Receber mercadoria", "Esteira de produção"]],
+      [
+        "Operação",
+        ["Receber mercadoria", "Esteira de produção", "Despachar mercadoria"],
+      ],
       ["Estoque e financeiro", ["Estoque", "Financeiro"]],
       [
         "Cadastros de estoque",

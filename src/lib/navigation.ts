@@ -53,6 +53,15 @@ const receivingArea = {
   description: "Registre a entrada de frutas, embalagens e outros materiais.",
 } as const;
 
+export const dispatchArea = {
+  href: "/dashboard/despachos/novo",
+  label: "Despachar mercadoria",
+  shortLabel: "Despachar",
+  icon: "dispatch",
+  description:
+    "Envie polpas prontas ao cliente, baixe o estoque e registre a venda.",
+} as const;
+
 export const financeArea = {
   href: "/dashboard/financeiro",
   label: "Financeiro",
@@ -147,7 +156,7 @@ export const dashboardSidebarGroups = [
   },
   {
     label: "Operação",
-    links: [receivingArea, productionBoardArea],
+    links: [receivingArea, productionBoardArea, dispatchArea],
   },
   {
     label: "Estoque e financeiro",

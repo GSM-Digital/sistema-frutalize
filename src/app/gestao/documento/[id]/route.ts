@@ -28,13 +28,18 @@ export async function GET(
     typeof attachment.object_name !== "string"
   )
     return new NextResponse("Documento indisponível.", { status: 404 });
+  const mimeType = String(attachment.mime_type ?? "");
+  const objectName = attachment.object_name;
+  const isPdf =
+    mimeType === "application/pdf" || objectName.toLowerCase().endsWith(".pdf");
+  const isImage = mimeType.startsWith("image/");
   const isInvoicePhoto =
-    attachment.kind === "invoice" ||
-    (typeof attachment.object_name === "string" &&
-      attachment.object_name.startsWith("invoice/"));
+    attachment.kind === "invoice" || objectName.startsWith("invoice/");
   const isQualityPhoto = typeof attachment.lot_id === "string";
   const isInlinePhoto = isQualityPhoto || isInvoicePhoto;
-  if (isInlinePhoto && attachment.mime_type !== "image/jpeg")
+  if (isQualityPhoto && mimeType !== "image/jpeg")
+    return new NextResponse("Foto indisponível.", { status: 404 });
+  if (isInvoicePhoto && !isImage && !isPdf)
     return new NextResponse("Foto indisponível.", { status: 404 });
   // Serve the private file after fresh authorization.
   const { data: file, error: downloadError } = await access.supabase.storage
@@ -42,18 +47,26 @@ export async function GET(
     .download(attachment.object_name);
   if (downloadError || !file)
     return new NextResponse("Documento indisponível.", { status: 404 });
+  const imageExtension = mimeType === "image/png" ? "png" : "jpg";
+  const isInvoiceDocument =
+    isInvoicePhoto ||
+    attachment.kind === "document" ||
+    (!attachment.kind && !attachment.lot_id);
   return new NextResponse(file, {
     headers: {
-      "Content-Type": String(attachment.mime_type),
-      "Content-Disposition": isInlinePhoto
-        ? `inline; filename="${
-            isInvoicePhoto
-              ? "foto-da-nota-fiscal"
-              : typeof attachment.board_move_id === "string"
-                ? "foto-do-preparo"
-                : "foto-da-conferencia"
-          }.jpg"`
-        : 'attachment; filename="documento-frutalize"',
+      "Content-Type": mimeType || (isPdf ? "application/pdf" : "image/jpeg"),
+      "Content-Disposition":
+        isPdf && isInvoiceDocument
+          ? 'inline; filename="nota-fiscal.pdf"'
+          : isInlinePhoto && !isPdf
+            ? `inline; filename="${
+                isInvoicePhoto
+                  ? "foto-da-nota-fiscal"
+                  : typeof attachment.board_move_id === "string"
+                    ? "foto-do-preparo"
+                    : "foto-da-conferencia"
+              }.${imageExtension}"`
+            : 'attachment; filename="documento-frutalize"',
       "Cache-Control": "private, no-store",
       "X-Content-Type-Options": "nosniff",
     },

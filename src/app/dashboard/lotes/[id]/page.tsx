@@ -10,6 +10,11 @@ import { stockArea } from "@/lib/navigation";
 import { businessDate, isUuid, listParams } from "@/lib/inventory/validation";
 import { dateTime, money, quantity, shortDate } from "@/lib/inventory/format";
 import { type SearchParams } from "@/lib/inventory/types";
+import {
+  invoiceFileKind,
+  parseReceiptAttachments,
+  resolveLotInvoiceAttachment,
+} from "@/lib/inventory/invoice-attachment";
 import { ReceiptPhotoViewer } from "@/components/inventory/receipt-photo-viewer";
 import {
   DataNotice,
@@ -52,29 +57,44 @@ export default async function LotPage({
   if (!lotResult.data) notFound();
   const lot = lotResult.data;
   const history = historyResult.data as unknown as StockBoardEvent[] | null;
-  const receiptAudit =
-    lot.origin === "supplier" && lot.receipt_id
-      ? await access.supabase
-          .from("audit_events")
-          .select("actor_name")
-          .eq("entity", "receipts")
-          .eq("record_id", lot.receipt_id)
-          .eq("action", "INSERT")
-          .maybeSingle()
-      : null;
+  const receiptId =
+    lot.origin === "supplier" && lot.receipt_id ? lot.receipt_id : null;
+  const [receiptAudit, qualityPhotos, invoicePhoto, receivingSnapshot] =
+    await Promise.all([
+      receiptId
+        ? access.supabase
+            .from("audit_events")
+            .select("actor_name")
+            .eq("entity", "receipts")
+            .eq("record_id", receiptId)
+            .eq("action", "INSERT")
+            .maybeSingle()
+        : Promise.resolve(null),
+      receiptId
+        ? access.supabase.rpc("receipt_quality_photos", { p_lot_id: id })
+        : Promise.resolve({ data: [] as string[] }),
+      receiptId
+        ? access.supabase.rpc("receipt_invoice_photo", { p_lot_id: id })
+        : Promise.resolve({ data: null as string | null }),
+      receiptId
+        ? access.supabase.rpc("operations_snapshot", {
+            p_module: "receiving",
+          })
+        : Promise.resolve({ data: null }),
+    ]);
   if (receiptAudit?.error) return <DataNotice />;
-  const { data: qualityPhotoIds } =
-    lot.origin === "supplier" && lot.receipt_id
-      ? await access.supabase.rpc("receipt_quality_photos", { p_lot_id: id })
-      : { data: [] };
-  const { data: invoicePhotoId } =
-    lot.origin === "supplier" && lot.receipt_id
-      ? await access.supabase.rpc("receipt_invoice_photo", { p_lot_id: id })
-      : { data: null };
-  const { data: preparationPhotoIds } = await access.supabase.rpc(
-    "preparation_completion_photos",
-    { p_lot_id: id },
-  );
+  const qualityPhotoIds = qualityPhotos.data;
+  const invoicePhotoId = invoicePhoto.data;
+  const invoiceAttachment = resolveLotInvoiceAttachment({
+    attachments: parseReceiptAttachments(
+      (receivingSnapshot.data as { attachments?: unknown } | null)?.attachments,
+    ),
+    invoicePhotoId: invoicePhotoId ?? null,
+    receiptId,
+  });
+  const invoiceKind = invoiceAttachment
+    ? invoiceFileKind(invoiceAttachment)
+    : null;
   const receivedBy = receiptAudit?.data?.actor_name?.trim() || "Não informado";
   const today = businessDate();
   const details = [
@@ -171,33 +191,34 @@ export default async function LotPage({
             {lot.inspection_notes}
           </p>
           {qualityPhotoIds && qualityPhotoIds.length > 0 && (
-            <ReceiptPhotoViewer photoIds={qualityPhotoIds} lotCode={lot.code} />
-          )}
-          {invoicePhotoId && (
-            <div className="mt-3 flex flex-wrap items-center gap-3">
+            <div className="lot-attachment-actions">
               <ReceiptPhotoViewer
-                photoIds={[invoicePhotoId]}
+                photoIds={qualityPhotoIds}
+                lotCode={lot.code}
+              />
+            </div>
+          )}
+          {invoiceAttachment && invoiceKind === "image" && (
+            <div className="lot-attachment-actions">
+              <ReceiptPhotoViewer
+                photoIds={[invoiceAttachment.id]}
                 lotCode={lot.code}
                 label="da nota fiscal"
                 title="Foto da nota fiscal"
               />
+            </div>
+          )}
+          {invoiceAttachment && invoiceKind === "pdf" && (
+            <div className="lot-attachment-actions">
               <a
-                className="text-link"
-                href={`/dashboard/gestao/documento/${invoicePhotoId}`}
+                className="text-link receipt-photo-trigger"
+                href={`/dashboard/gestao/documento/${invoiceAttachment.id}`}
                 target="_blank"
                 rel="noreferrer"
               >
                 Abrir nota fiscal
               </a>
             </div>
-          )}
-          {preparationPhotoIds && preparationPhotoIds.length > 0 && (
-            <ReceiptPhotoViewer
-              photoIds={preparationPhotoIds}
-              lotCode={lot.code}
-              label="do preparo concluído"
-              title="Fotos do preparo concluído"
-            />
           )}
         </div>
       </Panel>
@@ -244,12 +265,14 @@ export default async function LotPage({
                       </p>
                     )}
                     {event.photo_ids?.length > 0 && (
-                      <ReceiptPhotoViewer
-                        photoIds={event.photo_ids}
-                        lotCode={lot.code}
-                        label="do preparo concluído"
-                        title="Fotos do preparo concluído"
-                      />
+                      <div className="lot-attachment-actions">
+                        <ReceiptPhotoViewer
+                          photoIds={event.photo_ids}
+                          lotCode={lot.code}
+                          label="do preparo concluído"
+                          title="Fotos do preparo concluído"
+                        />
+                      </div>
                     )}
                     {event.seconds !== null && event.from_stage && (
                       <p className="muted text-sm">

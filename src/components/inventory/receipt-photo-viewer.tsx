@@ -27,7 +27,7 @@ export function ReceiptPhotoViewer({
       <button
         ref={trigger}
         type="button"
-        className="text-link mt-3 inline-block"
+        className="text-link receipt-photo-trigger"
         aria-haspopup="dialog"
         onClick={() => {
           dialog.current?.showModal();

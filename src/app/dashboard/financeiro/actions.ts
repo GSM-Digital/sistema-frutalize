@@ -14,7 +14,12 @@ import {
   snapshotRows,
   type FinanceSnapshot,
 } from "@/lib/finance/statement";
-import { isExpenseCategory, suggestedSalePrice } from "@/lib/finance/pricing";
+import {
+  DEFAULT_TARGET_MARGIN_PCT,
+  isExpenseCategory,
+  parseTargetMarginPct,
+  suggestedSalePrice,
+} from "@/lib/finance/pricing";
 
 export type FinanceActionState = {
   error?: string;
@@ -300,30 +305,20 @@ export async function savePulpPrice(
     const variantId = String(form.get("variant_id") ?? "");
     if (!isUuid(variantId))
       throw new ValidationError("Produto inválido. Atualize a página.");
-    const marginRaw = String(form.get("target_margin_pct") ?? "")
-      .trim()
-      .replace(",", ".");
-    const priceRaw = String(form.get("sale_price") ?? "").trim();
-    const targetMarginPct = marginRaw === "" ? null : Number(marginRaw);
-    if (
-      targetMarginPct !== null &&
-      (!Number.isFinite(targetMarginPct) ||
-        targetMarginPct < 0 ||
-        targetMarginPct >= 100)
-    )
+    const marginRaw = String(form.get("target_margin_pct") ?? "").trim();
+    const targetMarginPct =
+      marginRaw === ""
+        ? DEFAULT_TARGET_MARGIN_PCT
+        : parseTargetMarginPct(marginRaw);
+    if (targetMarginPct === null)
       throw new ValidationError("Informe uma margem entre 0 e 99,99%.");
-    let salePrice = priceRaw ? parseMoney(priceRaw) : null;
-    if (priceRaw && (salePrice === null || salePrice <= 0))
-      throw new ValidationError("Informe um preço de venda válido.");
-    if (salePrice === null && targetMarginPct !== null) {
-      const { loadFinanceBoardData } = await import("@/lib/finance/load");
-      const board = await loadFinanceBoardData(access);
-      const row = board.pricing.find((item) => item.variantId === variantId);
-      salePrice = suggestedSalePrice(
-        row?.breakdown.totalCost ?? null,
-        targetMarginPct,
-      );
-    }
+    const { loadFinanceBoardData } = await import("@/lib/finance/load");
+    const board = await loadFinanceBoardData(access);
+    const row = board.pricing.find((item) => item.variantId === variantId);
+    const salePrice = suggestedSalePrice(
+      row?.breakdown.totalCost ?? null,
+      targetMarginPct,
+    );
     const { error } = await access.supabase
       .from("finance_product_prices")
       .upsert(

@@ -4978,14 +4978,17 @@ tbody tr:hover {
   font-weight: 650;
 }
 .finance-cost-grid label,
-.finance-price-form label {
+.finance-price-form label,
+.finance-price-field {
   display: grid;
   gap: 0.3rem;
+  min-width: 0;
   font-size: 0.75rem;
   font-weight: 600;
 }
 .finance-cost-grid input,
-.finance-price-form input {
+.finance-price-form input,
+.finance-price-value {
   min-height: 40px;
   width: 100%;
   padding: 0.45rem 0.6rem;
@@ -5027,13 +5030,25 @@ tbody tr:hover {
   font-variant-numeric: tabular-nums;
 }
 .finance-price-form {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(5.75rem, 7.25rem) minmax(7.5rem, 1fr) auto;
   align-items: end;
-  gap: 0.45rem;
+  gap: 0.55rem 0.75rem;
 }
-.finance-price-form input {
-  width: 6.5rem;
+.finance-price-value {
+  display: flex;
+  align-items: center;
+  background: light-dark(#f4f7f2, var(--dark-raised));
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+}
+.finance-price-status {
+  align-self: center;
+  min-height: 1.15rem;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
 }
 .finance-assistant-ask {
   display: grid;
@@ -5148,6 +5163,13 @@ tbody tr:hover {
   .finance-indicators,
   .receipt-payment-choices {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .finance-price-form {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .finance-price-status {
+    grid-column: 1 / -1;
+    white-space: normal;
   }
 }
 @media print {

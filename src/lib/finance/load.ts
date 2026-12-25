@@ -1,6 +1,7 @@
 import type { getAccess } from "@/lib/auth";
 import { finishedPulpCategory } from "@/lib/inventory/catalog";
 import {
+  effectiveTargetMarginPct,
   emptyCostSettings,
   pulpCostBreakdown,
   realizedMarginPct,
@@ -174,10 +175,10 @@ export async function loadFinanceBoardData(access: ReadyAccess) {
       saved?.target_margin_pct === undefined
         ? null
         : Number(saved.target_margin_pct);
-    const salePrice =
-      saved?.sale_price === null || saved?.sale_price === undefined
-        ? suggestedSalePrice(breakdown.totalCost, targetMarginPct)
-        : Number(saved.sale_price);
+    const salePrice = suggestedSalePrice(
+      breakdown.totalCost,
+      effectiveTargetMarginPct(targetMarginPct),
+    );
     return {
       variantId: variant.id,
       productId: variant.product_id,
@@ -188,7 +189,7 @@ export async function loadFinanceBoardData(access: ReadyAccess) {
       breakdown,
       targetMarginPct,
       salePrice,
-      suggestedPrice: suggestedSalePrice(breakdown.totalCost, targetMarginPct),
+      suggestedPrice: salePrice,
       realizedMarginPct: realizedMarginPct(breakdown.totalCost, salePrice),
     };
   });

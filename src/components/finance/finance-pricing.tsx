@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   registerInternalSale,
@@ -14,9 +14,13 @@ import { MaskedInput } from "@/components/masked-input";
 import { money } from "@/lib/inventory/format";
 import { finishedPulpPackagingLabel } from "@/lib/inventory/finished-pulp";
 import type { CostSuggestion } from "@/lib/finance/cost-suggestion";
-import type {
-  FinanceCostSettings,
-  PulpPricingRow,
+import {
+  DEFAULT_TARGET_MARGIN_PCT,
+  effectiveTargetMarginPct,
+  parseTargetMarginPct,
+  suggestedSalePrice,
+  type FinanceCostSettings,
+  type PulpPricingRow,
 } from "@/lib/finance/pricing";
 
 function moneyDefault(value: number | null) {
@@ -25,6 +29,145 @@ function moneyDefault(value: number | null) {
 
 function numberDefault(value: number | null | undefined) {
   return value !== null && value !== undefined ? String(value) : "";
+}
+
+function marginInputValue(value: number | null | undefined) {
+  return String(effectiveTargetMarginPct(value));
+}
+
+const PRICE_SAVE_DELAY_MS = 450;
+
+type PriceSaveStatus = "idle" | "saving" | "saved" | "error";
+
+function ProductPriceCard({
+  row,
+  onSaved,
+}: {
+  row: PulpPricingRow;
+  onSaved: () => void;
+}) {
+  const [margin, setMargin] = useState(() =>
+    marginInputValue(row.targetMarginPct),
+  );
+  const [status, setStatus] = useState<PriceSaveStatus>("idle");
+  const [error, setError] = useState("");
+  const savedMarginRef = useRef(effectiveTargetMarginPct(row.targetMarginPct));
+  const persistedRef = useRef(row.targetMarginPct !== null);
+  const timerRef = useRef<number | null>(null);
+  const requestIdRef = useRef(0);
+  const onSavedRef = useRef(onSaved);
+  const unsavedOnMountRef = useRef(row.targetMarginPct === null);
+  const parsedMargin = parseTargetMarginPct(margin);
+  const calculatedPrice =
+    parsedMargin === null
+      ? null
+      : suggestedSalePrice(row.breakdown.totalCost, parsedMargin);
+
+  function clearTimer() {
+    if (timerRef.current !== null) {
+      window.clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+  }
+
+  const persist = useCallback(
+    async (nextMargin: number, refresh = true) => {
+      if (persistedRef.current && nextMargin === savedMarginRef.current) return;
+      const requestId = requestIdRef.current + 1;
+      requestIdRef.current = requestId;
+      setStatus("saving");
+      setError("");
+      const form = new FormData();
+      form.set("variant_id", row.variantId);
+      form.set("target_margin_pct", String(nextMargin));
+      const result = await savePulpPrice(form);
+      if (requestId !== requestIdRef.current) return;
+      if (result.error) {
+        setStatus("error");
+        setError(result.error);
+        return;
+      }
+      savedMarginRef.current = nextMargin;
+      persistedRef.current = true;
+      setStatus("saved");
+      if (refresh) onSavedRef.current();
+    },
+    [row.variantId],
+  );
+
+  function scheduleSave(raw: string) {
+    clearTimer();
+    const parsed = parseTargetMarginPct(raw);
+    if (parsed === null) {
+      setStatus("idle");
+      return;
+    }
+    timerRef.current = window.setTimeout(() => {
+      timerRef.current = null;
+      void persist(parsed);
+    }, PRICE_SAVE_DELAY_MS);
+  }
+
+  useEffect(() => {
+    onSavedRef.current = onSaved;
+  }, [onSaved]);
+
+  useEffect(() => {
+    if (unsavedOnMountRef.current) {
+      void persist(DEFAULT_TARGET_MARGIN_PCT, false);
+    }
+    return () => clearTimer();
+  }, [persist, row.variantId]);
+
+  return (
+    <div className="finance-price-form">
+      <label>
+        Margem %
+        <input
+          name={`target_margin_pct_${row.variantId}`}
+          inputMode="decimal"
+          value={margin}
+          aria-invalid={parsedMargin === null}
+          onChange={(event) => {
+            const next = event.target.value;
+            setMargin(next);
+            setError("");
+            scheduleSave(next);
+          }}
+          onBlur={() => {
+            clearTimer();
+            const parsed = parseTargetMarginPct(margin);
+            if (parsed === null) {
+              setMargin(marginInputValue(savedMarginRef.current));
+              setStatus(persistedRef.current ? "saved" : "idle");
+              setError("");
+              return;
+            }
+            setMargin(String(parsed));
+            void persist(parsed);
+          }}
+        />
+      </label>
+      <div className="finance-price-field">
+        <span>Preço</span>
+        <output className="finance-price-value" aria-live="polite">
+          {calculatedPrice !== null ? money(calculatedPrice) : "—"}
+        </output>
+      </div>
+      <span
+        className={`finance-price-status${status === "error" ? " text-danger" : ""}`}
+        role={status === "error" ? "alert" : "status"}
+      >
+        {status === "saving"
+          ? "Salvando…"
+          : status === "saved"
+            ? "Salvo"
+            : status === "error"
+              ? error || "Não foi possível salvar."
+              : ""}
+      </span>
+    </div>
+  );
 }
 
 type CostDraft = {
@@ -391,51 +534,7 @@ export function FinancePricing({
                     <dd>{money(row.breakdown.totalCost, 4)}</dd>
                   </div>
                 </dl>
-                <form
-                  action={async (form) => {
-                    await submit(savePulpPrice, form);
-                  }}
-                  className="finance-price-form"
-                >
-                  <input
-                    type="hidden"
-                    name="variant_id"
-                    value={row.variantId}
-                  />
-                  <label>
-                    Margem %
-                    <input
-                      name="target_margin_pct"
-                      inputMode="decimal"
-                      defaultValue={row.targetMarginPct ?? ""}
-                      placeholder="40"
-                    />
-                  </label>
-                  <label>
-                    Preço
-                    <MaskedInput
-                      name="sale_price"
-                      mask="money"
-                      defaultValue={moneyDefault(row.salePrice)}
-                    />
-                  </label>
-                  <span className="muted">
-                    Sugerido{" "}
-                    {row.suggestedPrice !== null
-                      ? money(row.suggestedPrice)
-                      : "—"}
-                    {row.realizedMarginPct !== null
-                      ? ` · margem ${row.realizedMarginPct}%`
-                      : ""}
-                  </span>
-                  <button
-                    className="btn btn-secondary"
-                    type="submit"
-                    disabled={pending}
-                  >
-                    Salvar preço
-                  </button>
-                </form>
+                <ProductPriceCard row={row} onSaved={() => router.refresh()} />
               </li>
             ))}
           </ul>

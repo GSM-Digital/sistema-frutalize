@@ -30,6 +30,24 @@ export function categoryFromLotName(categoryName: string | undefined) {
   return categoryName!.trim();
 }
 
+export const DEFAULT_TARGET_MARGIN_PCT = 40;
+
+export function parseTargetMarginPct(raw: string) {
+  const normalized = raw.trim().replace(",", ".");
+  if (!normalized) return null;
+  const value = Number(normalized);
+  if (!Number.isFinite(value) || value < 0) return null;
+  const rounded = Number(value.toFixed(2));
+  if (rounded >= 100) return null;
+  return rounded;
+}
+
+export function effectiveTargetMarginPct(saved: number | null | undefined) {
+  return saved === null || saved === undefined
+    ? DEFAULT_TARGET_MARGIN_PCT
+    : saved;
+}
+
 export function suggestedSalePrice(
   unitCost: number | null,
   targetMarginPct: number | null,
@@ -37,15 +55,21 @@ export function suggestedSalePrice(
   if (unitCost === null || unitCost <= 0) return null;
   if (targetMarginPct === null || targetMarginPct < 0 || targetMarginPct >= 100)
     return null;
-  return Number((unitCost / (1 - targetMarginPct / 100)).toFixed(2));
+  return Number((unitCost * (1 + targetMarginPct / 100)).toFixed(2));
 }
 
 export function realizedMarginPct(
   unitCost: number | null,
   salePrice: number | null,
 ) {
-  if (unitCost === null || salePrice === null || salePrice <= 0) return null;
-  return Number((((salePrice - unitCost) / salePrice) * 100).toFixed(1));
+  if (
+    unitCost === null ||
+    unitCost <= 0 ||
+    salePrice === null ||
+    salePrice <= 0
+  )
+    return null;
+  return Number((((salePrice - unitCost) / unitCost) * 100).toFixed(1));
 }
 
 export type FinanceCostSettings = {

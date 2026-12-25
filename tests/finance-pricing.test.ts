@@ -1,18 +1,27 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  DEFAULT_TARGET_MARGIN_PCT,
   categoryFromLotName,
+  effectiveTargetMarginPct,
   emptyCostSettings,
   expenseCategoryLabel,
+  parseTargetMarginPct,
   pulpCostBreakdown,
   realizedMarginPct,
   suggestedSalePrice,
 } from "../src/lib/finance/pricing";
 
 test("a margem alvo de 40% sugere preço sobre o custo unitário", () => {
-  assert.equal(suggestedSalePrice(3, 40), 5);
-  assert.equal(realizedMarginPct(3, 5), 40);
+  assert.equal(suggestedSalePrice(3, 40), 4.2);
+  assert.equal(realizedMarginPct(3, 4.2), 40);
+  assert.equal(suggestedSalePrice(0.4167, 40), 0.58);
   assert.equal(suggestedSalePrice(3, 100), null);
+  assert.equal(DEFAULT_TARGET_MARGIN_PCT, 40);
+  assert.equal(effectiveTargetMarginPct(null), 40);
+  assert.equal(parseTargetMarginPct("40"), 40);
+  assert.equal(parseTargetMarginPct("35,5"), 35.5);
+  assert.equal(parseTargetMarginPct("100"), null);
 });
 
 test("as categorias de custo separam fruta, embalagem e folha", () => {
@@ -38,5 +47,5 @@ test("o custo total da polpa soma direto, mão de obra, energia e rateio fixo", 
   assert.equal(breakdown.energyCost, 0.3);
   assert.equal(breakdown.fixedCost, 0.5);
   assert.equal(breakdown.totalCost, 2.9667);
-  assert.equal(suggestedSalePrice(breakdown.totalCost, 40), 4.94);
+  assert.equal(suggestedSalePrice(breakdown.totalCost, 40), 4.15);
 });

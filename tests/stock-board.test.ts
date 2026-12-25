@@ -39,6 +39,25 @@ test("a Esteira de produção mantém as cinco colunas fixas na ordem e nos tít
   assert.doesNotMatch(actions, /saveProductionColumn/);
 });
 
+test("no mobile a faixa da Esteira sai da margem da página sem alterar o restante do layout", () => {
+  const styles = source("src/components/inventory/stock-board.module.css");
+  const layout = source("src/app/globals.css");
+
+  assert.match(
+    layout,
+    /\.app-content \{[\s\S]*padding-inline: var\(--page-gutter\);/,
+  );
+  assert.match(
+    styles,
+    /@media \(max-width: 1023px\) \{\s*\.board \{[\s\S]*width: calc\(100% \+ \(2 \* var\(--page-gutter\)\)\);[\s\S]*margin-inline: calc\(-1 \* var\(--page-gutter\)\);[\s\S]*padding-inline: var\(--page-gutter\);/,
+  );
+  assert.match(styles, /\.feedback \{[\s\S]*margin-bottom: 0\.85rem;/);
+  assert.doesNotMatch(
+    styles,
+    /@media \(min-width: 1024px\) \{[\s\S]*margin-inline: calc\(-1 \* var\(--page-gutter\)\)/,
+  );
+});
+
 test("o quadro ignora títulos, ordem e colunas extras gravados no banco", () => {
   const snapshot: StockBoardData = {
     server_time: 1,

@@ -224,6 +224,21 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
+@media (max-width: 1023px) {
+  .board {
+    /* Break out of .app-content padding so columns scroll to the screen edge. */
+    width: calc(100% + (2 * var(--page-gutter)));
+    margin-inline: calc(-1 * var(--page-gutter));
+    padding-inline: var(--page-gutter);
+    scroll-padding-inline: var(--page-gutter);
+    overscroll-behavior-x: contain;
+  }
+
+  .column {
+    scroll-margin-inline: var(--page-gutter);
+  }
+}
+
 @media (max-width: 600px) {
   .board {
     grid-auto-columns: minmax(min(76vw, 18rem), 1fr);

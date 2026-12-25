@@ -48,9 +48,7 @@ export function LotsTable({
   const filters = parseLotColumnFilters(search);
   const router = useRouter();
   const [selectionMode, setSelectionMode] = useState(false);
-  const [expandedIds, setExpandedIds] = useState<string[]>(() =>
-    lots.map((lot) => lot.id),
-  );
+  const [expandedIds, setExpandedIds] = useState<string[]>([]);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [message, setMessage] = useState("");

@@ -140,6 +140,15 @@ export const stockCustomersNavigationLink = {
     "Cadastre e consulte os clientes usados no despacho de mercadorias.",
 } as const;
 
+export const stockAccountsNavigationLink = {
+  href: "/dashboard/cadastros/contas",
+  label: "Contas e pagamentos",
+  shortLabel: "Contas",
+  icon: "wallet",
+  description:
+    "Cadastre bancos, caixa em espécie e os métodos de pagamento vinculados.",
+} as const;
+
 export const managementMenuLinks = [
   financeArea,
   stockItemsNavigationLink,
@@ -147,6 +156,7 @@ export const managementMenuLinks = [
   stockPackagingNavigationLink,
   stockSuppliersNavigationLink,
   stockCustomersNavigationLink,
+  stockAccountsNavigationLink,
   supportArea,
   teamNavigationLink,
 ] as const;
@@ -180,6 +190,7 @@ export const dashboardSidebarGroups = [
       stockPackagingNavigationLink,
       stockSuppliersNavigationLink,
       stockCustomersNavigationLink,
+      stockAccountsNavigationLink,
     ],
   },
   {

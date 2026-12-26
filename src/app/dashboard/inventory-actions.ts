@@ -73,6 +73,8 @@ export async function saveCatalog(
       "customers",
       "locations",
       "categories",
+      "financial_accounts",
+      "payment_methods",
     ] as const);
     const values = catalogInput(entity, data);
     const { data: id, error } = await supabase.rpc("save_catalog", {

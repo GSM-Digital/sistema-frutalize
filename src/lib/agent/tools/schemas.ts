@@ -46,6 +46,9 @@ export const deliveryItemSchema = z
       .describe("Vencimento quando o item foi comprado a prazo."),
     payment_method: z.string().trim().max(80).optional(),
     payment_notes: z.string().trim().max(240).optional(),
+    account_id: uuid
+      .optional()
+      .describe("Conta ou banco usado quando o item já foi pago."),
   })
   .refine(
     (item) =>
@@ -111,6 +114,7 @@ export function toDeliveryPayload(
       due_on: item.paid === false ? (item.due_on ?? "") : "",
       payment_method: item.payment_method ?? "",
       payment_notes: item.payment_notes ?? "",
+      account_id: item.account_id ?? "",
     })),
   };
 }

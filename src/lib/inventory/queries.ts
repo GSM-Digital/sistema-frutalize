@@ -3,7 +3,9 @@ import type {
   CatalogOptions,
   Customer,
   Database,
+  FinancialAccount,
   InventoryLot,
+  PaymentMethod,
   ProductInput,
   ProductionInputNeed,
   Unit,
@@ -301,6 +303,33 @@ export async function dispatchStockOptions(
       },
     ];
   });
+}
+
+export async function paymentCatalogOptions(
+  client: SupabaseClient<Database>,
+): Promise<{
+  accounts: FinancialAccount[];
+  methods: PaymentMethod[];
+}> {
+  const [accounts, methods] = await Promise.all([
+    readAll((from, to) =>
+      client
+        .from("financial_accounts")
+        .select("*")
+        .order("name")
+        .order("id")
+        .range(from, to),
+    ),
+    readAll((from, to) =>
+      client
+        .from("payment_methods")
+        .select("*")
+        .order("name")
+        .order("id")
+        .range(from, to),
+    ),
+  ]);
+  return { accounts, methods };
 }
 
 export async function dispatchCustomerOptions(

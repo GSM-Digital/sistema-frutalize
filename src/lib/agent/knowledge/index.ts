@@ -34,8 +34,8 @@ export const knowledgeTopics = {
     title: "Estoque e recebimento",
     source: "frutalize-cerebro/documentacao/areas/estoque/MAPA.md",
     body: [
-      "O sistema cobre cadastro de itens, produtos fabricados, embalagens, fornecedores, clientes e locais; recebimentos, lotes, saídas, perdas, histórico e inventário. Categorias previstas: frutas, polpas, embalagens, rótulos, caixas e materiais de limpeza.",
-      "Itens cadastrados reúne matérias-primas e insumos gerais. Produtos cadastrados reúne só as polpas prontas. Embalagens cadastradas reúne pacotes, caixas e sacolas usados no estoque e na ficha técnica. Fornecedores cadastrados reúne os parceiros usados no recebimento. Clientes cadastrados reúne os destinatários usados no despacho.",
+      "O sistema cobre cadastro de itens, produtos fabricados, embalagens, fornecedores, clientes, contas, métodos de pagamento e locais; recebimentos, lotes, saídas, perdas, histórico e inventário. Categorias previstas: frutas, polpas, embalagens, rótulos, caixas e materiais de limpeza.",
+      "Itens cadastrados reúne matérias-primas e insumos gerais. Produtos cadastrados reúne só as polpas prontas. Embalagens cadastradas reúne pacotes, caixas e sacolas usados no estoque e na ficha técnica. Fornecedores cadastrados reúne os parceiros usados no recebimento. Clientes cadastrados reúne os destinatários usados no despacho. Contas e pagamentos reúne bancos, caixa em espécie, carteiras digitais e os métodos de pagamento vinculados a essas contas.",
       "Saldos, perdas e validades atuais vêm somente das ferramentas de consulta do sistema, no momento da pergunta.",
       "Unidades aceitas: kg, g, l, un, pct, cx. Não existe a unidade 'saco': pergunte se é 1 un com peso líquido informado ou a quantidade em kg.",
       "No recebimento, a conferência (inspection_notes) é obrigatória e precisa vir do usuário. A validade não pode ser anterior à data do recebimento.",

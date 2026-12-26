@@ -35,6 +35,7 @@ import {
   stockPackagingNavigationLink,
   stockProductsNavigationLink,
   stockCustomersNavigationLink,
+  stockAccountsNavigationLink,
   stockSuppliersNavigationLink,
   teamNavigationLink,
 } from "../src/lib/navigation";
@@ -166,6 +167,7 @@ test("o Início separa Estoque da Esteira de produção", () => {
       ["Embalagens cadastradas", "/dashboard/cadastros/embalagens"],
       ["Fornecedores cadastrados", "/dashboard/cadastros/fornecedores"],
       ["Clientes cadastrados", "/dashboard/cadastros/clientes"],
+      ["Contas e pagamentos", "/dashboard/cadastros/contas"],
       ["Suporte", "/dashboard/suporte"],
       ["Usuários", "/dashboard/gestao/staff"],
     ],
@@ -206,6 +208,7 @@ test("a Início agrupa os cards nas mesmas seções do menu, sem o próprio Iní
           "Embalagens cadastradas",
           "Fornecedores cadastrados",
           "Clientes cadastrados",
+          "Contas e pagamentos",
         ],
       ],
       ["Suporte", ["Suporte"]],
@@ -305,6 +308,7 @@ test("o menu lateral separa os atalhos gerais, operação, cadastros, suporte e 
           "Embalagens cadastradas",
           "Fornecedores cadastrados",
           "Clientes cadastrados",
+          "Contas e pagamentos",
         ],
       ],
       ["Suporte", ["Suporte"]],
@@ -364,6 +368,9 @@ test("os atalhos de estoque apontam para catálogos distintos", () => {
     "/dashboard/cadastros/clientes",
   );
   assert.equal(stockCustomersNavigationLink.icon, "customer");
+  assert.equal(stockAccountsNavigationLink.label, "Contas e pagamentos");
+  assert.equal(stockAccountsNavigationLink.href, "/dashboard/cadastros/contas");
+  assert.equal(stockAccountsNavigationLink.icon, "wallet");
   assert.equal(
     isNavActive(
       stockPackagingNavigationLink.href,

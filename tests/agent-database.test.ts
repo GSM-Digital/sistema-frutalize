@@ -230,6 +230,7 @@ test("agent proposals stay pending, confirm idempotently and audit the agent cha
     audit.rows.map((row) => [row.entity, row.channel]),
     [
       ["agent_actions", "agent"],
+      ["financial_accounts", "agent"],
       ["receipts", "agent"],
     ],
   );

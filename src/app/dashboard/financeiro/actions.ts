@@ -136,11 +136,21 @@ export async function settleFinanceEntry(
         "A data do pagamento não pode estar no futuro.",
       );
     const snapshot = await financeSnapshot(access.supabase);
-    const accountId = await ensureAccount(
-      access.supabase,
-      snapshot,
-      String(form.get("account_command_id") ?? ""),
-    );
+    const requestedAccount = String(form.get("account_id") ?? "").trim();
+    const accountId = requestedAccount
+      ? requestedAccount
+      : await ensureAccount(
+          access.supabase,
+          snapshot,
+          String(form.get("account_command_id") ?? ""),
+        );
+    if (!isUuid(accountId))
+      throw new ValidationError("Selecione a conta ou o banco da baixa.");
+    const paymentMethod = String(form.get("payment_method") ?? "").trim();
+    if (paymentMethod.length > 80)
+      throw new ValidationError(
+        "Forma de pagamento: informe até 80 caracteres.",
+      );
     const titleId = String(form.get("title_id") ?? "");
     const orderId = String(form.get("order_id") ?? "");
     let settleTitleId = titleId;
@@ -211,6 +221,7 @@ export async function settleFinanceEntry(
         account_id: accountId,
         amount,
         paid_on: paidOn,
+        ...(paymentMethod ? { payment_method: paymentMethod } : {}),
       },
     );
     refreshFinance();
@@ -272,11 +283,21 @@ export async function createFinanceEntry(
         throw new ValidationError(
           "A data do pagamento não pode estar no futuro.",
         );
-      const accountId = await ensureAccount(
-        access.supabase,
-        snapshot,
-        String(form.get("account_command_id") ?? ""),
-      );
+      const requestedAccount = String(form.get("account_id") ?? "").trim();
+      const accountId = requestedAccount
+        ? requestedAccount
+        : await ensureAccount(
+            access.supabase,
+            snapshot,
+            String(form.get("account_command_id") ?? ""),
+          );
+      if (!isUuid(accountId))
+        throw new ValidationError("Selecione a conta ou o banco da baixa.");
+      const paymentMethod = String(form.get("payment_method") ?? "").trim();
+      if (paymentMethod.length > 80)
+        throw new ValidationError(
+          "Forma de pagamento: informe até 80 caracteres.",
+        );
       await command(
         access.supabase,
         String(form.get("settle_command_id") ?? ""),
@@ -286,6 +307,7 @@ export async function createFinanceEntry(
           account_id: accountId,
           amount,
           paid_on: competenceOn,
+          ...(paymentMethod ? { payment_method: paymentMethod } : {}),
         },
       );
     }

@@ -36,6 +36,11 @@ import {
 import { addDays } from "@/lib/inventory/validation";
 import { productionBoardArea } from "@/lib/navigation";
 import { ProductInputsFields } from "./product-inputs-fields";
+import { PaymentAccountFields } from "./payment-account-fields";
+import type {
+  FinancialAccountOption,
+  PaymentMethodOption,
+} from "@/lib/finance/accounts";
 import {
   externalDestinations,
   isFruitCategory,
@@ -324,6 +329,10 @@ export function CatalogForm({
           "email",
           "notes",
           "description",
+          "kind",
+          "institution",
+          "pix_key",
+          "default_account_id",
         ].map((key) => [
           key,
           key === "frozen_shelf_life_months"
@@ -369,7 +378,8 @@ export function CatalogForm({
             maxLength={
               entity === "products" ||
               entity === "suppliers" ||
-              entity === "customers"
+              entity === "customers" ||
+              entity === "financial_accounts"
                 ? 120
                 : 80
             }
@@ -607,6 +617,73 @@ export function CatalogForm({
               />
             </>
           )}
+          {entity === "financial_accounts" && (
+            <>
+              <Field
+                label="Tipo"
+                name="kind"
+                required
+                value={v("kind", "bank")}
+              >
+                <option value="bank">Banco</option>
+                <option value="cash">Dinheiro / Caixa</option>
+                <option value="wallet">Carteira digital</option>
+              </Field>
+              <Field
+                label="Instituição / banco"
+                name="institution"
+                maxLength={120}
+                value={v("institution")}
+                hint="Opcional. Ex.: Nubank, Itaú ou Mercado Pago."
+              />
+              <Field
+                label="Chave Pix"
+                name="pix_key"
+                maxLength={120}
+                value={v("pix_key")}
+                hint="Opcional."
+              />
+              <Field
+                label="Observações"
+                name="notes"
+                maxLength={240}
+                value={v("notes")}
+              />
+            </>
+          )}
+          {entity === "payment_methods" && (
+            <>
+              <Field label="Tipo" name="kind" required value={v("kind", "pix")}>
+                <option value="pix">Pix</option>
+                <option value="cash">Dinheiro</option>
+                <option value="debit">Cartão de débito</option>
+                <option value="credit">Cartão de crédito</option>
+                <option value="boleto">Boleto</option>
+                <option value="transfer">Transferência</option>
+                <option value="other">Outro</option>
+              </Field>
+              <Field
+                label="Conta / banco padrão"
+                name="default_account_id"
+                value={v("default_account_id")}
+                hint="Opcional. Pré-seleciona esta conta no recebimento, no despacho e na baixa."
+              >
+                <option value="">Sem conta padrão</option>
+                {(options.accounts ?? []).map((account) => (
+                  <option key={account.id} value={account.id}>
+                    {account.name}
+                    {!account.active ? " (arquivada)" : ""}
+                  </option>
+                ))}
+              </Field>
+              <Field
+                label="Observações"
+                name="notes"
+                maxLength={240}
+                value={v("notes")}
+              />
+            </>
+          )}
           {entity === "locations" && (
             <Field
               label="Descrição"
@@ -622,7 +699,10 @@ export function CatalogForm({
             hint={
               entity === "customers"
                 ? "Arquivar impede novos despachos e preserva todo o histórico."
-                : "Arquivar impede novos recebimentos e preserva todo o histórico."
+                : entity === "financial_accounts" ||
+                    entity === "payment_methods"
+                  ? "Arquivar impede novos pagamentos com este cadastro e preserva o histórico."
+                  : "Arquivar impede novos recebimentos e preserva todo o histórico."
             }
           >
             <option value="true">Ativo</option>
@@ -679,6 +759,7 @@ type ReceiptDraft = {
   paid: boolean;
   paid_on: string;
   payment_method: string;
+  account_id: string;
   due_on: string;
   payment_notes: string;
   inspection_notes: string;
@@ -701,6 +782,7 @@ function blankReceiptItem(key: string, today = ""): ReceiptDraft {
     paid: true,
     paid_on: today,
     payment_method: "",
+    account_id: "",
     due_on: "",
     payment_notes: "",
     inspection_notes: "",
@@ -811,11 +893,15 @@ export function ReceiptForm({
   requestId,
   now,
   today,
+  paymentMethods = [],
+  accounts = [],
 }: {
   options: CatalogOptions;
   requestId: string;
   now: string;
   today: string;
+  paymentMethods?: PaymentMethodOption[];
+  accounts?: FinancialAccountOption[];
 }) {
   const router = useRouter();
   const [items, setItems] = useState<ReceiptDraft[]>([
@@ -1532,26 +1618,30 @@ export function ReceiptForm({
                                       }
                                     />
                                   </div>
-                                  <div className="field">
-                                    <label
-                                      htmlFor={`${item.key}-payment-method`}
-                                    >
-                                      Forma de pagamento
-                                    </label>
-                                    <input
-                                      id={`${item.key}-payment-method`}
-                                      maxLength={80}
-                                      value={item.payment_method}
-                                      onChange={(event) =>
-                                        changeItem(
-                                          index,
-                                          "payment_method",
-                                          event.target.value,
-                                        )
-                                      }
-                                      placeholder="Pix, dinheiro, transferência…"
-                                    />
-                                  </div>
+                                  <PaymentAccountFields
+                                    methods={paymentMethods}
+                                    accounts={accounts}
+                                    method={item.payment_method}
+                                    accountId={item.account_id}
+                                    methodFieldId={`${item.key}-payment-method`}
+                                    accountFieldId={`${item.key}-account`}
+                                    accountLabel="Conta / banco do pagamento"
+                                    onMethodChange={(method, accountId) => {
+                                      changeItem(
+                                        index,
+                                        "payment_method",
+                                        method,
+                                      );
+                                      changeItem(
+                                        index,
+                                        "account_id",
+                                        accountId,
+                                      );
+                                    }}
+                                    onAccountChange={(accountId) =>
+                                      changeItem(index, "account_id", accountId)
+                                    }
+                                  />
                                 </div>
                               ) : (
                                 <div className="form-grid receipt-payment-grid">

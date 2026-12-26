@@ -151,14 +151,15 @@ test("a esteira lê o carimbo persistido no card de produção e no lote pronto"
 
   const lotPage = source("src/app/dashboard/lotes/[id]/page.tsx");
   const lotTraceability = source("src/lib/inventory/lot-traceability.ts");
-  assert.match(lotPage, /<dt>Fabricação<\/dt>/);
-  assert.match(lotPage, /<dt>Validade<\/dt>/);
-  assert.match(lotPage, /<dt>Lote do datador<\/dt>/);
   assert.match(lotPage, /lotTraceabilityDetails/);
   assert.match(lotTraceability, /Processo de produção \/ Lote do datador/);
   assert.match(lotTraceability, /"Fabricação"/);
   assert.match(lotTraceability, /"Validade"/);
+  assert.match(lotTraceability, /"Lote do datador"/);
   assert.match(lotPage, /Histórico da esteira/);
+  assert.doesNotMatch(lotPage, /<dt>Fabricação<\/dt>/);
+  assert.doesNotMatch(lotPage, /<dt>Validade<\/dt>/);
+  assert.doesNotMatch(lotPage, /<dt>Lote do datador<\/dt>/);
   assert.match(lotPage, /sealerTraces/);
   assert.match(lotPage, /inventory_production_runs/);
   const overflow = parseSealerStamp({

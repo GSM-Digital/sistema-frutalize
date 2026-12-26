@@ -82,6 +82,10 @@ test("o histórico da esteira mostra a unidade da movimentação, não a do lote
 
   assert.match(page, /quantity\(event\.quantity, event\.unit \?\? lot\.unit\)/);
   assert.doesNotMatch(page, /quantity\(event\.quantity, lot\.unit\)/);
+  assert.match(page, /Histórico da esteira/);
+  assert.doesNotMatch(page, /<dt>Fabricação<\/dt>/);
+  assert.doesNotMatch(page, /<dt>Validade<\/dt>/);
+  assert.doesNotMatch(page, /<dt>Lote do datador<\/dt>/);
 });
 
 test("o quadro ignora títulos, ordem e colunas extras gravados no banco", () => {

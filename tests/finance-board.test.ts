@@ -97,6 +97,43 @@ test("os cards de contas acompanham a quantidade de contas no desktop", () => {
   assert.doesNotMatch(board, /grid-cols-\$\{/);
 });
 
+test("os cards do financeiro não mostram a descrição breve abaixo do valor", () => {
+  const board = source("src/components/finance/finance-board.tsx");
+
+  assert.doesNotMatch(board, /Projetado /);
+  assert.doesNotMatch(board, /sobra \$\{/);
+  assert.doesNotMatch(board, /Recebimentos baixados no período/);
+  assert.doesNotMatch(board, /A receber \$\{/);
+  assert.doesNotMatch(board, /Compras, insumos e despesas pagas/);
+  assert.doesNotMatch(board, /Em aberto ou a prazo/);
+  assert.doesNotMatch(board, /vencida\$\{/);
+  assert.doesNotMatch(board, /Movimentação registrada nesta conta/);
+  assert.doesNotMatch(board, /<small>/);
+  assert.match(board, /Saldo em caixa/);
+  assert.match(board, /Entradas \/ Vendas/);
+  assert.match(board, /Saídas \/ Custos/);
+  assert.match(board, /Contas a pagar/);
+  assert.match(board, /kindHref\("todos"\)/);
+  assert.match(board, /kindHref\("entradas"\)/);
+  assert.match(board, /kindHref\("saidas"\)/);
+});
+
+test("o card selecionado do financeiro não usa borda ou anel branco", () => {
+  const css = source("src/app/globals.css");
+  const board = source("src/components/finance/finance-board.tsx");
+
+  assert.match(board, /is-active/);
+  assert.doesNotMatch(
+    css,
+    /\.finance-indicator\.is-active \{\s*box-shadow: 0 0 0 2px currentColor;/,
+  );
+  assert.match(css, /\.finance-indicator\.is-active \{\s*box-shadow: none;/);
+  assert.match(
+    css,
+    /\.finance-indicator-saldo\.is-active,\s*\.finance-indicator-receitas\.is-active \{\s*background: light-dark\(#e8f3e9, var\(--dark-selected\)\);/,
+  );
+});
+
 test("o gráfico de entradas e saídas começa oculto e usa o ícone de olho", () => {
   const chart = source("src/components/finance/finance-chart.tsx");
   assert.match(chart, /useState\(false\)/);

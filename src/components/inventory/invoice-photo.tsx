@@ -9,7 +9,11 @@ import {
 } from "@/app/dashboard/inventory-actions";
 import { PhotoCapture } from "@/components/inventory/photo-capture";
 import { invoiceNumbersMatch } from "@/lib/inventory/invoice-number";
-import { preparePhoto } from "@/lib/inventory/prepare-photo";
+import {
+  invoicePhotoJpegQuality,
+  invoicePhotoMaxEdge,
+  preparePhoto,
+} from "@/lib/inventory/prepare-photo";
 
 export function InvoicePhoto({
   requestId,
@@ -55,7 +59,15 @@ export function InvoicePhoto({
     onPendingNumber("");
     onPhotoChange(photoIdRef.current, true);
     try {
-      const prepared = await preparePhoto(file);
+      let prepared: Blob;
+      try {
+        prepared = await preparePhoto(file, {
+          maxEdge: invoicePhotoMaxEdge,
+          quality: invoicePhotoJpegQuality,
+        });
+      } catch {
+        prepared = await preparePhoto(file);
+      }
       if (photoIdRef.current) {
         const removed = await removeInvoicePhoto(requestId, photoIdRef.current);
         if (removed.error) {

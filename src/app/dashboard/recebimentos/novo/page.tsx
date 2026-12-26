@@ -4,6 +4,7 @@ import { businessDate, businessDateTime } from "@/lib/inventory/validation";
 import { ReceiptForm } from "@/components/inventory/forms";
 import { DataNotice, PageHeading } from "@/components/inventory/ui";
 export const instant = false;
+export const maxDuration = 60;
 export default async function NewReceiptPage() {
   const access = await getAccess();
   if (access.status !== "ready") return null;

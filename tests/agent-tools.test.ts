@@ -77,6 +77,48 @@ test("a sobrecarga inicial usa o Gemini de reserva até o fim do turno", async (
   );
 });
 
+test("generateText também usa o Gemini de reserva após 404 ou 503", async () => {
+  const missing = new APICallError({
+    message: "models/gemini-3.8-flash is not found",
+    url: "https://example.com",
+    requestBodyValues: {},
+    statusCode: 404,
+  });
+  const generated = {
+    content: [{ type: "text" as const, text: "ok" }],
+    finishReason: { unified: "stop" as const, raw: undefined },
+    usage: {
+      inputTokens: {
+        total: 1,
+        noCache: 1,
+        cacheRead: undefined,
+        cacheWrite: undefined,
+      },
+      outputTokens: {
+        total: 1,
+        text: 1,
+        reasoning: undefined,
+      },
+    },
+    warnings: [],
+  };
+  const primary = new MockLanguageModelV4({
+    doGenerate: async () => {
+      throw missing;
+    },
+  });
+  const fallback = new MockLanguageModelV4({
+    doGenerate: generated,
+  });
+  const model = withGeminiFallback(primary, fallback);
+  const result = await model.doGenerate({
+    prompt: [],
+  });
+  assert.equal(result.content[0]?.type, "text");
+  assert.equal(primary.doGenerateCalls.length, 1);
+  assert.equal(fallback.doGenerateCalls.length, 1);
+});
+
 test("usa o Gemini de reserva quando a primeira conexão demora", async () => {
   const primary = new MockLanguageModelV4({
     doStream: ({ abortSignal }) =>

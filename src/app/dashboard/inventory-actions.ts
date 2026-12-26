@@ -232,6 +232,10 @@ export async function extractInvoiceNumber(
     const invoiceNumber = await extractInvoiceNumberFromImage(
       new Uint8Array(await photo.file.arrayBuffer()),
     );
+    if (!invoiceNumber)
+      console.error("[invoice] extract empty", {
+        bytes: photo.file.size,
+      });
     return { invoiceNumber };
   } catch (error) {
     console.error("[invoice] extract failed", invoiceExtractionErrorLog(error));

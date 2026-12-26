@@ -20,13 +20,26 @@ export const defaultModels: Record<AgentProvider, string> = {
   groq: "openai/gpt-oss-120b",
 };
 
-const geminiFallbackModel = "gemini-3.5-flash-lite";
+export const geminiFallbackModel = "gemini-3.5-flash-lite";
 const geminiFirstRequestMs = 10_000;
 const temporaryModelErrors = new Set([429, 502, 503, 504]);
+const geminiFallbackStatuses = new Set([404, 429, 500, 502, 503, 504]);
 
 export function modelErrorStatus(error: unknown) {
   const cause = RetryError.isInstance(error) ? error.lastError : error;
   return APICallError.isInstance(cause) ? cause.statusCode : undefined;
+}
+
+export function isGeminiFallbackError(error: unknown) {
+  const status = modelErrorStatus(error);
+  if (status != null && geminiFallbackStatuses.has(status)) return true;
+  if (error instanceof Error) {
+    if (error.name === "TimeoutError" || error.name === "AbortError")
+      return true;
+    if (/timeout|aborted|unavailable|not found/i.test(error.message))
+      return true;
+  }
+  return false;
 }
 
 export function modelErrorMessage(error: unknown) {
@@ -46,43 +59,55 @@ export function withGeminiFallback(
   firstRequestMs = geminiFirstRequestMs,
 ) {
   let selected = primary;
-  let acceptedStream = false;
+  let accepted = false;
+
+  async function withFallback<T>(
+    params: { abortSignal?: AbortSignal },
+    run: (model: StreamModel, signal?: AbortSignal) => PromiseLike<T>,
+  ): Promise<T> {
+    // Keep the model fixed after it has accepted any step in this turn.
+    if (accepted || selected === fallback) return await run(selected);
+
+    const deadline = new AbortController();
+    const timer = setTimeout(() => deadline.abort(), firstRequestMs);
+    try {
+      const response = await run(
+        primary,
+        params.abortSignal
+          ? AbortSignal.any([params.abortSignal, deadline.signal])
+          : deadline.signal,
+      );
+      accepted = true;
+      return response;
+    } catch (error) {
+      if (
+        params.abortSignal?.aborted ||
+        (!deadline.signal.aborted && !isGeminiFallbackError(error))
+      )
+        throw error;
+      selected = fallback;
+      console.warn("[assistant] using Gemini fallback", {
+        reason: deadline.signal.aborted ? "timeout" : modelErrorStatus(error),
+      });
+    } finally {
+      clearTimeout(timer);
+    }
+    return await run(fallback);
+  }
+
   return wrapLanguageModel({
     model: primary,
     middleware: {
       specificationVersion: "v4",
+      async wrapGenerate({ params }) {
+        return await withFallback(params, (model, abortSignal) =>
+          model.doGenerate(abortSignal ? { ...params, abortSignal } : params),
+        );
+      },
       async wrapStream({ params }) {
-        // Keep the model fixed after it has accepted any step in this turn.
-        if (acceptedStream || selected === fallback)
-          return selected.doStream(params);
-
-        const deadline = new AbortController();
-        const timer = setTimeout(() => deadline.abort(), firstRequestMs);
-        try {
-          const response = await primary.doStream({
-            ...params,
-            abortSignal: params.abortSignal
-              ? AbortSignal.any([params.abortSignal, deadline.signal])
-              : deadline.signal,
-          });
-          acceptedStream = true;
-          return response;
-        } catch (error) {
-          const status = modelErrorStatus(error);
-          if (
-            params.abortSignal?.aborted ||
-            (!deadline.signal.aborted &&
-              (!status || !temporaryModelErrors.has(status)))
-          )
-            throw error;
-          selected = fallback;
-          console.warn("[assistant] using Gemini fallback", {
-            reason: deadline.signal.aborted ? "timeout" : status,
-          });
-        } finally {
-          clearTimeout(timer);
-        }
-        return fallback.doStream(params);
+        return await withFallback(params, (model, abortSignal) =>
+          model.doStream(abortSignal ? { ...params, abortSignal } : params),
+        );
       },
     },
   });
@@ -123,7 +148,7 @@ export function createAgentModel(
     const google = createGoogleGenerativeAI({ apiKey });
     const primary = google(modelId);
     const model =
-      modelId === defaultModels.gemini
+      modelId !== geminiFallbackModel
         ? withGeminiFallback(primary, google(geminiFallbackModel))
         : primary;
     return { model, provider, modelId };

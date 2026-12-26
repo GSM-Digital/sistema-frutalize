@@ -3,12 +3,17 @@
 import { redirect } from "next/navigation";
 import {
   invitePath,
-  inviteToken,
   onboardingProfileFromForm,
   validOnboardingPassword,
 } from "@/lib/onboarding";
 import { passwordHelp } from "@/lib/password";
 import { savePendingOnboardingAuth } from "@/lib/onboarding-auth";
+import {
+  acceptStaffInvite,
+  completeStaffInvite,
+  inspectStaffInvite,
+} from "@/lib/invite-status";
+import { inviteSubmissionAllowed } from "@/lib/invite";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -47,7 +52,9 @@ async function activeSession() {
 }
 
 export async function acceptInvite(token: string) {
-  if (!inviteToken.safeParse(token).success) redirect(`${invitePath}?erro=1`);
+  const inviteOpen = await inspectStaffInvite(token);
+  if (!inviteSubmissionAllowed({ token, inviteOpen }))
+    redirect(`${invitePath}?erro=1`);
   const client = await createClient();
   const { data, error } = await client.auth.verifyOtp({
     token_hash: token,
@@ -60,9 +67,11 @@ export async function acceptInvite(token: string) {
     .eq("user_id", data.user.id)
     .maybeSingle();
   if (membershipError || !member?.active || member.onboarding_completed_at) {
+    await completeStaffInvite(data.user.id);
     await client.auth.signOut({ scope: "local" });
     redirect(`${invitePath}?erro=1`);
   }
+  await acceptStaffInvite(data.user.id, token);
   redirect("/primeiro-acesso");
 }
 
@@ -71,11 +80,13 @@ export async function finishOnboarding(
   form: FormData,
 ): Promise<SetupState> {
   const { client, user, pendingOnboarding } = await activeSession();
-  if (!pendingOnboarding)
+  if (!pendingOnboarding) {
+    await completeStaffInvite(user.id);
     return {
       error:
         "O cadastro inicial já foi concluído ou o convite perdeu a validade.",
     };
+  }
   const parsed = onboardingProfileFromForm(form);
   if (!parsed.success)
     return { error: "Confira os dados do cadastro antes de continuar." };
@@ -123,6 +134,7 @@ export async function finishOnboarding(
         "A senha foi salva, mas o cadastro ainda precisa ser concluído. Tente novamente.",
     };
 
+  await completeStaffInvite(user.id);
   await client.auth.signOut({ scope: "local" });
   redirect("/login?cadastro=1");
 }

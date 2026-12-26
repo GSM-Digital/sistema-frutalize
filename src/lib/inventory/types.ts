@@ -428,6 +428,22 @@ export type Database = {
           Args: { p_user_id: string; p_field: string };
           Returns: undefined;
         };
+        inspect_staff_invite: {
+          Args: { p_token_hash: string };
+          Returns: boolean;
+        };
+        register_staff_invite: {
+          Args: { p_user_id: string; p_token_hash: string };
+          Returns: undefined;
+        };
+        accept_staff_invite: {
+          Args: { p_user_id: string; p_token_hash: string };
+          Returns: undefined;
+        };
+        complete_staff_invite: {
+          Args: { p_user_id: string };
+          Returns: undefined;
+        };
         preparation_snapshot: { Args: Record<string, never>; Returns: Json };
         verify_preparation_pin: { Args: { p_pin: string }; Returns: Json };
         update_preparation_guide: {

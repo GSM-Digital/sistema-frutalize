@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { getAccess, requireProductionStaff } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { invitePath } from "@/lib/onboarding";
+import { registerStaffInvite } from "@/lib/invite-status";
 import { parseOperation } from "@/lib/operations/validation";
 import { isUuid, ValidationError } from "@/lib/inventory/validation";
 import { isValidEmail, normalizeEmail } from "@/lib/formatters";
@@ -287,6 +288,16 @@ async function provisionMember(
         "Convite criado, mas o vínculo não foi concluído. Vincule o usuário existente no cadastro de equipe antes de liberar seu acesso.",
       id: userId,
     };
+  if (delivery === "link" && inviteLink) {
+    const token = new URL(inviteLink).searchParams.get("token_hash");
+    if (token) {
+      const registered = await registerStaffInvite(userId, token);
+      if (registered.error)
+        console.warn("[convite] Link criado sem registro local de uso único", {
+          userId,
+        });
+    }
+  }
   revalidatePath("/gestao/staff");
   revalidatePath("/dashboard/gestao/staff");
   return {

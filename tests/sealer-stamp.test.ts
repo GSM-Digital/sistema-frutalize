@@ -150,9 +150,14 @@ test("a esteira lê o carimbo persistido no card de produção e no lote pronto"
   );
 
   const lotPage = source("src/app/dashboard/lotes/[id]/page.tsx");
-  assert.match(lotPage, /"Fabricação"/);
-  assert.match(lotPage, /"Validade"/);
-  assert.match(lotPage, /"Lote do datador"/);
+  const lotTraceability = source("src/lib/inventory/lot-traceability.ts");
+  assert.match(lotPage, /<dt>Fabricação<\/dt>/);
+  assert.match(lotPage, /<dt>Validade<\/dt>/);
+  assert.match(lotPage, /<dt>Lote do datador<\/dt>/);
+  assert.match(lotPage, /lotTraceabilityDetails/);
+  assert.match(lotTraceability, /Processo de produção \/ Lote do datador/);
+  assert.match(lotTraceability, /"Fabricação"/);
+  assert.match(lotTraceability, /"Validade"/);
   assert.match(lotPage, /Histórico da esteira/);
   assert.match(lotPage, /sealerTraces/);
   assert.match(lotPage, /inventory_production_runs/);

@@ -8,8 +8,9 @@ import { notFound } from "next/navigation";
 import { getAccess } from "@/lib/auth";
 import { stockArea } from "@/lib/navigation";
 import { businessDate, isUuid, listParams } from "@/lib/inventory/validation";
-import { dateTime, money, quantity, shortDate } from "@/lib/inventory/format";
-import { displayLotCode, visibleCatalogSku } from "@/lib/inventory/lot-display";
+import { dateTime, quantity, shortDate } from "@/lib/inventory/format";
+import { displayLotCode } from "@/lib/inventory/lot-display";
+import { lotTraceabilityDetails } from "@/lib/inventory/lot-traceability";
 import {
   sealerTraceFromValues,
   type SealerTrace,
@@ -147,71 +148,12 @@ export default async function LotPage({
     : null;
   const receivedBy = receiptAudit?.data?.actor_name?.trim() || "Não informado";
   const today = businessDate();
-  const details = [
-    ...(lot.is_default
-      ? []
-      : [
-          [
-            "Tamanho/embalagem",
-            visibleCatalogSku(lot.sku)
-              ? `${lot.variant_name} · ${visibleCatalogSku(lot.sku)}`
-              : lot.variant_name,
-          ],
-        ]),
-    ["Local físico", lot.location_name],
-    ...(lot.origin === "preparation"
-      ? [
-          ["Origem", "Preparo de frutas"],
-          [
-            "Lote de fruta recebido",
-            displayLotCode(lot.sealer_lot_code) ?? lot.product_name,
-          ],
-          ["Preparo", displayLotCode(lot.sealer_lot_code) ?? lot.product_name],
-        ]
-      : lot.origin === "production"
-        ? [
-            ["Origem", "Produção interna"],
-            [
-              "Processo de produção",
-              displayLotCode(sealerLotCode) ?? lot.product_name,
-            ],
-          ]
-        : [
-            ["Fornecedor", lot.supplier_name],
-            ["Documento", lot.reference],
-            ["Lote do fornecedor", lot.supplier_lot || "Não informado"],
-          ]),
-    [
-      lot.origin === "production"
-        ? "Finalização"
-        : lot.origin === "preparation"
-          ? "Preparo"
-          : "Recebimento",
-      dateTime(lot.received_at),
-    ],
-    ...(lot.origin === "supplier" ? [["Registrado por", receivedBy]] : []),
-    [
-      "Fabricação",
-      manufacturedOn ? shortDate(manufacturedOn) : "Não informada",
-    ],
-    ["Validade", expiresOn ? shortDate(expiresOn) : "Não se aplica"],
-    ...(sealerLotCode ? [["Lote do datador", `L ${sealerLotCode}`]] : []),
-    ["Quantidade recebida", quantity(lot.initial_quantity, lot.unit)],
-    [
-      "Peso líquido recebido",
-      lot.initial_weight_kg === null
-        ? "Não informado"
-        : quantity(lot.initial_weight_kg, "kg"),
-    ],
-    [
-      lot.origin === "production" || lot.origin === "preparation"
-        ? "Custo dos insumos"
-        : "Preço total de entrada",
-      money(lot.total_cost),
-    ],
-    [`Custo por ${lot.unit}`, money(lot.unit_cost, 6)],
-    ["Registro real", dateTime(lot.created_at)],
-  ];
+  const details = lotTraceabilityDetails(lot, {
+    sealerLotCode,
+    manufacturedOn,
+    expiresOn,
+    receivedBy,
+  });
   return (
     <>
       <PageHeading

@@ -4689,7 +4689,7 @@ tbody tr:hover {
 .finance-indicator {
   display: grid;
   gap: 0.35rem;
-  min-height: 7.5rem;
+  min-height: 5.25rem;
   padding: var(--panel-inset);
   border: 1px solid var(--line);
   border-radius: 1rem;
@@ -4708,12 +4708,6 @@ tbody tr:hover {
 .finance-indicator strong {
   font-size: clamp(1.2rem, 2vw, 1.6rem);
   line-height: 1.2;
-}
-.finance-indicator small {
-  color: var(--muted);
-  font-size: 0.75rem;
-  line-height: 1.45;
-  overflow-wrap: anywhere;
 }
 .finance-indicator-receitas {
   border-color: light-dark(#b7d7b0, var(--dark-line));
@@ -4740,7 +4734,20 @@ tbody tr:hover {
   color: light-dark(#b91c1c, var(--dark-danger-text));
 }
 .finance-indicator.is-active {
-  box-shadow: 0 0 0 2px currentColor;
+  box-shadow: none;
+}
+.finance-indicator-saldo.is-active,
+.finance-indicator-receitas.is-active {
+  background: light-dark(#e8f3e9, var(--dark-selected));
+}
+.finance-indicator-despesas.is-active {
+  background: light-dark(#fdecea, #4a2c29);
+}
+.finance-indicator-aberto.is-active {
+  background: light-dark(#fef3c7, #43361f);
+}
+.finance-indicator-aberto.is-overdue.is-active {
+  background: light-dark(#fdecea, #4a2c29);
 }
 .finance-statement {
   scroll-margin-top: calc(4.75rem + env(safe-area-inset-top));
@@ -5260,10 +5267,6 @@ tbody tr:hover {
   }
   .finance-indicator strong {
     font-size: 1.05rem;
-  }
-  .finance-indicator small {
-    font-size: 0.64rem;
-    line-height: 1.35;
   }
   .finance-statement {
     scroll-margin-top: calc(4.5rem + env(safe-area-inset-top));

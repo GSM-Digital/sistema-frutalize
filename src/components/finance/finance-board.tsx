@@ -302,12 +302,6 @@ export function FinanceBoard({
         >
           <span>Saldo em caixa</span>
           <strong>{money(indicators.cashBalance)}</strong>
-          <small>
-            Projetado {money(indicators.projectedBalance)}
-            {indicators.margin !== null
-              ? ` · sobra ${(indicators.margin * 100).toFixed(0)}% das entradas`
-              : ""}
-          </small>
         </Link>
         <Link
           className={`finance-indicator finance-indicator-receitas${filters.kind === "entradas" ? " is-active" : ""}`}
@@ -317,11 +311,6 @@ export function FinanceBoard({
         >
           <span>Entradas / Vendas</span>
           <strong>{money(indicators.inflows)}</strong>
-          <small>
-            {indicators.receivableOpen > 0
-              ? `A receber ${money(indicators.receivableOpen)}`
-              : "Recebimentos baixados no período"}
-          </small>
         </Link>
         <Link
           className={`finance-indicator finance-indicator-despesas${filters.kind === "saidas" ? " is-active" : ""}`}
@@ -331,7 +320,6 @@ export function FinanceBoard({
         >
           <span>Saídas / Custos</span>
           <strong>{money(indicators.outflows)}</strong>
-          <small>Compras, insumos e despesas pagas</small>
         </Link>
         <Link
           className={`finance-indicator finance-indicator-aberto${indicators.payableOverdueCount ? " is-overdue" : ""}${filters.kind === "pagar" ? " is-active" : ""}`}
@@ -345,11 +333,6 @@ export function FinanceBoard({
         >
           <span>Contas a pagar</span>
           <strong>{money(indicators.payableOpen)}</strong>
-          <small>
-            {indicators.payableOverdueCount
-              ? `${indicators.payableOverdueCount} vencida${indicators.payableOverdueCount > 1 ? "s" : ""} · ${money(indicators.payableOverdue)}`
-              : "Em aberto ou a prazo"}
-          </small>
         </Link>
       </section>
 
@@ -362,7 +345,6 @@ export function FinanceBoard({
             <div className="finance-indicator" key={String(row.id)}>
               <span>{String(row.name)}</span>
               <strong>{money(Number(row.recorded_balance ?? 0))}</strong>
-              <small>Movimentação registrada nesta conta</small>
             </div>
           ))}
         </section>

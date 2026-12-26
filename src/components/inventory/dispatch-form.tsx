@@ -12,6 +12,11 @@ import {
 } from "@/lib/inventory/dispatch";
 import { applyMask, maskMoneyBlur, parseMoney } from "@/lib/formatters";
 import type { ActionState } from "@/lib/inventory/types";
+import { PaymentAccountFields } from "@/components/inventory/payment-account-fields";
+import type {
+  FinancialAccountOption,
+  PaymentMethodOption,
+} from "@/lib/finance/accounts";
 
 type DispatchStep = "details" | "items" | "review";
 
@@ -114,11 +119,15 @@ export function DispatchForm({
   customers,
   requestId,
   today,
+  paymentMethods = [],
+  accounts = [],
 }: {
   options: DispatchStockOption[];
   customers: { id: string; name: string }[];
   requestId: string;
   today: string;
+  paymentMethods?: PaymentMethodOption[];
+  accounts?: FinancialAccountOption[];
 }) {
   const [customerId, setCustomerId] = useState(() =>
     defaultCustomerId(customers),
@@ -129,6 +138,7 @@ export function DispatchForm({
   const [paidOn, setPaidOn] = useState(today);
   const [dueOn, setDueOn] = useState("");
   const [paymentMethod, setPaymentMethod] = useState("");
+  const [accountId, setAccountId] = useState("");
   const [paymentNotes, setPaymentNotes] = useState("");
   const [items, setItems] = useState<DispatchDraft[]>([blankItem("item-1")]);
   const [activeStep, setActiveStep] = useState<DispatchStep | null>(null);
@@ -155,6 +165,7 @@ export function DispatchForm({
         setPaidOn(today);
         setDueOn("");
         setPaymentMethod("");
+        setAccountId("");
         setPaymentNotes("");
         setItems([blankItem("item-1")]);
         setActiveStep(null);
@@ -366,6 +377,7 @@ export function DispatchForm({
         <input type="hidden" name="paid_on" value={paid ? paidOn : ""} />
         <input type="hidden" name="due_on" value={paid ? "" : dueOn} />
         <input type="hidden" name="payment_method" value={paymentMethod} />
+        <input type="hidden" name="account_id" value={paid ? accountId : ""} />
         <input type="hidden" name="payment_notes" value={paymentNotes} />
         <input
           type="hidden"
@@ -501,20 +513,20 @@ export function DispatchForm({
                           onChange={(event) => setPaidOn(event.target.value)}
                         />
                       </div>
-                      <div className="field">
-                        <label htmlFor="dispatch-payment-method">
-                          Forma de pagamento
-                        </label>
-                        <input
-                          id="dispatch-payment-method"
-                          maxLength={80}
-                          value={paymentMethod}
-                          onChange={(event) =>
-                            setPaymentMethod(event.target.value)
-                          }
-                          placeholder="Pix, dinheiro, transferência…"
-                        />
-                      </div>
+                      <PaymentAccountFields
+                        methods={paymentMethods}
+                        accounts={accounts}
+                        method={paymentMethod}
+                        accountId={accountId}
+                        methodFieldId="dispatch-payment-method"
+                        accountFieldId="dispatch-account"
+                        accountLabel="Conta / banco do recebimento"
+                        onMethodChange={(method, nextAccountId) => {
+                          setPaymentMethod(method);
+                          setAccountId(nextAccountId);
+                        }}
+                        onAccountChange={setAccountId}
+                      />
                     </div>
                   ) : (
                     <div className="form-grid receipt-payment-grid">

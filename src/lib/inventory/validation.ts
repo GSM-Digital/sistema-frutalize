@@ -170,7 +170,10 @@ export function catalogInput(entity: CatalogEntity, data: FormData): Json {
       "name",
       "Nome",
       2,
-      entity === "products" || entity === "suppliers" || entity === "customers"
+      entity === "products" ||
+        entity === "suppliers" ||
+        entity === "customers" ||
+        entity === "financial_accounts"
         ? 120
         : 80,
     ),
@@ -259,6 +262,37 @@ export function catalogInput(entity: CatalogEntity, data: FormData): Json {
     if (email && !isValidEmail(email))
       throw new ValidationError("Informe um e-mail válido.");
     values.email = email ? normalizeEmail(email) : "";
+    values.notes = textField(data, "notes", "Observações", 0, 240);
+  }
+  if (entity === "financial_accounts") {
+    const kind = textField(data, "kind", "Tipo", 1, 20);
+    if (!["cash", "bank", "wallet"].includes(kind))
+      throw new ValidationError("Escolha o tipo da conta.");
+    values.kind = kind;
+    values.institution = textField(data, "institution", "Instituição", 0, 120);
+    values.pix_key = textField(data, "pix_key", "Chave Pix", 0, 120);
+    values.notes = textField(data, "notes", "Observações", 0, 240);
+  }
+  if (entity === "payment_methods") {
+    const kind = textField(data, "kind", "Tipo", 1, 20);
+    if (
+      ![
+        "pix",
+        "cash",
+        "debit",
+        "credit",
+        "boleto",
+        "transfer",
+        "other",
+      ].includes(kind)
+    )
+      throw new ValidationError("Escolha o tipo do método de pagamento.");
+    values.kind = kind;
+    const accountId = data.get("default_account_id");
+    values.default_account_id =
+      typeof accountId === "string" && accountId.trim()
+        ? uuidField(data, "default_account_id")
+        : null;
     values.notes = textField(data, "notes", "Observações", 0, 240);
   }
   return values;
@@ -524,6 +558,8 @@ export function deliveryInput(data: FormData) {
       typeof item.payment_method === "string" ? item.payment_method.trim() : "";
     const payment_notes =
       typeof item.payment_notes === "string" ? item.payment_notes.trim() : "";
+    const accountRaw =
+      typeof item.account_id === "string" ? item.account_id.trim() : "";
     if (payment_method.length > 80)
       throw new ValidationError(
         `Forma de pagamento do item ${index + 1}: informe até 80 caracteres.`,
@@ -531,6 +567,10 @@ export function deliveryInput(data: FormData) {
     if (payment_notes.length > 240)
       throw new ValidationError(
         `Observação de pagamento do item ${index + 1}: informe até 240 caracteres.`,
+      );
+    if (accountRaw && !isUuid(accountRaw))
+      throw new ValidationError(
+        `Conta de pagamento inválida no item ${index + 1}.`,
       );
 
     return {
@@ -564,6 +604,7 @@ export function deliveryInput(data: FormData) {
       due_on,
       payment_method,
       payment_notes,
+      ...(paid && accountRaw ? { account_id: accountRaw } : {}),
     };
   });
 
@@ -639,6 +680,10 @@ export function dispatchInput(data: FormData) {
     throw new ValidationError(
       "Observação de pagamento: informe até 240 caracteres.",
     );
+  const accountRaw = data.get("account_id");
+  const account_id = typeof accountRaw === "string" ? accountRaw.trim() : "";
+  if (account_id && !isUuid(account_id))
+    throw new ValidationError("Selecione a conta ou o banco do recebimento.");
 
   let rawItems: unknown;
   try {
@@ -685,6 +730,7 @@ export function dispatchInput(data: FormData) {
       due_on: dueOn,
       payment_method,
       payment_notes,
+      ...(paid && account_id ? { account_id } : {}),
       items,
     },
   };

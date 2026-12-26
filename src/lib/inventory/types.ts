@@ -87,6 +87,20 @@ export type Customer = BaseCatalog & {
   notes: string;
   updated_at: string;
 };
+export type FinancialAccount = BaseCatalog & {
+  kind: "cash" | "bank" | "wallet";
+  institution: string;
+  pix_key: string;
+  notes: string;
+  created_by: string;
+  updated_at: string;
+};
+export type PaymentMethod = BaseCatalog & {
+  kind: "pix" | "cash" | "debit" | "credit" | "boleto" | "transfer" | "other";
+  default_account_id: string | null;
+  notes: string;
+  updated_at: string;
+};
 export type Location = BaseCatalog & { description: string };
 export type ProductInput = {
   id: string;
@@ -280,7 +294,9 @@ export type CatalogEntity =
   | "suppliers"
   | "customers"
   | "locations"
-  | "categories";
+  | "categories"
+  | "financial_accounts"
+  | "payment_methods";
 export type CatalogRecord = {
   id: string;
   name: string;
@@ -294,6 +310,7 @@ export type CatalogOptions = {
   suppliers: Supplier[];
   locations: Location[];
   productInputs: ProductInput[];
+  accounts?: FinancialAccount[];
 };
 type Table<Row> = {
   Row: Row;
@@ -321,6 +338,8 @@ export type Database = {
       item_variants: Table<Variant>;
       suppliers: Table<Supplier>;
       customers: Table<Customer>;
+      financial_accounts: Table<FinancialAccount>;
+      payment_methods: Table<PaymentMethod>;
       storage_locations: Table<Location>;
       product_inputs: Table<ProductInput>;
       finance_product_prices: Table<{

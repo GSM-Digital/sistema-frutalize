@@ -54,6 +54,8 @@ export type FinanceEntry = {
   amount: number;
   remaining: number;
   paidAmount: number;
+  paymentMethod: string;
+  accountName: string;
   searchText: string;
 };
 
@@ -204,6 +206,25 @@ function lastPaidOn(titleId: string, settlements: FinanceRow[]) {
     .at(-1);
 }
 
+function lastSettlementAccount(
+  titleId: string,
+  settlements: FinanceRow[],
+  accounts: Map<string, string>,
+) {
+  const accountId = settlements
+    .filter(
+      (row) =>
+        asText(row.title_id) === titleId &&
+        !row.reversal_of &&
+        asText(row.account_id),
+    )
+    .sort((left, right) =>
+      asDate(left.paid_on).localeCompare(asDate(right.paid_on)),
+    )
+    .at(-1);
+  return accountId ? (accounts.get(asText(accountId.account_id)) ?? "") : "";
+}
+
 function titleStatus(row: FinanceRow, today: string): FinanceStatus {
   const remaining = remainingOf(row);
   if (remaining <= 0 || row.status === "paid") return "paid";
@@ -267,6 +288,12 @@ export function buildFinanceEntries({
 }): FinanceEntry[] {
   const titles = snapshotRows(finance, "titles");
   const settlements = snapshotRows(finance, "settlements");
+  const accounts = new Map(
+    snapshotRows(finance, "accounts").map((row) => [
+      asText(row.id),
+      asText(row.name),
+    ]),
+  );
   const lotsById = new Map(lots.map((lot) => [lot.id, lot]));
   const linkedOrders = new Set(
     titles
@@ -286,6 +313,8 @@ export function buildFinanceEntries({
     const competenceOn = asDate(row.competence_on) || asDate(row.created_at);
     const dueOn = asDate(row.due_on) || null;
     const paidOn = lastPaidOn(id, settlements);
+    const paymentMethod = asText(row.payment_method);
+    const accountName = lastSettlementAccount(id, settlements, accounts);
     const date =
       status === "paid" ? paidOn || competenceOn : competenceOn || dueOn || "";
     const party =
@@ -305,7 +334,8 @@ export function buildFinanceEntries({
       party,
       invoice,
       lot?.product_name,
-      asText(row.payment_method),
+      paymentMethod,
+      accountName,
       asText(row.payment_notes),
       asText(row.sale_channel),
       expenseCategoryLabel(asText(row.expense_category)),
@@ -331,6 +361,8 @@ export function buildFinanceEntries({
       amount,
       remaining,
       paidAmount,
+      paymentMethod,
+      accountName,
       searchText,
     };
   });
@@ -384,6 +416,8 @@ export function buildFinanceEntries({
       amount,
       remaining: amount,
       paidAmount: 0,
+      paymentMethod: "",
+      accountName: "",
       searchText: [description, party, products, "venda"]
         .join(" ")
         .toLocaleLowerCase("pt-BR"),
@@ -583,6 +617,8 @@ export function financeCsv(entries: FinanceEntry[]) {
     "Cliente / fornecedor",
     "Nota",
     "Situação",
+    "Pagamento",
+    "Conta",
     "Valor",
     "Em aberto",
   ];
@@ -598,6 +634,8 @@ export function financeCsv(entries: FinanceEntry[]) {
         entry.party,
         entry.invoice,
         financeStatusLabel(entry),
+        entry.paymentMethod,
+        entry.accountName,
         `${entry.kind === "in" ? "" : "-"}${csvMoney(entry.amount)}`,
         csvMoney(entry.remaining),
       ]
@@ -627,6 +665,8 @@ export function financeJson(
         parte: entry.party,
         nota: entry.invoice,
         situacao: financeStatusLabel(entry),
+        pagamento: entry.paymentMethod,
+        conta: entry.accountName,
         tipo: entry.kind === "in" ? "entrada" : "saida",
         valor: entry.amount,
         em_aberto: entry.remaining,
@@ -641,6 +681,10 @@ export function defaultFinanceAccountId(snapshot: FinanceSnapshot) {
   const accounts = snapshotRows(snapshot, "accounts").filter(
     (row) => row.active !== false,
   );
-  const cash = accounts.find((row) => row.kind === "cash") ?? accounts[0];
+  const named = accounts.find(
+    (row) => asText(row.name).toLocaleLowerCase("pt-BR") === "caixa em espécie",
+  );
+  const cash =
+    named ?? accounts.find((row) => row.kind === "cash") ?? accounts[0];
   return cash ? asText(cash.id) : "";
 }

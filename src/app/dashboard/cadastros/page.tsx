@@ -50,18 +50,26 @@ const catalogs: {
     order: "5",
   },
   {
+    title: "Contas e pagamentos",
+    description:
+      "Bancos, caixa em espécie, carteiras digitais e métodos de pagamento vinculados.",
+    href: "/dashboard/cadastros/contas",
+    icon: "wallet",
+    order: "6",
+  },
+  {
     title: "Locais de estoque",
     description: "Configure áreas, estoques físicos e freezers da fábrica.",
     href: "/dashboard/cadastros/locais",
     icon: "location",
-    order: "6",
+    order: "7",
   },
   {
     title: "Categorias",
     description: "Agrupe os itens para facilitar consultas e recebimentos.",
     href: "/dashboard/cadastros/categorias",
     icon: "category",
-    order: "7",
+    order: "8",
   },
 ];
 
@@ -97,8 +105,9 @@ export default function CatalogsPage() {
         <span className="badge badge-green">Ordem recomendada</span>
         <p>
           Cadastre os itens recebidos, as embalagens usadas na produção e as
-          polpas prontas. Depois informe o fornecedor, o cliente do despacho e o
-          local físico onde o lote ficará guardado.
+          polpas prontas. Depois informe o fornecedor, o cliente do despacho, as
+          contas e métodos de pagamento e o local físico onde o lote ficará
+          guardado.
         </p>
         <Link className="text-link" href="/dashboard/recebimentos/novo">
           Ir para recebimento

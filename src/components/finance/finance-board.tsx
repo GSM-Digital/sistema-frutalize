@@ -8,6 +8,12 @@ import {
   settleFinanceEntry,
   type FinanceActionState,
 } from "@/app/dashboard/financeiro/actions";
+import { PaymentAccountFields } from "@/components/inventory/payment-account-fields";
+import {
+  defaultAccountForMethod,
+  type FinancialAccountOption,
+  type PaymentMethodOption,
+} from "@/lib/finance/accounts";
 import { FilterForm } from "@/components/filter-form";
 import { FinanceAssistant } from "@/components/finance/finance-assistant";
 import { FinanceChart } from "@/components/finance/finance-chart";
@@ -35,6 +41,7 @@ import {
   financeJson,
   financeStatusLabel,
   formatFinanceDate,
+  snapshotRows,
   type FinanceEntry,
   type FinanceFilters,
   type FinanceLotInfo,
@@ -123,6 +130,45 @@ export function FinanceBoard({
   const [creating, setCreating] = useState(false);
   const [paidNow, setPaidNow] = useState(true);
   const [entryKind, setEntryKind] = useState<"entrada" | "saida">("saida");
+  const [settleMethod, setSettleMethod] = useState("");
+  const [settleAccountId, setSettleAccountId] = useState("");
+  const [createMethod, setCreateMethod] = useState("");
+  const [createAccountId, setCreateAccountId] = useState("");
+  const paymentMethods = useMemo<PaymentMethodOption[]>(
+    () =>
+      snapshotRows(finance, "payment_methods").map((row) => ({
+        id: String(row.id ?? ""),
+        name: String(row.name ?? ""),
+        kind: String(row.kind ?? ""),
+        default_account_id:
+          typeof row.default_account_id === "string"
+            ? row.default_account_id
+            : null,
+        notes: String(row.notes ?? ""),
+        active: row.active !== false,
+      })),
+    [finance],
+  );
+  const accounts = useMemo<FinancialAccountOption[]>(
+    () =>
+      snapshotRows(finance, "accounts").map((row) => ({
+        id: String(row.id ?? ""),
+        name: String(row.name ?? ""),
+        kind: String(row.kind ?? ""),
+        institution: String(row.institution ?? ""),
+        pix_key: String(row.pix_key ?? ""),
+        notes: String(row.notes ?? ""),
+        active: row.active !== false,
+      })),
+    [finance],
+  );
+  const accountBalances = useMemo(
+    () =>
+      snapshotRows(finance, "balances").filter(
+        (row) => row.active !== false && String(row.name ?? ""),
+      ),
+    [finance],
+  );
   const [state, setState] = useState<FinanceActionState>({});
   const [pending, setPending] = useState(false);
   const settleDialog = useRef<HTMLDialogElement>(null);
@@ -247,6 +293,18 @@ export function FinanceBoard({
         costSettings={costSettings ?? emptyCostSettings}
         suggestedPackVolume={suggestedPackVolume}
       />
+      {accountBalances.length > 1 && (
+        <section className="finance-indicators" aria-label="Saldo por conta">
+          {accountBalances.map((row) => (
+            <div className="finance-indicator" key={String(row.id)}>
+              <span>{String(row.name)}</span>
+              <strong>{money(Number(row.recorded_balance ?? 0))}</strong>
+              <small>Movimentação registrada nesta conta</small>
+            </div>
+          ))}
+        </section>
+      )}
+
       <FinanceAssistant filters={filters} configured={aiConfigured} />
 
       <Panel
@@ -274,6 +332,10 @@ export function FinanceBoard({
                 setState({});
                 setPaidNow(true);
                 setEntryKind("saida");
+                setCreateMethod("");
+                setCreateAccountId(
+                  defaultAccountForMethod("", paymentMethods, accounts),
+                );
                 setCreating(true);
                 createDialog.current?.showModal();
               }}
@@ -414,6 +476,11 @@ export function FinanceBoard({
                       ? ` · vence ${formatFinanceDate(entry.dueOn)}`
                       : ""}
                     {` · ${entry.origin} · ${entry.category}`}
+                    {entry.paymentMethod || entry.accountName
+                      ? ` · ${[entry.paymentMethod, entry.accountName]
+                          .filter(Boolean)
+                          .join(" · ")}`
+                      : ""}
                   </p>
                   {(entry.party || entry.invoice) && (
                     <p className="table-sub">
@@ -440,6 +507,14 @@ export function FinanceBoard({
                         onClick={() => {
                           setState({});
                           setSettleEntry(entry);
+                          setSettleMethod(entry.paymentMethod);
+                          setSettleAccountId(
+                            defaultAccountForMethod(
+                              entry.paymentMethod,
+                              paymentMethods,
+                              accounts,
+                            ),
+                          );
                           settleDialog.current?.showModal();
                         }}
                       >
@@ -483,6 +558,8 @@ export function FinanceBoard({
                             entry.origin,
                             entry.party,
                             entry.invoice ? `NF ${entry.invoice}` : "",
+                            entry.paymentMethod,
+                            entry.accountName,
                           ]
                             .filter(Boolean)
                             .join(" · ")}
@@ -527,6 +604,14 @@ export function FinanceBoard({
                               onClick={() => {
                                 setState({});
                                 setSettleEntry(entry);
+                                setSettleMethod(entry.paymentMethod);
+                                setSettleAccountId(
+                                  defaultAccountForMethod(
+                                    entry.paymentMethod,
+                                    paymentMethods,
+                                    accounts,
+                                  ),
+                                );
                                 settleDialog.current?.showModal();
                               }}
                             >
@@ -611,6 +696,26 @@ export function FinanceBoard({
                 required
               />
             </label>
+            <input type="hidden" name="payment_method" value={settleMethod} />
+            <input type="hidden" name="account_id" value={settleAccountId} />
+            <PaymentAccountFields
+              methods={paymentMethods}
+              accounts={accounts}
+              method={settleMethod}
+              accountId={settleAccountId}
+              methodFieldId="finance-settle-method"
+              accountFieldId="finance-settle-account"
+              accountLabel={
+                settleEntry.kind === "in"
+                  ? "Conta / banco do recebimento"
+                  : "Conta / banco do pagamento"
+              }
+              onMethodChange={(method, accountId) => {
+                setSettleMethod(method);
+                setSettleAccountId(accountId);
+              }}
+              onAccountChange={setSettleAccountId}
+            />
             {state.error && (
               <p className="text-sm text-danger" role="alert">
                 {state.error}
@@ -710,6 +815,33 @@ export function FinanceBoard({
               />
               Já foi pago / recebido
             </label>
+            {paidNow && (
+              <>
+                <input
+                  type="hidden"
+                  name="payment_method"
+                  value={createMethod}
+                />
+                <input
+                  type="hidden"
+                  name="account_id"
+                  value={createAccountId}
+                />
+                <PaymentAccountFields
+                  methods={paymentMethods}
+                  accounts={accounts}
+                  method={createMethod}
+                  accountId={createAccountId}
+                  methodFieldId="finance-create-method"
+                  accountFieldId="finance-create-account"
+                  onMethodChange={(method, accountId) => {
+                    setCreateMethod(method);
+                    setCreateAccountId(accountId);
+                  }}
+                  onAccountChange={setCreateAccountId}
+                />
+              </>
+            )}
             {!paidNow && (
               <label>
                 Vencimento

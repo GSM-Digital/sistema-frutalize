@@ -2,6 +2,7 @@ import { getAccess } from "@/lib/auth";
 import {
   dispatchCustomerOptions,
   dispatchStockOptions,
+  paymentCatalogOptions,
 } from "@/lib/inventory/queries";
 import { businessDate } from "@/lib/inventory/validation";
 import { loadFinanceBoardData } from "@/lib/finance/load";
@@ -15,15 +16,21 @@ export default async function NewDispatchPage() {
   const access = await getAccess();
   if (access.status !== "ready") return null;
   const today = businessDate();
-  const [stock, customers, finance, pricesResult] = await Promise.all([
-    dispatchStockOptions(access.supabase, today).catch(() => null),
-    dispatchCustomerOptions(access.supabase).catch(() => null),
-    loadFinanceBoardData(access),
-    access.supabase
-      .from("finance_product_prices")
-      .select("variant_id,sale_price")
-      .then((result) => (result.error ? { data: [] } : result)),
-  ]);
+  const [stock, customers, finance, pricesResult, payments] = await Promise.all(
+    [
+      dispatchStockOptions(access.supabase, today).catch(() => null),
+      dispatchCustomerOptions(access.supabase).catch(() => null),
+      loadFinanceBoardData(access),
+      access.supabase
+        .from("finance_product_prices")
+        .select("variant_id,sale_price")
+        .then((result) => (result.error ? { data: [] } : result)),
+      paymentCatalogOptions(access.supabase).catch(() => ({
+        accounts: [],
+        methods: [],
+      })),
+    ],
+  );
   if (!stock || !customers) return <DataNotice />;
 
   const pricingByVariant = new Map(
@@ -70,6 +77,8 @@ export default async function NewDispatchPage() {
         customers={customers}
         requestId={crypto.randomUUID()}
         today={today}
+        paymentMethods={payments.methods}
+        accounts={payments.accounts}
       />
     </div>
   );

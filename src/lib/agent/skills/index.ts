@@ -79,7 +79,7 @@ export const agentSkills = {
       "Papel exigido: administrador (can_manage_inventory).",
       "Leia o comprovante: valor, data, vencimento, fornecedor ou pagador e descrição. Não invente números.",
       "Saída usa kind payable e categoria funcionarios, energia, manutencao, embalagens, materia_prima ou outras. Entrada usa receivable.",
-      "Se já foi pago ou recebido, paid=true e informe a data. Se está a pagar, paid=false e due_on é obrigatório.",
+      "Se já foi pago ou recebido, paid=true e informe a data e a forma de pagamento. A conta sai do cadastro dessa forma. Se está a pagar, paid=false e due_on é obrigatório.",
       "Se todos os dados essenciais estiverem claros, grave direto e resuma valor, categoria, status, data e referência. Se houver dúvida, pergunte antes.",
       "Passe attachment_ids quando o comprovante tiver sido armazenado nesta conversa.",
     ],

@@ -257,7 +257,7 @@ export const operationForms: Record<OperationsModule, OperationForm[]> = {
       title: "Registrar pagamento / recebimento",
       fields: [
         select("title_id", "Título", "titles"),
-        select("account_id", "Conta", "accounts"),
+        field("payment_method", "Forma de pagamento"),
         {
           ...field("amount", "Valor da baixa (R$)", "number"),
           format: "money",

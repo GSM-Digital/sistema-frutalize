@@ -48,7 +48,9 @@ export const deliveryItemSchema = z
     payment_notes: z.string().trim().max(240).optional(),
     account_id: uuid
       .optional()
-      .describe("Conta ou banco usado quando o item já foi pago."),
+      .describe(
+        "Ignorado. A conta vem da forma de pagamento cadastrada em Contas e pagamentos.",
+      ),
   })
   .refine(
     (item) =>

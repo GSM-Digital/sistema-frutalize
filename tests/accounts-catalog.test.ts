@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   defaultAccountForMethod,
   financialAccountKindLabel,
+  paymentMethodAccountError,
   paymentMethodKindLabel,
 } from "../src/lib/finance/accounts";
 import { catalogInput } from "../src/lib/inventory/validation";
@@ -104,6 +105,23 @@ test("a conta padrão do método é pré-selecionada quando está ativa", () => 
   ];
   assert.equal(defaultAccountForMethod("Pix", methods, accounts), "nubank");
   assert.equal(defaultAccountForMethod("Dinheiro", methods, accounts), "cash");
+  assert.equal(
+    defaultAccountForMethod(
+      "Pix",
+      [{ ...methods[0], default_account_id: null }],
+      accounts,
+    ),
+    "",
+  );
+  assert.match(
+    paymentMethodAccountError(
+      "Pix",
+      [{ ...methods[0], default_account_id: null }],
+      accounts,
+    ),
+    /não tem conta padrão/,
+  );
+  assert.equal(paymentMethodAccountError("Pix", methods, accounts), "");
 });
 
 test("Contas e pagamentos fica abaixo de Clientes no menu e na Início", () => {

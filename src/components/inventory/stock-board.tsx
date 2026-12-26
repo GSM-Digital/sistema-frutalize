@@ -371,29 +371,6 @@ export function StockBoard({
                             {nextLabels[stage as keyof typeof nextLabels]}
                           </button>
                         )}
-                        {targets.length > 0 && (
-                          <select
-                            className={styles.moveSelect}
-                            aria-label={`Mover lote ${card.code} para outra coluna`}
-                            disabled={busy}
-                            value=""
-                            onChange={(event) => {
-                              const target = targets.find(
-                                (item) => item.id === event.target.value,
-                              );
-                              if (target) choose(card, target);
-                            }}
-                          >
-                            <option value="" disabled>
-                              Mover para…
-                            </option>
-                            {targets.map((target) => (
-                              <option value={target.id} key={target.id}>
-                                {target.title}
-                              </option>
-                            ))}
-                          </select>
-                        )}
                         {stage === 4 &&
                           !card.can_move &&
                           card.production_id && (

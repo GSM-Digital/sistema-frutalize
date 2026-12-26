@@ -55,28 +55,50 @@ export function paymentMethodKindLabel(kind: string) {
   return isPaymentMethodKind(kind) ? paymentMethodKinds[kind] : kind;
 }
 
+export function findPaymentMethod(
+  methodName: string,
+  methods: PaymentMethodOption[],
+) {
+  const needle = methodName.trim().toLocaleLowerCase("pt-BR");
+  if (!needle) return undefined;
+  return methods.find(
+    (item) => item.active && item.name.toLocaleLowerCase("pt-BR") === needle,
+  );
+}
+
 export function defaultAccountForMethod(
   methodName: string,
   methods: PaymentMethodOption[],
   accounts: FinancialAccountOption[],
 ) {
-  const method = methods.find(
-    (item) =>
-      item.active &&
-      item.name.toLocaleLowerCase("pt-BR") ===
-        methodName.trim().toLocaleLowerCase("pt-BR"),
-  );
+  const method = findPaymentMethod(methodName, methods);
   const preferred = method?.default_account_id
     ? accounts.find(
         (account) => account.active && account.id === method.default_account_id,
       )
     : undefined;
-  if (preferred) return preferred.id;
-  const cash =
-    accounts.find(
-      (account) =>
-        account.active &&
-        account.name.toLocaleLowerCase("pt-BR") === "caixa em espécie",
-    ) ?? accounts.find((account) => account.active && account.kind === "cash");
-  return cash?.id ?? accounts.find((account) => account.active)?.id ?? "";
+  return preferred?.id ?? "";
+}
+
+export function paymentMethodAccountName(
+  methodName: string,
+  methods: PaymentMethodOption[],
+  accounts: FinancialAccountOption[],
+) {
+  const accountId = defaultAccountForMethod(methodName, methods, accounts);
+  return accounts.find((account) => account.id === accountId)?.name ?? "";
+}
+
+export function paymentMethodAccountError(
+  methodName: string,
+  methods: PaymentMethodOption[],
+  accounts: FinancialAccountOption[],
+) {
+  const trimmed = methodName.trim();
+  if (!trimmed) return "Selecione a forma de pagamento.";
+  const method = findPaymentMethod(trimmed, methods);
+  if (!method) return "Forma de pagamento indisponível.";
+  if (!defaultAccountForMethod(trimmed, methods, accounts))
+    return `A forma de pagamento ${method.name} não tem conta padrão. Vincule uma conta em Contas e pagamentos.`;
+  return "";
 }

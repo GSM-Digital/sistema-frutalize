@@ -558,19 +558,17 @@ export function deliveryInput(data: FormData) {
       typeof item.payment_method === "string" ? item.payment_method.trim() : "";
     const payment_notes =
       typeof item.payment_notes === "string" ? item.payment_notes.trim() : "";
-    const accountRaw =
-      typeof item.account_id === "string" ? item.account_id.trim() : "";
     if (payment_method.length > 80)
       throw new ValidationError(
         `Forma de pagamento do item ${index + 1}: informe até 80 caracteres.`,
       );
+    if (paid && !payment_method)
+      throw new ValidationError(
+        `Selecione a forma de pagamento do item ${index + 1}.`,
+      );
     if (payment_notes.length > 240)
       throw new ValidationError(
         `Observação de pagamento do item ${index + 1}: informe até 240 caracteres.`,
-      );
-    if (accountRaw && !isUuid(accountRaw))
-      throw new ValidationError(
-        `Conta de pagamento inválida no item ${index + 1}.`,
       );
 
     return {
@@ -604,7 +602,6 @@ export function deliveryInput(data: FormData) {
       due_on,
       payment_method,
       payment_notes,
-      ...(paid && accountRaw ? { account_id: accountRaw } : {}),
     };
   });
 
@@ -676,14 +673,12 @@ export function dispatchInput(data: FormData) {
     typeof paymentNotesRaw === "string" ? paymentNotesRaw.trim() : "";
   if (payment_method.length > 80)
     throw new ValidationError("Forma de pagamento: informe até 80 caracteres.");
+  if (paid && !payment_method)
+    throw new ValidationError("Selecione a forma de pagamento.");
   if (payment_notes.length > 240)
     throw new ValidationError(
       "Observação de pagamento: informe até 240 caracteres.",
     );
-  const accountRaw = data.get("account_id");
-  const account_id = typeof accountRaw === "string" ? accountRaw.trim() : "";
-  if (account_id && !isUuid(account_id))
-    throw new ValidationError("Selecione a conta ou o banco do recebimento.");
 
   let rawItems: unknown;
   try {
@@ -730,7 +725,6 @@ export function dispatchInput(data: FormData) {
       due_on: dueOn,
       payment_method,
       payment_notes,
-      ...(paid && account_id ? { account_id } : {}),
       items,
     },
   };

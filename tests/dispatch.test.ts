@@ -90,6 +90,7 @@ test("o despacho valida cliente, pagamento e itens", () => {
   form.set("paid", "false");
   form.set("due_on", today);
   form.set("payment_method", "");
+  form.set("account_id", randomUUID());
   form.set("payment_notes", "15 dias");
   form.set(
     "items",
@@ -110,6 +111,16 @@ test("o despacho valida cliente, pagamento e itens", () => {
   assert.equal(parsed.p_data.due_on, today);
   assert.equal(parsed.p_data.items[0]?.unit_price, 4.5);
   assert.equal(parsed.p_data.items[0]?.quantity, 10);
+  assert.equal("account_id" in parsed.p_data, false);
+
+  form.set("paid", "true");
+  form.set("paid_on", today);
+  form.set("due_on", "");
+  assert.throws(() => dispatchInput(form), /forma de pagamento/);
+  form.set("payment_method", "Pix");
+  const paidDispatch = dispatchInput(form);
+  assert.equal(paidDispatch.p_data.payment_method, "Pix");
+  assert.equal("account_id" in paidDispatch.p_data, false);
 
   form.set("customer_id", "");
   assert.throws(() => dispatchInput(form), /Selecione uma opção válida/);

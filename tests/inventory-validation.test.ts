@@ -297,6 +297,7 @@ test("receipt payment defaults to paid and requires due date when unpaid", () =>
     total_cost: "12,50",
     inspection_notes: "Conferência realizada",
     inspection_photo_ids: [randomUUID()],
+    payment_method: "Pix",
   };
   const base = {
     request_id: randomUUID(),
@@ -317,6 +318,33 @@ test("receipt payment defaults to paid and requires due date when unpaid", () =>
   );
   assert.equal(unpaid.p_data.items[0].paid, false);
   assert.equal(unpaid.p_data.items[0].due_on, addDays(businessDate(), 15));
+  assert.equal("account_id" in paid.p_data.items[0], false);
+  const withoutOptionalDetails = deliveryInput(
+    data({
+      ...base,
+      items: JSON.stringify([
+        {
+          ...item,
+          account_id: randomUUID(),
+        },
+      ]),
+    }),
+  );
+  assert.equal(withoutOptionalDetails.p_data.items[0].code, "");
+  assert.equal(withoutOptionalDetails.p_data.items[0].supplier_lot, "");
+  assert.equal(withoutOptionalDetails.p_data.items[0].manufactured_on, null);
+  assert.equal(withoutOptionalDetails.p_data.items[0].net_weight_kg, null);
+  assert.equal("account_id" in withoutOptionalDetails.p_data.items[0], false);
+  assert.throws(
+    () =>
+      deliveryInput(
+        data({
+          ...base,
+          items: JSON.stringify([{ ...item, payment_method: "" }]),
+        }),
+      ),
+    /forma de pagamento/,
+  );
   assert.throws(
     () =>
       deliveryInput(

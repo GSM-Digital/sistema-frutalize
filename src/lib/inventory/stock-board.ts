@@ -29,6 +29,8 @@ export type ProductionCard = {
   input_weight_kg: number | null;
   prepared_weight_kg: number | null;
   waste_weight_kg: number | null;
+  sealer_lot_code: string | null;
+  manufactured_on: string | null;
 };
 
 export const productionBoardStages = [1, 2, 3, 4, 5] as const;

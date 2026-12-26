@@ -132,6 +132,9 @@ export default async function LotPage({
       lot.manufactured_on ? shortDate(lot.manufactured_on) : "Não informada",
     ],
     ["Validade", lot.expires_on ? shortDate(lot.expires_on) : "Não se aplica"],
+    ...(lot.sealer_lot_code
+      ? [["Lote do datador", `L ${lot.sealer_lot_code}`]]
+      : []),
     ["Quantidade recebida", quantity(lot.initial_quantity, lot.unit)],
     [
       "Peso líquido recebido",

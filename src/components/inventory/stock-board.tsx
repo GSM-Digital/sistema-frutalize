@@ -29,7 +29,11 @@ import {
   recipeForProduction,
 } from "@/lib/inventory/product-inputs";
 import type { ProductionInputNeed } from "@/lib/inventory/types";
-import { stampFromCard, type SealerStamp } from "@/lib/inventory/sealer-stamp";
+import {
+  showSealerStampOnBoardCard,
+  stampFromCard,
+  type SealerStamp,
+} from "@/lib/inventory/sealer-stamp";
 import { businessDate } from "@/lib/inventory/validation";
 import {
   stockPackagingNavigationLink,
@@ -368,7 +372,7 @@ export function StockBoard({
                             <span>Validade {shortDate(card.expires_on)}</span>
                           ) : null}
                         </div>
-                        {stamp && card.stage >= 4 && (
+                        {stamp && showSealerStampOnBoardCard(card.stage) && (
                           <SealerStampBlock
                             stamp={stamp}
                             compact

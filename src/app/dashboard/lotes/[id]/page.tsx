@@ -9,6 +9,10 @@ import { getAccess } from "@/lib/auth";
 import { stockArea } from "@/lib/navigation";
 import { businessDate, isUuid, listParams } from "@/lib/inventory/validation";
 import { dateTime, money, quantity, shortDate } from "@/lib/inventory/format";
+import {
+  sealerTraceFromValues,
+  type SealerTrace,
+} from "@/lib/inventory/sealer-stamp";
 import { type SearchParams } from "@/lib/inventory/types";
 import {
   invoiceFileKind,
@@ -57,6 +61,51 @@ export default async function LotPage({
   if (!lotResult.data) notFound();
   const lot = lotResult.data;
   const history = historyResult.data as unknown as StockBoardEvent[] | null;
+  const lotTrace = sealerTraceFromValues(lot);
+  let sealerTraces: SealerTrace[] = lotTrace ? [lotTrace] : [];
+  if (!sealerTraces.length) {
+    if (lot.production_run_id) {
+      const runResult = await access.supabase
+        .from("inventory_production_runs")
+        .select("code, manufactured_on, expires_on, sealer_lot_code")
+        .eq("id", lot.production_run_id)
+        .maybeSingle();
+      if (runResult.error) return <DataNotice />;
+      const runTrace = runResult.data
+        ? sealerTraceFromValues(runResult.data)
+        : null;
+      if (runTrace) sealerTraces = [runTrace];
+    } else {
+      const inputsResult = await access.supabase
+        .from("inventory_production_inputs")
+        .select("production_run_id")
+        .eq("source_lot_id", id);
+      if (inputsResult.error) return <DataNotice />;
+      const runIds = [
+        ...new Set(
+          (inputsResult.data ?? []).map((input) => input.production_run_id),
+        ),
+      ];
+      if (runIds.length) {
+        const runsResult = await access.supabase
+          .from("inventory_production_runs")
+          .select("code, manufactured_on, expires_on, sealer_lot_code")
+          .in("id", runIds)
+          .order("started_at", { ascending: false });
+        if (runsResult.error) return <DataNotice />;
+        sealerTraces = (runsResult.data ?? []).flatMap((run) => {
+          const trace = sealerTraceFromValues(run);
+          return trace ? [trace] : [];
+        });
+      }
+    }
+  }
+  const productionTrace =
+    lot.origin === "production" ? (sealerTraces[0] ?? null) : null;
+  const manufacturedOn =
+    lot.manufactured_on ?? productionTrace?.manufacturedOn ?? null;
+  const expiresOn = lot.expires_on ?? productionTrace?.expiresOn ?? null;
+  const sealerLotCode = lot.sealer_lot_code ?? productionTrace?.lotCode ?? null;
   const receiptId =
     lot.origin === "supplier" && lot.receipt_id ? lot.receipt_id : null;
   const [receiptAudit, qualityPhotos, invoicePhoto, receivingSnapshot] =
@@ -129,12 +178,10 @@ export default async function LotPage({
     ...(lot.origin === "supplier" ? [["Registrado por", receivedBy]] : []),
     [
       "Fabricação",
-      lot.manufactured_on ? shortDate(lot.manufactured_on) : "Não informada",
+      manufacturedOn ? shortDate(manufacturedOn) : "Não informada",
     ],
-    ["Validade", lot.expires_on ? shortDate(lot.expires_on) : "Não se aplica"],
-    ...(lot.sealer_lot_code
-      ? [["Lote do datador", `L ${lot.sealer_lot_code}`]]
-      : []),
+    ["Validade", expiresOn ? shortDate(expiresOn) : "Não se aplica"],
+    ...(sealerLotCode ? [["Lote do datador", `L ${sealerLotCode}`]] : []),
     ["Quantidade recebida", quantity(lot.initial_quantity, lot.unit)],
     [
       "Peso líquido recebido",
@@ -225,14 +272,45 @@ export default async function LotPage({
           )}
         </div>
       </Panel>
-      {(Boolean(history?.length) || historyResult.error) && (
+      {(Boolean(history?.length) ||
+        historyResult.error ||
+        sealerTraces.length > 0) && (
         <div id="historico-do-quadro" className="scroll-mt-4">
           <Panel title="Histórico da esteira">
+            {sealerTraces.length > 0 && (
+              <div className="grid gap-4">
+                {sealerTraces.map((trace) => (
+                  <dl
+                    key={`${trace.productionCode ?? "lote"}-${trace.lotCode}`}
+                    className="details-grid"
+                  >
+                    {sealerTraces.length > 1 && trace.productionCode && (
+                      <div>
+                        <dt>Processo de produção</dt>
+                        <dd>{trace.productionCode}</dd>
+                      </div>
+                    )}
+                    <div>
+                      <dt>Fabricação</dt>
+                      <dd>{shortDate(trace.manufacturedOn)}</dd>
+                    </div>
+                    <div>
+                      <dt>Validade</dt>
+                      <dd>{shortDate(trace.expiresOn)}</dd>
+                    </div>
+                    <div>
+                      <dt>Lote do datador</dt>
+                      <dd>{`L ${trace.lotCode}`}</dd>
+                    </div>
+                  </dl>
+                ))}
+              </div>
+            )}
             {historyResult.error ? (
               <p className="panel-inset muted text-sm">
                 Não foi possível consultar as mudanças de etapa.
               </p>
-            ) : (
+            ) : history?.length ? (
               <ol className="panel-inset grid gap-4">
                 {history?.map((event) => (
                   <li
@@ -295,7 +373,7 @@ export default async function LotPage({
                   </li>
                 ))}
               </ol>
-            )}
+            ) : null}
           </Panel>
         </div>
       )}

@@ -14,6 +14,8 @@ import {
   sealerDialogCanClose,
   sealerStampLines,
   sealerStampText,
+  sealerTraceFromValues,
+  showSealerStampOnBoardCard,
   stampFromCard,
   suggestedSealerExpiry,
 } from "../src/lib/inventory/sealer-stamp";
@@ -99,7 +101,8 @@ test("o popup do datador segura o Seguir por 10 segundos e só então libera o f
   assert.match(dialog, /sealerConfirmLabel/);
   assert.match(board, /requireRead: true/);
   assert.match(board, /requireRead: false/);
-  assert.match(board, /stage >= 4/);
+  assert.match(board, /showSealerStampOnBoardCard\(card\.stage\)/);
+  assert.doesNotMatch(board, /stage >= 4/);
   assert.match(board, /onOpen=/);
   assert.doesNotMatch(board, /Ver datador/);
   assert.match(dialog, /stampTrigger/);
@@ -141,6 +144,39 @@ test("a esteira lê o carimbo persistido no card de produção e no lote pronto"
     }),
     null,
   );
+  assert.equal(showSealerStampOnBoardCard(4), true);
+  assert.equal(showSealerStampOnBoardCard(5), false);
+  assert.equal(showSealerStampOnBoardCard(3), false);
+  assert.deepEqual(
+    sealerTraceFromValues({
+      manufactured_on: "2026-12-26",
+      expires_on: "2027-12-26",
+      sealer_lot_code: "3603",
+      code: "PRD-20261226-15",
+    }),
+    {
+      manufacturedOn: "2026-12-26",
+      expiresOn: "2027-12-26",
+      lotCode: "3603",
+      productionCode: "PRD-20261226-15",
+    },
+  );
+  assert.equal(
+    sealerTraceFromValues({
+      manufactured_on: "2026-12-26",
+      expires_on: "2027-12-26",
+      sealer_lot_code: null,
+    }),
+    null,
+  );
+
+  const lotPage = source("src/app/dashboard/lotes/[id]/page.tsx");
+  assert.match(lotPage, /"Fabricação"/);
+  assert.match(lotPage, /"Validade"/);
+  assert.match(lotPage, /"Lote do datador"/);
+  assert.match(lotPage, /Histórico da esteira/);
+  assert.match(lotPage, /sealerTraces/);
+  assert.match(lotPage, /inventory_production_runs/);
   const overflow = parseSealerStamp({
     manufactured_on: "2026-12-26",
     expires_on: "2027-12-26",

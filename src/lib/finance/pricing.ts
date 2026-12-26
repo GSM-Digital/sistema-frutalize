@@ -58,6 +58,17 @@ export function suggestedSalePrice(
   return Number((unitCost * (1 + targetMarginPct / 100)).toFixed(2));
 }
 
+export function marginFromSalePrice(
+  unitCost: number | null,
+  salePrice: number | null,
+) {
+  if (unitCost === null || unitCost <= 0) return null;
+  if (salePrice === null || salePrice <= 0) return null;
+  const margin = Number(((salePrice / unitCost - 1) * 100).toFixed(2));
+  if (!Number.isFinite(margin) || margin < 0 || margin >= 100) return null;
+  return margin;
+}
+
 export function realizedMarginPct(
   unitCost: number | null,
   salePrice: number | null,

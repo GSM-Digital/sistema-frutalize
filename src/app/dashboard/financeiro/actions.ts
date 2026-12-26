@@ -17,6 +17,7 @@ import {
 import {
   DEFAULT_TARGET_MARGIN_PCT,
   isExpenseCategory,
+  marginFromSalePrice,
   parseTargetMarginPct,
   suggestedSalePrice,
 } from "@/lib/finance/pricing";
@@ -305,20 +306,31 @@ export async function savePulpPrice(
     const variantId = String(form.get("variant_id") ?? "");
     if (!isUuid(variantId))
       throw new ValidationError("Produto inválido. Atualize a página.");
+    const source = String(form.get("source") ?? "margin");
     const marginRaw = String(form.get("target_margin_pct") ?? "").trim();
-    const targetMarginPct =
-      marginRaw === ""
-        ? DEFAULT_TARGET_MARGIN_PCT
-        : parseTargetMarginPct(marginRaw);
-    if (targetMarginPct === null)
-      throw new ValidationError("Informe uma margem entre 0 e 99,99%.");
+    const priceRaw = String(form.get("sale_price") ?? "").trim();
     const { loadFinanceBoardData } = await import("@/lib/finance/load");
     const board = await loadFinanceBoardData(access);
     const row = board.pricing.find((item) => item.variantId === variantId);
-    const salePrice = suggestedSalePrice(
-      row?.breakdown.totalCost ?? null,
-      targetMarginPct,
-    );
+    const totalCost = row?.breakdown.totalCost ?? null;
+    let targetMarginPct =
+      marginRaw === ""
+        ? DEFAULT_TARGET_MARGIN_PCT
+        : parseTargetMarginPct(marginRaw);
+    let salePrice = priceRaw ? parseMoney(priceRaw) : null;
+    if (source === "price") {
+      if (salePrice === null || salePrice <= 0)
+        throw new ValidationError("Informe um preço de venda válido.");
+      targetMarginPct = marginFromSalePrice(totalCost, salePrice);
+      if (targetMarginPct === null)
+        throw new ValidationError(
+          "Informe um preço que resulte em margem entre 0 e 99,99%.",
+        );
+    } else {
+      if (targetMarginPct === null)
+        throw new ValidationError("Informe uma margem entre 0 e 99,99%.");
+      salePrice = suggestedSalePrice(totalCost, targetMarginPct);
+    }
     const { error } = await access.supabase
       .from("finance_product_prices")
       .upsert(

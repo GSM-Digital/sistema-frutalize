@@ -6,6 +6,7 @@ import {
   effectiveTargetMarginPct,
   emptyCostSettings,
   expenseCategoryLabel,
+  marginFromSalePrice,
   parseTargetMarginPct,
   pulpCostBreakdown,
   realizedMarginPct,
@@ -22,6 +23,19 @@ test("a margem alvo de 40% sugere preço sobre o custo unitário", () => {
   assert.equal(parseTargetMarginPct("40"), 40);
   assert.equal(parseTargetMarginPct("35,5"), 35.5);
   assert.equal(parseTargetMarginPct("100"), null);
+});
+
+test("o cálculo de preço e margem funciona nos dois sentidos", () => {
+  assert.equal(suggestedSalePrice(0.4167, 40), 0.58);
+  assert.equal(marginFromSalePrice(0.4167, 0.58), 39.19);
+  assert.equal(suggestedSalePrice(0.4167, 39.19), 0.58);
+  assert.equal(marginFromSalePrice(3, 4.2), 40);
+  assert.equal(suggestedSalePrice(3, marginFromSalePrice(3, 4.2)), 4.2);
+  assert.equal(marginFromSalePrice(0.4167, 0.79), 89.58);
+  assert.equal(suggestedSalePrice(0.4167, 89.58), 0.79);
+  assert.equal(marginFromSalePrice(0, 1.5), null);
+  assert.equal(marginFromSalePrice(3, 6), null);
+  assert.equal(marginFromSalePrice(3, 2.5), null);
 });
 
 test("as categorias de custo separam fruta, embalagem e folha", () => {

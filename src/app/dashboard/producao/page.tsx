@@ -1,6 +1,10 @@
 import Link from "next/link";
 import { getAccess } from "@/lib/auth";
 import { dateTime } from "@/lib/inventory/format";
+import {
+  displayLotCode,
+  productionRunLabel,
+} from "@/lib/inventory/lot-display";
 import { productionStatusLabel } from "@/lib/production/status";
 import {
   DataNotice,
@@ -125,7 +129,7 @@ export default async function ProductionPage({
                 <li className="production-mobile-card" key={run.id}>
                   <div className="production-mobile-card-heading">
                     <div>
-                      <h3>{run.code}</h3>
+                      <h3>{productionRunLabel(run)}</h3>
                     </div>
                     <span
                       className="production-mobile-status"
@@ -147,7 +151,10 @@ export default async function ProductionPage({
                     </div>
                     <div>
                       <dt>Lote produzido</dt>
-                      <dd>{run.output_lot_code ?? "Ainda não registrado"}</dd>
+                      <dd>
+                        {displayLotCode(run.sealer_lot_code) ??
+                          "Ainda não registrado"}
+                      </dd>
                     </div>
                   </dl>
                   <Link
@@ -184,7 +191,7 @@ export default async function ProductionPage({
                           className="text-link font-semibold"
                           href={`/dashboard/producao/${run.id}`}
                         >
-                          {run.code}
+                          {productionRunLabel(run)}
                         </Link>
                       </td>
                       <td>
@@ -194,7 +201,7 @@ export default async function ProductionPage({
                       </td>
                       <td>{dateTime(run.started_at)}</td>
                       <td>{run.input_count}</td>
-                      <td>{run.output_lot_code ?? "—"}</td>
+                      <td>{displayLotCode(run.sealer_lot_code) ?? "—"}</td>
                       <td className="table-actions">
                         <Link
                           className="text-link"

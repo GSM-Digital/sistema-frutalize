@@ -34,6 +34,7 @@ export default async function PreparationPreview() {
       {
         id: "raw",
         code: "ITEM-EXEMPLO-1",
+        sealerLotCode: "0001",
         productId: "fruit",
         productName: "Tamarindo",
         quantity: 3,
@@ -53,6 +54,7 @@ export default async function PreparationPreview() {
         status: "active",
         sourceLotId: "raw",
         sourceCode: "ITEM-EXEMPLO-1",
+        sourceSealerLotCode: "0001",
         productName: "Tamarindo",
         productId: "fruit",
         inputQuantity: 2,

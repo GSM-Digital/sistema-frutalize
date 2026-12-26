@@ -18,6 +18,7 @@ export const previewSnapshot: TerminalSnapshot = {
     {
       id: "77777777-7777-4777-8777-777777777777",
       code: "EXEMPLO-FRUTA-01",
+      sealer_lot_code: "0001",
       product_name: "Fruta fictícia",
       product_id: productId,
       quantity: 25,
@@ -83,6 +84,7 @@ export const previewSnapshot: TerminalSnapshot = {
     {
       id: previewRunId,
       code: "ORDEM-EXEMPLO-01",
+      sealer_lot_code: "0001",
       revision: 3,
       status: "in_progress",
       operational_status: "in_progress",
@@ -140,6 +142,7 @@ export const previewSnapshot: TerminalSnapshot = {
         {
           lot_id: "77777777-7777-4777-8777-777777777777",
           code: "EXEMPLO-FRUTA-01",
+          sealer_lot_code: "0001",
           product_name: "Fruta fictícia",
           quantity: 5,
           unit: "kg",

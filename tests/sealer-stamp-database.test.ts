@@ -10,7 +10,7 @@ import {
 } from "../src/lib/inventory/sealer-stamp";
 import { businessDate } from "../src/lib/inventory/validation";
 
-test("iniciar produção gera o lote DDDS do datador e o quadro devolve o carimbo", async (t) => {
+test("o lote sequencial nasce no recebimento e segue até o estoque congelado", async (t) => {
   const db = new PGlite();
   t.after(() => db.close());
   await db.exec(`create role anon; create role authenticated; create role service_role bypassrls; create schema auth; create schema extensions;
@@ -63,26 +63,16 @@ test("iniciar produção gera o lote DDDS do datador e o quadro devolve o carimb
 
   await db.exec("reset role");
   assert.equal(
-    await value<number>(
-      "select private.sealer_day_of_year('2026-01-15'::date)",
-    ),
-    15,
+    await value<string>("select private.format_sealer_lot_code(1)"),
+    "0001",
   );
   assert.equal(
-    await value<string>("select private.format_sealer_lot_code(15,1)"),
-    "0151",
+    await value<string>("select private.format_sealer_lot_code(10)"),
+    "0010",
   );
   assert.equal(
-    await value<string>("select private.format_sealer_lot_code(360,1)"),
-    "3601",
-  );
-  assert.equal(
-    await value<string>("select private.format_sealer_lot_code(366,2)"),
-    "3662",
-  );
-  assert.equal(
-    await value<string>("select private.format_sealer_lot_code(360,10)"),
-    "36010",
+    await value<string>("select private.format_sealer_lot_code(10000)"),
+    "10000",
   );
 
   await db.query("select set_config('request.jwt.claim.sub',$1,false)", [
@@ -123,7 +113,7 @@ test("iniciar produção gera o lote DDDS do datador e o quadro devolve o carimb
     has_variants: true,
     frozen_shelf_life_months: 12,
   });
-  await save("variants", {
+  const pulpVariant = await save("variants", {
     name: "Pacote 100 g",
     product_id: pulpProduct,
     sku: "POLPA-MANGA-100",
@@ -154,14 +144,37 @@ test("iniciar produção gera o lote DDDS do datador e o quadro devolve o carimb
   const lotId = await value<string>("select id from lots where receipt_id=$1", [
     receipt,
   ]);
+  const receivedCode = await value<string>(
+    "select sealer_lot_code from lots where id=$1",
+    [lotId],
+  );
+  assert.equal(receivedCode, formatSealerLotCode(1));
+
   const columns = (
     await value<{ columns: { id: string; stage: number }[] }>(
       "select production_board_snapshot()",
     )
   ).columns;
+  const fruitCards = (
+    await value<{
+      cards: {
+        id: string;
+        history_lot_id: string;
+        stage: number;
+        sealer_lot_code: string | null;
+      }[];
+    }>("select production_board_snapshot()")
+  ).cards;
+  assert.equal(
+    fruitCards.find((card) => card.history_lot_id === lotId && card.stage === 1)
+      ?.sealer_lot_code,
+    receivedCode,
+  );
+
   const preparation = columns.find((column) => column.stage === 2)!;
   const waiting = columns.find((column) => column.stage === 3)!;
   const production = columns.find((column) => column.stage === 4)!;
+  const frozen = columns.find((column) => column.stage === 5)!;
   await db.query("select move_production_board_card($1,$2,$3,$4,4,null)", [
     randomUUID(),
     lotId,
@@ -170,9 +183,15 @@ test("iniciar produção gera o lote DDDS do datador e o quadro devolve o carimb
   ]);
   const prepCard = (
     await value<{
-      cards: { id: string; history_lot_id: string; stage: number }[];
+      cards: {
+        id: string;
+        history_lot_id: string;
+        stage: number;
+        sealer_lot_code: string | null;
+      }[];
     }>("select production_board_snapshot()")
   ).cards.find((card) => card.history_lot_id === lotId && card.stage === 2)!;
+  assert.equal(prepCard.sealer_lot_code, receivedCode);
   const photoId = randomUUID();
   const completionId = randomUUID();
   await db.query(
@@ -189,9 +208,15 @@ test("iniciar produção gera o lote DDDS do datador e o quadro devolve o carimb
   ]);
   const waitCard = (
     await value<{
-      cards: { id: string; history_lot_id: string; stage: number }[];
+      cards: {
+        id: string;
+        history_lot_id: string;
+        stage: number;
+        sealer_lot_code: string | null;
+      }[];
     }>("select production_board_snapshot()")
   ).cards.find((card) => card.history_lot_id === lotId && card.stage === 3)!;
+  assert.equal(waitCard.sealer_lot_code, receivedCode);
 
   const firstRequest = randomUUID();
   const firstStamp = await value<{
@@ -199,30 +224,24 @@ test("iniciar produção gera o lote DDDS do datador e o quadro devolve o carimb
     manufactured_on: string;
     expires_on: string;
     product_name: string;
+    lot: string;
   }>("select move_production_board_card($1,$2,$3,$4,2,null)", [
     firstRequest,
     waitCard.id,
     waiting.id,
     production.id,
   ]);
-  await db.exec("reset role");
-  const day = Number(
-    await value<number>("select private.sealer_day_of_year($1::date)", [today]),
-  );
-  await db.query("select set_config('request.jwt.claim.sub',$1,false)", [
-    admin,
-  ]);
-  await db.exec("set role authenticated");
   assert.equal(firstStamp.manufactured_on, today);
   assert.equal(firstStamp.expires_on, addMonths(today, 12));
-  assert.equal(firstStamp.sealer_lot_code, formatSealerLotCode(day, 1));
+  assert.equal(firstStamp.sealer_lot_code, receivedCode);
+  assert.equal(firstStamp.lot, "L 0001");
   assert.deepEqual(
     sealerStampLines({
       manufacturedOn: firstStamp.manufactured_on,
       expiresOn: firstStamp.expires_on,
       lotCode: firstStamp.sealer_lot_code,
     })[2],
-    `L ${formatSealerLotCode(day, 1)}`,
+    "L 0001",
   );
   const replay = await value<{ sealer_lot_code: string }>(
     "select move_production_board_card($1,$2,$3,$4,2,null)",
@@ -251,17 +270,47 @@ test("iniciar produção gera o lote DDDS do datador e o quadro devolve o carimb
     "select move_production_board_card($1,$2,$3,$4,2,null)",
     [randomUUID(), waitAgain.id, waiting.id, production.id],
   );
-  assert.equal(secondStamp.sealer_lot_code, formatSealerLotCode(day, 2));
+  assert.equal(secondStamp.sealer_lot_code, formatSealerLotCode(2));
   assert.notEqual(secondStamp.sealer_lot_code, firstStamp.sealer_lot_code);
+
+  const productionCards = (
+    await value<{
+      cards: { id: string; stage: number; sealer_lot_code: string | null }[];
+    }>("select production_board_snapshot()")
+  ).cards.filter((card) => card.stage === 4);
+  const firstRun = productionCards.find(
+    (card) => card.sealer_lot_code === firstStamp.sealer_lot_code,
+  )!;
+  await db.query("select move_production_board_card($1,$2,$3,$4,null,$5)", [
+    randomUUID(),
+    firstRun.id,
+    production.id,
+    frozen.id,
+    JSON.stringify({
+      variant_id: pulpVariant,
+      location_id: location,
+      quantity_mode: "packages",
+      quantity: 10,
+    }),
+  ]);
+  const frozenLot = (
+    await db.query<{
+      sealer_lot_code: string;
+      manufactured_on: string;
+      expires_on: string;
+    }>(
+      "select sealer_lot_code, manufactured_on::text, expires_on::text from lots where production_run_id=(select id from production_runs where sealer_lot_code=$1)",
+      [firstStamp.sealer_lot_code],
+    )
+  ).rows[0];
+  assert.equal(frozenLot.sealer_lot_code, firstStamp.sealer_lot_code);
+  assert.equal(frozenLot.manufactured_on, today);
+  assert.equal(frozenLot.expires_on, addMonths(today, 12));
 
   const codes = (
     await db.query<{ sealer_lot_code: string }>(
-      "select sealer_lot_code from production_runs where manufactured_on=$1 order by sealer_lot_code",
-      [today],
+      "select sealer_lot_code from production_runs order by sealer_lot_code",
     )
   ).rows.map((row) => row.sealer_lot_code);
-  assert.deepEqual(codes, [
-    formatSealerLotCode(day, 1),
-    formatSealerLotCode(day, 2),
-  ]);
+  assert.deepEqual(codes, [formatSealerLotCode(1), formatSealerLotCode(2)]);
 });

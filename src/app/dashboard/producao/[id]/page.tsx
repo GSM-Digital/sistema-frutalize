@@ -2,6 +2,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getAccess } from "@/lib/auth";
 import { dateTime, money, quantity, shortDate } from "@/lib/inventory/format";
+import {
+  displayLotCode,
+  productionRunLabel,
+} from "@/lib/inventory/lot-display";
 import { sealerStampText } from "@/lib/inventory/sealer-stamp";
 import { isUuid } from "@/lib/inventory/validation";
 import { productionStatusLabel } from "@/lib/production/status";
@@ -50,7 +54,7 @@ export default async function ProductionDetailPage({
     <>
       <PageHeading
         eyebrow="Dashboard administrativo · Produção"
-        title={`Ordem ${run.code}`}
+        title={productionRunLabel(run)}
         description="Acompanhe custos, insumos e lote de saída e opere esta ordem na visualização do dashboard."
       >
         <Link className="btn btn-secondary" href="/dashboard/producao">
@@ -81,7 +85,7 @@ export default async function ProductionDetailPage({
           </div>
           <div>
             <dt className="muted text-sm">Lote produzido</dt>
-            <dd>{run.output_lot_code ?? "—"}</dd>
+            <dd>{displayLotCode(run.sealer_lot_code) ?? "—"}</dd>
           </div>
           {run.sealer_lot_code && run.manufactured_on && run.expires_on && (
             <div>
@@ -141,7 +145,10 @@ export default async function ProductionDetailPage({
                       {input.product_name}
                       {input.is_default ? "" : ` · ${input.variant_name}`}
                     </td>
-                    <td>{input.source_lot_code}</td>
+                    <td>
+                      {displayLotCode(input.source_sealer_lot_code) ??
+                        input.product_name}
+                    </td>
                     <td>{quantity(input.quantity, input.unit)}</td>
                     <td>{money(input.input_cost)}</td>
                   </tr>

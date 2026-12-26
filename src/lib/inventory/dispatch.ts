@@ -1,9 +1,11 @@
+import { displayLotCode } from "./lot-display";
 import type { Unit } from "./types";
 
 export type DispatchLotOption = {
   id: string;
   variantId: string;
   code: string;
+  sealerLotCode?: string | null;
   quantity: number;
   unit: Unit;
   expiresOn: string | null;
@@ -42,7 +44,10 @@ export function allocateDispatchLots(
     const rightExpiry = right.expiresOn ?? "9999-12-31";
     if (leftExpiry !== rightExpiry)
       return leftExpiry.localeCompare(rightExpiry);
-    return left.code.localeCompare(right.code, "pt-BR");
+    return (left.sealerLotCode ?? left.code).localeCompare(
+      right.sealerLotCode ?? right.code,
+      "pt-BR",
+    );
   });
   const allocations: DispatchAllocation[] = [];
   let remaining = quantity;
@@ -52,7 +57,7 @@ export function allocateDispatchLots(
     const take = Math.min(lot.quantity, remaining);
     allocations.push({
       lotId: lot.id,
-      code: lot.code,
+      code: displayLotCode(lot.sealerLotCode, lot.code) ?? lot.code,
       quantity: take,
       expiresOn: lot.expiresOn,
     });

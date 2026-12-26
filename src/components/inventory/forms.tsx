@@ -13,6 +13,7 @@ import {
   saveCatalog,
 } from "@/app/dashboard/inventory-actions";
 import { money, quantityInWords } from "@/lib/inventory/format";
+import { isGeneratedCatalogSku } from "@/lib/inventory/lot-display";
 import {
   applyMask,
   formatCnpj,
@@ -537,14 +538,22 @@ export function CatalogForm({
                     ))}
                 </Field>
               )}
-              <Field
-                label="SKU"
-                name="sku"
-                required
-                maxLength={40}
-                value={v("sku", skuSuggestion)}
-                hint="Sugestão editável. Use letras, números, ponto, traço ou sublinhado."
-              />
+              {isGeneratedCatalogSku(v("sku", skuSuggestion)) ? (
+                <input
+                  type="hidden"
+                  name="sku"
+                  value={v("sku", skuSuggestion)}
+                />
+              ) : (
+                <Field
+                  label="SKU"
+                  name="sku"
+                  required
+                  maxLength={40}
+                  value={v("sku", skuSuggestion)}
+                  hint="Sugestão editável. Use letras, números, ponto, traço ou sublinhado."
+                />
+              )}
               <Field
                 label="Peso de uma unidade (kg)"
                 name="unit_weight_kg"

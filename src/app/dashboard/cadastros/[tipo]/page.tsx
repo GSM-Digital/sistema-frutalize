@@ -23,6 +23,7 @@ import {
 } from "@/lib/inventory/shelf-life";
 import type { CatalogRecord, SearchParams } from "@/lib/inventory/types";
 import { CatalogForm } from "@/components/inventory/forms";
+import { visibleCatalogSku } from "@/lib/inventory/lot-display";
 import { productionBoardArea } from "@/lib/navigation";
 import {
   DataNotice,
@@ -306,8 +307,14 @@ export default async function CatalogPage({
                   <tr key={row.id}>
                     <td className="font-semibold">
                       {row.name}
-                      {typeof row.sku === "string" && (
-                        <span className="table-sub font-mono">{row.sku}</span>
+                      {visibleCatalogSku(
+                        typeof row.sku === "string" ? row.sku : null,
+                      ) && (
+                        <span className="table-sub font-mono">
+                          {visibleCatalogSku(
+                            typeof row.sku === "string" ? row.sku : null,
+                          )}
+                        </span>
                       )}
                     </td>
                     <td>

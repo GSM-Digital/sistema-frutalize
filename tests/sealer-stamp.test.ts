@@ -2,11 +2,14 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import {
-  businessDayOfYear,
-  dayOfYear,
+  displayLotCode,
+  isGeneratedCatalogSku,
+  lotDisplayName,
+  productionRunLabel,
+  visibleCatalogSku,
+} from "../src/lib/inventory/lot-display";
+import {
   formatSealerLotCode,
-  isLeapYear,
-  nextSealerSequence,
   parseSealerStamp,
   sealerConfirmLabel,
   sealerConfirmRemaining,
@@ -23,56 +26,33 @@ import {
 const source = (path: string) =>
   readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
-test("o datador da seladora Cetro formata FAB, VAL e L no padrão mecânico", () => {
+test("o datador da seladora Cetro formata FAB, VAL e L no lote sequencial", () => {
   assert.deepEqual(
     sealerStampLines({
       manufacturedOn: "2026-12-26",
       expiresOn: "2027-12-26",
-      lotCode: "3601",
+      lotCode: "0001",
     }),
-    ["FAB 26 12 26", "VAL 26 12 27", "L 3601"],
+    ["FAB 26 12 26", "VAL 26 12 27", "L 0001"],
   );
   assert.equal(
     sealerStampText({
       manufacturedOn: "2026-12-26",
       expiresOn: "2027-12-26",
-      lotCode: "3601",
+      lotCode: "0001",
     }),
-    "FAB 26 12 26\nVAL 26 12 27\nL 3601",
+    "FAB 26 12 26\nVAL 26 12 27\nL 0001",
   );
   assert.equal(suggestedSealerExpiry("2026-12-26", 12), "2027-12-26");
   assert.equal(suggestedSealerExpiry("2026-12-26", null), "2027-12-26");
 });
 
-test("o dia do ano em America/Sao_Paulo cobre virada, zeros, bissexto e dezembro", () => {
-  assert.equal(dayOfYear("2026-01-15"), 15);
-  assert.equal(formatSealerLotCode(15, 1), "0151");
-  assert.equal(dayOfYear("2026-12-26"), 360);
-  assert.equal(formatSealerLotCode(360, 1), "3601");
-  assert.equal(dayOfYear("2026-01-01"), 1);
-  assert.equal(formatSealerLotCode(1, 1), "0011");
-  assert.equal(dayOfYear("2025-12-31"), 365);
-  assert.equal(formatSealerLotCode(365, 1), "3651");
-  assert.equal(isLeapYear(2024), true);
-  assert.equal(dayOfYear("2024-12-31"), 366);
-  assert.equal(formatSealerLotCode(366, 1), "3661");
-  assert.equal(dayOfYear("2024-02-29"), 60);
-  assert.equal(businessDayOfYear(new Date("2026-01-01T02:00:00.000Z")), 365);
-  assert.equal(businessDayOfYear(new Date("2026-01-01T03:00:00.000Z")), 1);
-});
-
-test("o sequencial do dia incrementa sem repetir código e segue depois do 9º lote", () => {
-  assert.equal(nextSealerSequence([], 360), 1);
-  assert.equal(nextSealerSequence(["3601"], 360), 2);
-  assert.equal(nextSealerSequence(["3601", "3602", "0151"], 360), 3);
-  assert.equal(
-    nextSealerSequence(
-      ["3601", "3602", "3603", "3604", "3605", "3606", "3607", "3608", "3609"],
-      360,
-    ),
-    10,
-  );
-  assert.equal(formatSealerLotCode(360, 10), "36010");
+test("o lote sequencial usa no mínimo quatro dígitos e não reinicia", () => {
+  assert.equal(formatSealerLotCode(1), "0001");
+  assert.equal(formatSealerLotCode(2), "0002");
+  assert.equal(formatSealerLotCode(10), "0010");
+  assert.equal(formatSealerLotCode(9999), "9999");
+  assert.equal(formatSealerLotCode(10000), "10000");
 });
 
 test("o popup do datador segura o Seguir por 10 segundos e só então libera o fechamento", () => {
@@ -118,21 +98,21 @@ test("a esteira lê o carimbo persistido no card de produção e no lote pronto"
   const stamp = parseSealerStamp({
     manufactured_on: "2026-12-26",
     expires_on: "2027-12-26",
-    sealer_lot_code: "3601",
+    sealer_lot_code: "0001",
     product_name: "Manga",
-    fruit_lot_code: "PREP-1",
+    fruit_lot_code: "0001",
   });
-  assert.equal(stamp?.lotCode, "3601");
+  assert.equal(stamp?.lotCode, "0001");
   assert.equal(stamp?.sequenceOverflow, false);
   assert.equal(
     stampFromCard({
       product_name: "Manga",
       code: "PRD-1",
-      sealer_lot_code: "3601",
+      sealer_lot_code: "0001",
       manufactured_on: "2026-12-26",
       expires_on: "2027-12-26",
     })?.lotCode,
-    "3601",
+    "0001",
   );
   assert.equal(
     stampFromCard({
@@ -151,14 +131,13 @@ test("a esteira lê o carimbo persistido no card de produção e no lote pronto"
     sealerTraceFromValues({
       manufactured_on: "2026-12-26",
       expires_on: "2027-12-26",
-      sealer_lot_code: "3603",
+      sealer_lot_code: "0003",
       code: "PRD-20261226-15",
     }),
     {
       manufacturedOn: "2026-12-26",
       expiresOn: "2027-12-26",
-      lotCode: "3603",
-      productionCode: "PRD-20261226-15",
+      lotCode: "0003",
     },
   );
   assert.equal(
@@ -180,16 +159,60 @@ test("a esteira lê o carimbo persistido no card de produção e no lote pronto"
   const overflow = parseSealerStamp({
     manufactured_on: "2026-12-26",
     expires_on: "2027-12-26",
-    sealer_lot_code: "36010",
+    sealer_lot_code: "10000",
     product_name: "Manga",
   });
   assert.equal(overflow?.sequenceOverflow, true);
 
   const migration = source(
-    "supabase/migrations/20261226210000_sealer_lot_stamp.sql",
+    "supabase/migrations/20261226223000_unified_sealer_lot_sequence.sql",
   );
+  assert.match(migration, /private\.sealer_lot_sequence/);
   assert.match(migration, /assign_production_sealer_stamp/);
-  assert.match(migration, /America\/Sao_Paulo/);
-  assert.match(migration, /sealer-lot:/);
+  assert.match(migration, /lpad\(p_sequence::text, 4, '0'\)/);
+  assert.match(migration, /length\(p_sequence::text\) >= 4/);
   assert.match(migration, /sealer_lot_code/);
+});
+
+test("a interface mostra o nome do produto e L 0001 sem códigos ITEM, PRD ou FRU", () => {
+  assert.equal(displayLotCode("0001"), "L 0001");
+  assert.equal(lotDisplayName("Fruta Goiaba", "0001"), "Fruta Goiaba · L 0001");
+  assert.equal(
+    productionRunLabel({
+      sealer_lot_code: "0002",
+      output_product_name: "Polpa Goiaba",
+    }),
+    "Polpa Goiaba · L 0002",
+  );
+  assert.equal(isGeneratedCatalogSku("FRU-0108E453"), true);
+  assert.equal(isGeneratedCatalogSku("ITEM-B957C0CB66C2"), true);
+  assert.equal(visibleCatalogSku("FRU-0108E453"), null);
+  assert.equal(visibleCatalogSku("POLPA-100"), "POLPA-100");
+
+  const files = [
+    "src/components/inventory/stock-board.tsx",
+    "src/components/inventory/lots-table.tsx",
+    "src/components/inventory/sealer-stamp-dialog.tsx",
+    "src/app/dashboard/lotes/[id]/page.tsx",
+    "src/app/dashboard/producao/page.tsx",
+    "src/app/dashboard/producao/[id]/page.tsx",
+    "src/components/inventory/dispatch-form.tsx",
+    "src/app/dashboard/cadastros/[tipo]/page.tsx",
+  ];
+  for (const file of files) {
+    const text = source(file);
+    assert.doesNotMatch(text, /Lote interno/);
+    assert.doesNotMatch(text, /\{card\.code\}/);
+    assert.doesNotMatch(text, /\{lot\.code\}/);
+    assert.doesNotMatch(text, /\{run\.code\}/);
+    assert.doesNotMatch(text, /Ordem \$\{run\.code\}/);
+  }
+  assert.match(
+    source("src/components/inventory/stock-board.tsx"),
+    /displayLotCode\(card\.sealer_lot_code\)/,
+  );
+  assert.match(
+    source("src/components/inventory/lots-table.tsx"),
+    /displayLotCode\(lot\.sealer_lot_code\)/,
+  );
 });

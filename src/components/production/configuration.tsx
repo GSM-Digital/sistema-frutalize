@@ -120,7 +120,7 @@ function CatalogSelects({
               data.products.find((product) => product.id === item.product_id)
                 ?.name
             }{" "}
-            · {item.name} · {item.sku}
+            · {item.name}
           </option>
         ))}
       </Select>

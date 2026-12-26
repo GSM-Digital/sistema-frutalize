@@ -12,6 +12,7 @@ import type {
   PreparationSnapshot,
   PreparationWorker,
 } from "@/lib/preparation/types";
+import { displayLotCode } from "@/lib/inventory/lot-display";
 
 function minutes(seconds: number) {
   const value = Math.max(0, Math.floor(seconds));
@@ -369,7 +370,9 @@ export function PreparationTerminal({
                           {unitLabel(entry.unit, entry.quantity)} ·{" "}
                           {entry.locationName}
                         </span>
-                        <small>{entry.code}</small>
+                        {displayLotCode(entry.sealerLotCode) && (
+                          <small>{displayLotCode(entry.sealerLotCode)}</small>
+                        )}
                         {!ready && <em>Guia ainda não aprovado</em>}
                       </button>
                     );
@@ -419,7 +422,11 @@ export function PreparationTerminal({
                         {unitLabel(item.inputUnit, item.inputQuantity)} · Em
                         andamento
                       </span>
-                      <small>{item.code}</small>
+                      {displayLotCode(item.sourceSealerLotCode) && (
+                        <small>
+                          {displayLotCode(item.sourceSealerLotCode)}
+                        </small>
+                      )}
                     </button>
                   ))}
                 </div>
@@ -506,7 +513,11 @@ export function PreparationTerminal({
                           }{" "}
                           pessoa(s)
                         </span>
-                        <small>{item.code}</small>
+                        {displayLotCode(item.sourceSealerLotCode) && (
+                          <small>
+                            {displayLotCode(item.sourceSealerLotCode)}
+                          </small>
+                        )}
                       </button>
                     ))
                   ) : (
@@ -537,7 +548,9 @@ export function PreparationTerminal({
               <button className="prep-back" onClick={() => setSelectedId(null)}>
                 ← Fila
               </button>
-              <span>{batch.code}</span>
+              <span>
+                {displayLotCode(batch.sourceSealerLotCode) ?? batch.productName}
+              </span>
             </div>
             <h2>{batch.productName}</h2>
             <div className="prep-clock-label">

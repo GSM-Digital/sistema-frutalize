@@ -74,9 +74,13 @@ export type TerminalRun = {
   procedure: Procedure | null;
   profile: MachineProfile | null;
   qualitySpec: QualitySpec | null;
+  sealer_lot_code?: string | null;
+  manufactured_on?: string | null;
+  expires_on?: string | null;
   inputs: {
     lot_id: string;
     code: string;
+    sealer_lot_code?: string | null;
     product_name: string;
     quantity: number;
     unit: string;
@@ -111,6 +115,7 @@ export type TerminalSnapshot = {
   lots: {
     id: string;
     code: string;
+    sealer_lot_code?: string | null;
     product_name: string;
     product_id?: string;
     prepared?: boolean;

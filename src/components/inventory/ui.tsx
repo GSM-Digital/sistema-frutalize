@@ -6,6 +6,7 @@ import type {
 } from "@/lib/inventory/types";
 import { movementKinds } from "@/lib/inventory/types";
 import { dateTime, quantity } from "@/lib/inventory/format";
+import { displayLotCode } from "@/lib/inventory/lot-display";
 
 export function PageHeading({
   title,
@@ -131,7 +132,11 @@ export function MovementsTable({
             {!m.is_default && (
               <span className="table-sub">{m.variant_name}</span>
             )}
-            <span className="movement-mobile-code">{m.lot_code}</span>
+            {displayLotCode(m.sealer_lot_code) && (
+              <span className="movement-mobile-code">
+                {displayLotCode(m.sealer_lot_code)}
+              </span>
+            )}
             <p className="movement-mobile-reason">{m.reason}</p>
             <dl className="movement-mobile-meta">
               <div>
@@ -188,7 +193,7 @@ export function MovementsTable({
                   </Link>
                   <span className="table-sub">
                     {!m.is_default && `${m.variant_name} · `}
-                    {m.lot_code}
+                    {displayLotCode(m.sealer_lot_code) ?? m.product_name}
                   </span>
                 </td>
                 <td className="whitespace-nowrap tabular-nums">

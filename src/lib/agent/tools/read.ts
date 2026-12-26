@@ -1,4 +1,5 @@
 import { formatCnpj } from "@/lib/formatters";
+import { displayLotCode, visibleCatalogSku } from "@/lib/inventory/lot-display";
 import { AGENT_MAX_ROWS } from "../config";
 import { toolError, type AgentContext, type ToolResult } from "../context";
 
@@ -20,11 +21,12 @@ export function likeTerm(term: string) {
 }
 
 const lotColumns =
-  "id,code,product_name,variant_name,is_default,location_name,supplier_name,quantity,unit,remaining_weight_kg,unit_cost,expires_on,origin";
+  "id,code,sealer_lot_code,product_name,variant_name,is_default,location_name,supplier_name,quantity,unit,remaining_weight_kg,unit_cost,expires_on,origin";
 
 type LotRow = {
   id: string;
   code: string;
+  sealer_lot_code: string | null;
   product_name: string;
   variant_name: string;
   is_default: boolean;
@@ -41,7 +43,7 @@ type LotRow = {
 function compactLot(row: LotRow) {
   return {
     lote_id: row.id,
-    lote: row.code,
+    lote: displayLotCode(row.sealer_lot_code) ?? row.product_name,
     produto: row.is_default
       ? row.product_name
       : `${row.product_name} ${row.variant_name}`,
@@ -136,6 +138,7 @@ type SnapshotBatch = {
   status: string;
   productName: string;
   sourceCode: string;
+  sourceSealerLotCode?: string | null;
   inputQuantity: number;
   inputUnit: string;
   processedQuantity: number | null;
@@ -154,7 +157,7 @@ export async function consultarStatusProducaoPreparo(
       ? ctx.supabase
           .from("inventory_production_runs")
           .select(
-            "id,code,status,started_at,completed_at,input_summary,output_product_name,output_quantity,output_unit",
+            "id,code,sealer_lot_code,status,started_at,completed_at,input_summary,output_product_name,output_quantity,output_unit",
           )
           .order("started_at", { ascending: false })
           .limit(AGENT_MAX_ROWS)
@@ -167,10 +170,11 @@ export async function consultarStatusProducaoPreparo(
     .slice(0, AGENT_MAX_ROWS)
     .map((batch) => ({
       preparo_id: batch.id,
-      codigo: batch.code,
+      codigo: displayLotCode(batch.sourceSealerLotCode) ?? batch.productName,
       status: batch.status,
       fruta: batch.productName,
-      lote_origem: batch.sourceCode,
+      lote_origem:
+        displayLotCode(batch.sourceSealerLotCode) ?? batch.productName,
       entrada: `${batch.inputQuantity} ${batch.inputUnit}`,
       preparado: batch.processedQuantity,
       baldes: batch.bucketCount,
@@ -183,7 +187,30 @@ export async function consultarStatusProducaoPreparo(
     ok: true as const,
     data: {
       preparos: batches,
-      ordens_producao: runs.error ? [] : (runs.data ?? []),
+      ordens_producao: runs.error
+        ? []
+        : (
+            (runs.data ?? []) as {
+              id: string;
+              sealer_lot_code?: string | null;
+              status: string;
+              started_at: string;
+              completed_at: string | null;
+              input_summary: string;
+              output_product_name: string | null;
+              output_quantity: number | null;
+              output_unit: string | null;
+            }[]
+          ).map((run) => ({
+            ordem_id: run.id,
+            lote: displayLotCode(run.sealer_lot_code),
+            produto: run.output_product_name ?? run.input_summary,
+            status: run.status,
+            inicio: run.started_at,
+            conclusao: run.completed_at,
+            quantidade: run.output_quantity,
+            unidade: run.output_unit,
+          })),
       observacao:
         ctx.member.role === "admin"
           ? undefined
@@ -269,7 +296,7 @@ export async function buscarFornecedoresECatalogo(
           ? row.product_name
           : `${row.product_name} ${row.name}`,
         categoria: row.category_name,
-        sku: row.sku,
+        sku: visibleCatalogSku(row.sku),
         exige_validade: row.requires_expiry,
       })),
       locais: locations.data ?? [],

@@ -13,6 +13,7 @@ import {
   parseLotColumnFilters,
   type LotColumnFilters,
 } from "@/lib/inventory/lot-filters";
+import { displayLotCode, visibleCatalogSku } from "@/lib/inventory/lot-display";
 import type { InventoryLot, SearchParams } from "@/lib/inventory/types";
 
 function LotBadge({ lot, today }: { lot: InventoryLot; today: string }) {
@@ -205,8 +206,11 @@ export function LotsTable({
           <ul>
             {selected.map((lot) => (
               <li key={lot.id}>
-                {lot.product_name} · {lot.code} ·{" "}
-                {quantity(lot.quantity, lot.unit)}
+                {lot.product_name}
+                {displayLotCode(lot.sealer_lot_code)
+                  ? ` · ${displayLotCode(lot.sealer_lot_code)}`
+                  : ""}{" "}
+                · {quantity(lot.quantity, lot.unit)}
               </li>
             ))}
           </ul>
@@ -269,7 +273,7 @@ export function LotsTable({
                       checked={selectedIds.includes(lot.id)}
                       onChange={() => toggle(lot.id)}
                       disabled={busy || lot.quantity <= 0}
-                      aria-label={`Selecionar lote ${lot.code}`}
+                      aria-label={`Selecionar lote ${displayLotCode(lot.sealer_lot_code) ?? lot.product_name}`}
                     />
                   </label>
                 )}
@@ -284,17 +288,24 @@ export function LotsTable({
                     <span className="lot-mobile-title">{lot.product_name}</span>
                     {!lot.is_default && (
                       <span className="table-sub">
-                        {lot.variant_name} · {lot.sku}
+                        {lot.variant_name}
+                        {visibleCatalogSku(lot.sku)
+                          ? ` · ${visibleCatalogSku(lot.sku)}`
+                          : ""}
                       </span>
                     )}
-                    <span className="table-sub font-mono">{lot.code}</span>
+                    {displayLotCode(lot.sealer_lot_code) && (
+                      <span className="table-sub font-mono">
+                        {displayLotCode(lot.sealer_lot_code)}
+                      </span>
+                    )}
                   </span>
                   <span className="lot-mobile-chevron" aria-hidden="true" />
                 </button>
                 <Link
                   className="lot-mobile-action"
                   href={`/dashboard/lotes/${lot.id}`}
-                  aria-label={`Consultar lote ${lot.code}`}
+                  aria-label={`Consultar lote ${displayLotCode(lot.sealer_lot_code) ?? lot.product_name}`}
                 >
                   Abrir
                 </Link>
@@ -414,7 +425,7 @@ export function LotsTable({
                       checked={selectedIds.includes(lot.id)}
                       onChange={() => toggle(lot.id)}
                       disabled={busy || lot.quantity <= 0}
-                      aria-label={`Selecionar lote ${lot.code}`}
+                      aria-label={`Selecionar lote ${displayLotCode(lot.sealer_lot_code) ?? lot.product_name}`}
                     />
                   </td>
                 )}
@@ -427,10 +438,17 @@ export function LotsTable({
                   </Link>
                   {!lot.is_default && (
                     <span className="table-sub">
-                      {lot.variant_name} · {lot.sku}
+                      {lot.variant_name}
+                      {visibleCatalogSku(lot.sku)
+                        ? ` · ${visibleCatalogSku(lot.sku)}`
+                        : ""}
                     </span>
                   )}
-                  <span className="table-sub font-mono">{lot.code}</span>
+                  {displayLotCode(lot.sealer_lot_code) && (
+                    <span className="table-sub font-mono">
+                      {displayLotCode(lot.sealer_lot_code)}
+                    </span>
+                  )}
                 </td>
                 <td>{lot.location_name}</td>
                 <td className="tabular-nums whitespace-nowrap font-semibold">
@@ -446,7 +464,7 @@ export function LotsTable({
                   <Link
                     className="text-link whitespace-nowrap"
                     href={`/dashboard/lotes/${lot.id}`}
-                    aria-label={`Consultar lote ${lot.code}`}
+                    aria-label={`Consultar lote ${displayLotCode(lot.sealer_lot_code) ?? lot.product_name}`}
                   >
                     Abrir
                   </Link>

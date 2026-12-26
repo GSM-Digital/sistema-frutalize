@@ -7,6 +7,7 @@ import {
   updatePreparationGuide,
 } from "@/app/terminal/preparo/actions";
 import type { PreparationSnapshot } from "@/lib/preparation/types";
+import { displayLotCode } from "@/lib/inventory/lot-display";
 
 export function PreparationAdministration({
   initial,
@@ -290,7 +291,10 @@ export function PreparationAdministration({
                 key={batch.id}
               >
                 <strong>
-                  {batch.code} · {batch.productName}
+                  {batch.productName}
+                  {displayLotCode(batch.sourceSealerLotCode)
+                    ? ` · ${displayLotCode(batch.sourceSealerLotCode)}`
+                    : ""}
                 </strong>
                 <p className="muted mt-1">
                   {batch.status === "active"

@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { Json } from "@/lib/inventory/types";
 import type { TerminalSnapshot } from "@/lib/production/ui-types";
 import { quantity } from "@/lib/inventory/format";
+import { displayLotCode } from "@/lib/inventory/lot-display";
 
 export function OrderConfiguration({
   snapshot,
@@ -155,7 +156,10 @@ export function OrderConfiguration({
                     <option value="">Selecione</option>
                     {snapshot.lots.map((lot) => (
                       <option key={lot.id} value={lot.id}>
-                        {lot.code} · {lot.product_name}
+                        {lot.product_name}
+                        {displayLotCode(lot.sealer_lot_code)
+                          ? ` · ${displayLotCode(lot.sealer_lot_code)}`
+                          : ""}
                         {lot.prepared ? " · Preparado" : ""} ·{" "}
                         {quantity(Number(lot.quantity), lot.unit)}
                       </option>

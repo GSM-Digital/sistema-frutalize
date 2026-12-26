@@ -62,6 +62,7 @@ const previewLots: InventoryLot[] = [
     initial_quantity: 12,
     expires_on: "2026-12-10",
     code: "GOI-01",
+    sealer_lot_code: "0001",
     sku: "GOIABA",
   }),
   previewLot({
@@ -74,6 +75,7 @@ const previewLots: InventoryLot[] = [
     initial_quantity: 12,
     expires_on: "2027-01-05",
     code: "GOI-02",
+    sealer_lot_code: "0002",
     sku: "GOIABA",
   }),
   previewLot({
@@ -86,6 +88,7 @@ const previewLots: InventoryLot[] = [
     initial_quantity: 6,
     expires_on: "2027-04-01",
     code: "MAN-01",
+    sealer_lot_code: "0003",
     sku: "MANGA",
   }),
   previewLot({
@@ -98,6 +101,7 @@ const previewLots: InventoryLot[] = [
     initial_quantity: 9,
     expires_on: "2026-12-28",
     code: "ACE-01",
+    sealer_lot_code: "0004",
     sku: "ACEROLA",
   }),
   previewLot({
@@ -112,6 +116,7 @@ const previewLots: InventoryLot[] = [
     expiry_source: "not_applicable",
     unit: "un",
     code: "EMB-01",
+    sealer_lot_code: "0005",
     sku: "EMB1KG",
   }),
   previewLot({
@@ -124,6 +129,7 @@ const previewLots: InventoryLot[] = [
     initial_quantity: 10,
     expires_on: "2027-02-15",
     code: "CAJ-01",
+    sealer_lot_code: "0006",
     sku: "CAJU",
   }),
 ];

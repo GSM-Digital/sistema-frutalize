@@ -37,9 +37,10 @@ import { addDays } from "@/lib/inventory/validation";
 import { productionBoardArea } from "@/lib/navigation";
 import { ProductInputsFields } from "./product-inputs-fields";
 import { PaymentAccountFields } from "./payment-account-fields";
-import type {
-  FinancialAccountOption,
-  PaymentMethodOption,
+import {
+  defaultAccountForMethod,
+  type FinancialAccountOption,
+  type PaymentMethodOption,
 } from "@/lib/finance/accounts";
 import {
   externalDestinations,
@@ -759,7 +760,6 @@ type ReceiptDraft = {
   paid: boolean;
   paid_on: string;
   payment_method: string;
-  account_id: string;
   due_on: string;
   payment_notes: string;
   inspection_notes: string;
@@ -782,7 +782,6 @@ function blankReceiptItem(key: string, today = ""): ReceiptDraft {
     paid: true,
     paid_on: today,
     payment_method: "",
-    account_id: "",
     due_on: "",
     payment_notes: "",
     inspection_notes: "",
@@ -1028,7 +1027,16 @@ export function ReceiptForm({
         Number.isInteger(quantity)) &&
       validReceiptMoney(item.total_cost, true) &&
       (item.paid
-        ? Boolean(item.paid_on) && item.paid_on <= today
+        ? Boolean(item.paid_on) &&
+          item.paid_on <= today &&
+          Boolean(item.payment_method.trim()) &&
+          Boolean(
+            defaultAccountForMethod(
+              item.payment_method,
+              paymentMethods,
+              accounts,
+            ),
+          )
         : Boolean(item.due_on)) &&
       item.payment_method.trim().length <= 80 &&
       item.payment_notes.trim().length <= 240 &&
@@ -1622,24 +1630,13 @@ export function ReceiptForm({
                                     methods={paymentMethods}
                                     accounts={accounts}
                                     method={item.payment_method}
-                                    accountId={item.account_id}
                                     methodFieldId={`${item.key}-payment-method`}
-                                    accountFieldId={`${item.key}-account`}
-                                    accountLabel="Conta / banco do pagamento"
-                                    onMethodChange={(method, accountId) => {
+                                    onMethodChange={(method) =>
                                       changeItem(
                                         index,
                                         "payment_method",
                                         method,
-                                      );
-                                      changeItem(
-                                        index,
-                                        "account_id",
-                                        accountId,
-                                      );
-                                    }}
-                                    onAccountChange={(accountId) =>
-                                      changeItem(index, "account_id", accountId)
+                                      )
                                     }
                                   />
                                 </div>
@@ -1718,88 +1715,6 @@ export function ReceiptForm({
                               </div>
                             )}
                           </div>
-                          <details className="receipt-more">
-                            <summary>
-                              <span>Mais informações do item</span>
-                              <small>Opcional</small>
-                            </summary>
-                            <div className="form-grid receipt-more-grid">
-                              <div className="field">
-                                <label htmlFor={`${item.key}-weight`}>
-                                  Peso líquido total (kg)
-                                </label>
-                                <input
-                                  id={`${item.key}-weight`}
-                                  inputMode="decimal"
-                                  value={item.net_weight_kg}
-                                  onChange={(event) =>
-                                    changeItem(
-                                      index,
-                                      "net_weight_kg",
-                                      event.target.value,
-                                    )
-                                  }
-                                />
-                                <p>
-                                  Ao comprar por unidade, informe o peso real se
-                                  houver pesagem.
-                                </p>
-                              </div>
-                              <div className="field">
-                                <label htmlFor={`${item.key}-supplier-lot`}>
-                                  Lote do fornecedor
-                                </label>
-                                <input
-                                  id={`${item.key}-supplier-lot`}
-                                  maxLength={80}
-                                  value={item.supplier_lot}
-                                  onChange={(event) =>
-                                    changeItem(
-                                      index,
-                                      "supplier_lot",
-                                      event.target.value,
-                                    )
-                                  }
-                                />
-                              </div>
-                              <div className="field">
-                                <label htmlFor={`${item.key}-code`}>
-                                  Lote interno
-                                </label>
-                                <input
-                                  id={`${item.key}-code`}
-                                  maxLength={80}
-                                  value={item.code}
-                                  onChange={(event) =>
-                                    changeItem(
-                                      index,
-                                      "code",
-                                      event.target.value,
-                                    )
-                                  }
-                                />
-                                <p>Em branco, o sistema gera o código.</p>
-                              </div>
-                              <div className="field">
-                                <label htmlFor={`${item.key}-manufactured`}>
-                                  Data de fabricação
-                                </label>
-                                <input
-                                  id={`${item.key}-manufactured`}
-                                  type="date"
-                                  max={today}
-                                  value={item.manufactured_on}
-                                  onChange={(event) =>
-                                    changeItem(
-                                      index,
-                                      "manufactured_on",
-                                      event.target.value,
-                                    )
-                                  }
-                                />
-                              </div>
-                            </div>
-                          </details>
                           <div className="field receipt-notes">
                             <ReceiptPhoto
                               key={operationId}

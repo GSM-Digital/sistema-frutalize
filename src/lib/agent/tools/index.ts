@@ -139,7 +139,7 @@ export function buildAgentTools(
     }),
     criar_lancamento_financeiro: tool({
       description:
-        "Registra um lançamento no Financeiro. kind payable = saída, receivable = entrada. Se paid=true, também dá baixa na conta ativa padrão. Só chame quando entrada/saída, valor, descrição, categoria e pago/a pagar com vencimento estiverem claros. Grava direto, sem cartão de confirmação.",
+        "Registra um lançamento no Financeiro. kind payable = saída, receivable = entrada. Se paid=true, também dá baixa na conta vinculada à forma de pagamento. Só chame quando entrada/saída, valor, descrição, categoria e pago/a pagar com vencimento estiverem claros. Grava direto, sem cartão de confirmação.",
       inputSchema: financeEntrySchema,
       execute: (input) => criarLancamentoFinanceiro(ctx, input),
     }),

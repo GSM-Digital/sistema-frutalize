@@ -188,7 +188,7 @@ test("contas e métodos de pagamento entram nas baixas financeiras", async (t) =
           paid: true,
           paid_on: today,
           payment_method: "Pix",
-          account_id: bankId,
+          account_id: cashId,
         },
       ],
     }),
@@ -242,4 +242,72 @@ test("contas e métodos de pagamento entram nas baixas financeiras", async (t) =
     ),
     cashId,
   );
+
+  await user(admin);
+  await assert.rejects(
+    () =>
+      scalar("select receive_delivery($1,$2)", [
+        randomUUID(),
+        JSON.stringify({
+          supplier_id: supplier,
+          reference: "NF-SEM-CONTA",
+          received_at: new Date(Date.now() - 3600000).toISOString(),
+          items: [
+            {
+              variant_id: variant,
+              location_id: location,
+              quantity: 1,
+              unit: "kg",
+              total_cost: 10,
+              expires_on: tomorrow,
+              expiry_source: "supplier",
+              inspection_notes: "Pix ainda sem conta vinculada",
+              paid: true,
+              paid_on: today,
+              payment_method: "Boleto",
+            },
+          ],
+        }),
+      ]),
+    /não tem conta padrão/,
+  );
+
+  const receiptWithoutOptionalDetails = await scalar<string>(
+    "select receive_delivery($1,$2)",
+    [
+      randomUUID(),
+      JSON.stringify({
+        supplier_id: supplier,
+        reference: "NF-SEM-DETALHES",
+        received_at: new Date(Date.now() - 3600000).toISOString(),
+        items: [
+          {
+            variant_id: variant,
+            location_id: location,
+            quantity: 1,
+            unit: "kg",
+            total_cost: 12,
+            expires_on: tomorrow,
+            expiry_source: "supplier",
+            inspection_notes: "Recebimento sem campos opcionais",
+            paid: false,
+            due_on: tomorrow,
+          },
+        ],
+      }),
+    ],
+  );
+  assert.ok(receiptWithoutOptionalDetails);
+  await db.exec("reset role");
+  const generatedLot = await db.query<{
+    code: string;
+    supplier_lot: string;
+    manufactured_on: string | null;
+  }>(
+    "select code, supplier_lot, manufactured_on from lots where receipt_id=$1",
+    [receiptWithoutOptionalDetails],
+  );
+  assert.match(generatedLot.rows[0].code, /-/);
+  assert.equal(generatedLot.rows[0].supplier_lot, "");
+  assert.equal(generatedLot.rows[0].manufactured_on, null);
 });

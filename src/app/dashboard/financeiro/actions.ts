@@ -10,7 +10,12 @@ import {
 } from "@/lib/inventory/validation";
 import type { Json } from "@/lib/inventory/types";
 import {
-  defaultFinanceAccountId,
+  paymentMethodAccountError,
+  type FinancialAccountOption,
+  type PaymentMethodOption,
+} from "@/lib/finance/accounts";
+import {
+  asText,
   snapshotRows,
   type FinanceSnapshot,
 } from "@/lib/finance/statement";
@@ -87,20 +92,43 @@ async function command(
   return data as { id?: string } | null;
 }
 
-async function ensureAccount(
-  supabase: Awaited<ReturnType<typeof requireFinanceAccess>>["supabase"],
+function paymentCatalog(snapshot: FinanceSnapshot) {
+  const methods: PaymentMethodOption[] = snapshotRows(
+    snapshot,
+    "payment_methods",
+  ).map((row) => ({
+    id: asText(row.id),
+    name: asText(row.name),
+    kind: asText(row.kind),
+    default_account_id:
+      typeof row.default_account_id === "string"
+        ? row.default_account_id
+        : null,
+    notes: asText(row.notes),
+    active: row.active !== false,
+  }));
+  const accounts: FinancialAccountOption[] = snapshotRows(
+    snapshot,
+    "accounts",
+  ).map((row) => ({
+    id: asText(row.id),
+    name: asText(row.name),
+    kind: asText(row.kind),
+    institution: asText(row.institution),
+    pix_key: asText(row.pix_key),
+    notes: asText(row.notes),
+    active: row.active !== false,
+  }));
+  return { methods, accounts };
+}
+
+function requirePaymentMethodAccount(
   snapshot: FinanceSnapshot,
-  commandId: string,
+  paymentMethod: string,
 ) {
-  const existing = defaultFinanceAccountId(snapshot);
-  if (existing) return existing;
-  const created = await command(supabase, commandId, "account_create", {
-    name: "Caixa",
-    kind: "cash",
-  });
-  const id = created?.id ? String(created.id) : "";
-  if (!id) throw new ValidationError("Não foi possível abrir a conta Caixa.");
-  return id;
+  const { methods, accounts } = paymentCatalog(snapshot);
+  const error = paymentMethodAccountError(paymentMethod, methods, accounts);
+  if (error) throw new ValidationError(error);
 }
 
 function refreshFinance() {
@@ -136,21 +164,12 @@ export async function settleFinanceEntry(
         "A data do pagamento não pode estar no futuro.",
       );
     const snapshot = await financeSnapshot(access.supabase);
-    const requestedAccount = String(form.get("account_id") ?? "").trim();
-    const accountId = requestedAccount
-      ? requestedAccount
-      : await ensureAccount(
-          access.supabase,
-          snapshot,
-          String(form.get("account_command_id") ?? ""),
-        );
-    if (!isUuid(accountId))
-      throw new ValidationError("Selecione a conta ou o banco da baixa.");
     const paymentMethod = String(form.get("payment_method") ?? "").trim();
     if (paymentMethod.length > 80)
       throw new ValidationError(
         "Forma de pagamento: informe até 80 caracteres.",
       );
+    requirePaymentMethodAccount(snapshot, paymentMethod);
     const titleId = String(form.get("title_id") ?? "");
     const orderId = String(form.get("order_id") ?? "");
     let settleTitleId = titleId;
@@ -218,10 +237,9 @@ export async function settleFinanceEntry(
       "settle",
       {
         title_id: settleTitleId,
-        account_id: accountId,
         amount,
         paid_on: paidOn,
-        ...(paymentMethod ? { payment_method: paymentMethod } : {}),
+        payment_method: paymentMethod,
       },
     );
     refreshFinance();
@@ -283,31 +301,21 @@ export async function createFinanceEntry(
         throw new ValidationError(
           "A data do pagamento não pode estar no futuro.",
         );
-      const requestedAccount = String(form.get("account_id") ?? "").trim();
-      const accountId = requestedAccount
-        ? requestedAccount
-        : await ensureAccount(
-            access.supabase,
-            snapshot,
-            String(form.get("account_command_id") ?? ""),
-          );
-      if (!isUuid(accountId))
-        throw new ValidationError("Selecione a conta ou o banco da baixa.");
       const paymentMethod = String(form.get("payment_method") ?? "").trim();
       if (paymentMethod.length > 80)
         throw new ValidationError(
           "Forma de pagamento: informe até 80 caracteres.",
         );
+      requirePaymentMethodAccount(snapshot, paymentMethod);
       await command(
         access.supabase,
         String(form.get("settle_command_id") ?? ""),
         "settle",
         {
           title_id: titleId,
-          account_id: accountId,
           amount,
           paid_on: competenceOn,
-          ...(paymentMethod ? { payment_method: paymentMethod } : {}),
+          payment_method: paymentMethod,
         },
       );
     }

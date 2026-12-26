@@ -22,7 +22,13 @@ export const financeEntrySchema = z.object({
   payment_method: z.string().trim().max(80).optional(),
   payment_notes: z.string().trim().max(240).optional(),
   invoice_reference: z.string().trim().max(80).optional(),
-  account_id: z.string().uuid().optional(),
+  account_id: z
+    .string()
+    .uuid()
+    .optional()
+    .describe(
+      "Ignorado. A conta vem da forma de pagamento cadastrada em Contas e pagamentos.",
+    ),
   attachment_ids: z.array(z.string().uuid()).max(5).optional(),
 });
 
@@ -42,7 +48,13 @@ export const financeCorrectSchema = z.object({
   payment_method: z.string().trim().max(80).optional(),
   payment_notes: z.string().trim().max(240).optional(),
   invoice_reference: z.string().trim().max(80).optional(),
-  account_id: z.string().uuid().optional(),
+  account_id: z
+    .string()
+    .uuid()
+    .optional()
+    .describe(
+      "Ignorado. A conta vem da forma de pagamento cadastrada em Contas e pagamentos.",
+    ),
   void: z.boolean().optional(),
 });
 

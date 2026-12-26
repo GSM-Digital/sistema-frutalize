@@ -31,6 +31,14 @@ test("a Esteira de produção mantém as cinco colunas fixas na ordem e nos tít
   assert.doesNotMatch(board, /Editar título/);
   assert.doesNotMatch(board, /Mover para a esquerda/);
   assert.doesNotMatch(board, /Mover para a direita/);
+  assert.doesNotMatch(board, /Mover para/);
+  assert.doesNotMatch(board, /moveSelect/);
+  assert.doesNotMatch(styles, /moveSelect/);
+  assert.match(board, /Enviar para preparação/);
+  assert.match(board, /Concluir preparo/);
+  assert.match(board, /Iniciar produção/);
+  assert.match(board, /Registrar polpa pronta/);
+  assert.match(board, /Histórico/);
   assert.doesNotMatch(board, /Opções da coluna/);
   assert.doesNotMatch(board, /Excluir coluna/);
   assert.doesNotMatch(board, /saveProductionColumn/);

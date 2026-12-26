@@ -2232,12 +2232,6 @@ tbody tr:hover {
   color: light-dark(#35672d, var(--dark-accent));
   border: 1px solid light-dark(#d4e5ca, var(--dark-line));
 }
-.receipt-more summary small {
-  flex-shrink: 0;
-  color: light-dark(#7d8879, var(--dark-muted));
-  font-size: 0.62rem;
-  font-weight: 500;
-}
 .receipt-items {
   display: grid;
   gap: 1rem;
@@ -2531,32 +2525,6 @@ tbody tr:hover {
 .receipt-notes {
   grid-column: 1 / -1;
   margin-top: 1rem;
-}
-.receipt-more {
-  margin-top: 1rem;
-  border: 1px solid light-dark(#e0e7dd, var(--dark-line));
-  border-radius: 0.7rem;
-  background: var(--surface);
-}
-.receipt-more summary {
-  display: flex;
-  min-height: 46px;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  cursor: pointer;
-  list-style: none;
-  padding: 0.75rem 0.9rem;
-  color: light-dark(#365d3d, var(--dark-accent));
-  font-size: 0.75rem;
-  font-weight: 600;
-}
-.receipt-more summary::-webkit-details-marker {
-  display: none;
-}
-.receipt-more-grid {
-  border-top: 1px solid light-dark(#e8ede6, var(--dark-line));
-  padding: 1rem;
 }
 .receipt-actions {
   display: flex;
@@ -3005,12 +2973,6 @@ tbody tr:hover {
   }
   .receipt-picker-choices button {
     min-height: 96px;
-  }
-  .receipt-more {
-    margin-top: 0.85rem;
-  }
-  .receipt-more-grid {
-    padding: 0.85rem;
   }
   .receipt-notes {
     margin-top: 0.85rem;

@@ -46,6 +46,7 @@ test("delivery input accepts an optional invoice photo separated from item photo
         total_cost: "10,00",
         inspection_photo_ids: [photo],
         inspection_notes: "Conferência realizada",
+        payment_method: "Pix",
       },
     ]),
   );

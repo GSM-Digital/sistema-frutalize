@@ -10,7 +10,6 @@ import {
 } from "@/app/dashboard/financeiro/actions";
 import { PaymentAccountFields } from "@/components/inventory/payment-account-fields";
 import {
-  defaultAccountForMethod,
   type FinancialAccountOption,
   type PaymentMethodOption,
 } from "@/lib/finance/accounts";
@@ -131,9 +130,7 @@ export function FinanceBoard({
   const [paidNow, setPaidNow] = useState(true);
   const [entryKind, setEntryKind] = useState<"entrada" | "saida">("saida");
   const [settleMethod, setSettleMethod] = useState("");
-  const [settleAccountId, setSettleAccountId] = useState("");
   const [createMethod, setCreateMethod] = useState("");
-  const [createAccountId, setCreateAccountId] = useState("");
   const paymentMethods = useMemo<PaymentMethodOption[]>(
     () =>
       snapshotRows(finance, "payment_methods").map((row) => ({
@@ -333,9 +330,6 @@ export function FinanceBoard({
                 setPaidNow(true);
                 setEntryKind("saida");
                 setCreateMethod("");
-                setCreateAccountId(
-                  defaultAccountForMethod("", paymentMethods, accounts),
-                );
                 setCreating(true);
                 createDialog.current?.showModal();
               }}
@@ -508,13 +502,6 @@ export function FinanceBoard({
                           setState({});
                           setSettleEntry(entry);
                           setSettleMethod(entry.paymentMethod);
-                          setSettleAccountId(
-                            defaultAccountForMethod(
-                              entry.paymentMethod,
-                              paymentMethods,
-                              accounts,
-                            ),
-                          );
                           settleDialog.current?.showModal();
                         }}
                       >
@@ -605,13 +592,6 @@ export function FinanceBoard({
                                 setState({});
                                 setSettleEntry(entry);
                                 setSettleMethod(entry.paymentMethod);
-                                setSettleAccountId(
-                                  defaultAccountForMethod(
-                                    entry.paymentMethod,
-                                    paymentMethods,
-                                    accounts,
-                                  ),
-                                );
                                 settleDialog.current?.showModal();
                               }}
                             >
@@ -697,24 +677,12 @@ export function FinanceBoard({
               />
             </label>
             <input type="hidden" name="payment_method" value={settleMethod} />
-            <input type="hidden" name="account_id" value={settleAccountId} />
             <PaymentAccountFields
               methods={paymentMethods}
               accounts={accounts}
               method={settleMethod}
-              accountId={settleAccountId}
               methodFieldId="finance-settle-method"
-              accountFieldId="finance-settle-account"
-              accountLabel={
-                settleEntry.kind === "in"
-                  ? "Conta / banco do recebimento"
-                  : "Conta / banco do pagamento"
-              }
-              onMethodChange={(method, accountId) => {
-                setSettleMethod(method);
-                setSettleAccountId(accountId);
-              }}
-              onAccountChange={setSettleAccountId}
+              onMethodChange={setSettleMethod}
             />
             {state.error && (
               <p className="text-sm text-danger" role="alert">
@@ -822,23 +790,12 @@ export function FinanceBoard({
                   name="payment_method"
                   value={createMethod}
                 />
-                <input
-                  type="hidden"
-                  name="account_id"
-                  value={createAccountId}
-                />
                 <PaymentAccountFields
                   methods={paymentMethods}
                   accounts={accounts}
                   method={createMethod}
-                  accountId={createAccountId}
                   methodFieldId="finance-create-method"
-                  accountFieldId="finance-create-account"
-                  onMethodChange={(method, accountId) => {
-                    setCreateMethod(method);
-                    setCreateAccountId(accountId);
-                  }}
-                  onAccountChange={setCreateAccountId}
+                  onMethodChange={setCreateMethod}
                 />
               </>
             )}

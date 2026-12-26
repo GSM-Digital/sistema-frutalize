@@ -2331,6 +2331,30 @@ test("operations: migration replay, atomic business rules and authorization", as
   await t.test(
     "recebimento lança despesa paga ou conta em aberto sem duplicar o request_id",
     async () => {
+      await user(admin);
+      const financeAccounts = (await snapshot("finance")).accounts;
+      const linkedAccount =
+        (financeAccounts[0]?.id as string | undefined) ??
+        (
+          await command("finance", "account_create", {
+            name: "Caixa operações",
+            kind: "cash",
+          })
+        ).id;
+      const pixId = await scalar<string>(
+        "select id from payment_methods where name='Pix'",
+      );
+      await scalar("select save_catalog($1,$2,$3,'Cadastro sintético')", [
+        "payment_methods",
+        pixId,
+        JSON.stringify({
+          name: "Pix",
+          kind: "pix",
+          default_account_id: linkedAccount,
+          notes: "",
+          active: true,
+        }),
+      ]);
       const finance = await snapshot("finance");
       const autoTitle = finance.titles.find(
         (row) => row.receipt_id === receiptId || row.source_id === receiptId,
@@ -2428,7 +2452,22 @@ test("operations: migration replay, atomic business rules and authorization", as
   await t.test(
     "financial origin deduplication, partial payments, reconciliation and reversals",
     async () => {
+      await user(admin);
       account = (await snapshot("finance")).accounts[0].id as string;
+      const cashMethodId = await scalar<string>(
+        "select id from payment_methods where name='Dinheiro'",
+      );
+      await scalar("select save_catalog($1,$2,$3,'Cadastro sintético')", [
+        "payment_methods",
+        cashMethodId,
+        JSON.stringify({
+          name: "Dinheiro",
+          kind: "cash",
+          default_account_id: account,
+          notes: "",
+          active: true,
+        }),
+      ]);
       await assert.rejects(
         command("finance", "title_create", {
           kind: "payable",
@@ -2465,6 +2504,7 @@ test("operations: migration replay, atomic business rules and authorization", as
       const settlement = await command("finance", "settle", {
         title_id: title,
         account_id: account,
+        payment_method: "Dinheiro",
         amount: 40,
         paid_on: today,
       });
@@ -2473,6 +2513,7 @@ test("operations: migration replay, atomic business rules and authorization", as
         command("finance", "settle", {
           title_id: title,
           account_id: account,
+          payment_method: "Dinheiro",
           amount: 61,
           paid_on: today,
         }),
@@ -2493,6 +2534,7 @@ test("operations: migration replay, atomic business rules and authorization", as
         command("finance", "settle", {
           title_id: title,
           account_id: account,
+          payment_method: "Dinheiro",
           amount: "0.001",
           paid_on: today,
         }),

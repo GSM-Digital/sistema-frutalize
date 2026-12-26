@@ -9,6 +9,7 @@ import {
   type FinanceActionState,
 } from "@/app/dashboard/financeiro/actions";
 import { PaymentAccountFields } from "@/components/inventory/payment-account-fields";
+import { financeAccountBalanceGridClass } from "@/lib/finance/account-balance-layout";
 import {
   type FinancialAccountOption,
   type PaymentMethodOption,
@@ -354,7 +355,7 @@ export function FinanceBoard({
 
       {accountBalances.length > 1 && (
         <section
-          className="finance-indicators finance-account-balances"
+          className={financeAccountBalanceGridClass(accountBalances.length)}
           aria-label="Saldo por conta"
         >
           {accountBalances.map((row) => (

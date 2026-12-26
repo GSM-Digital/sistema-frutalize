@@ -4674,6 +4674,18 @@ tbody tr:hover {
   gap: var(--item-gap);
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
+.finance-account-balances.is-cols-1 {
+  grid-template-columns: minmax(0, 1fr);
+}
+.finance-account-balances.is-cols-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.finance-account-balances.is-cols-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.finance-account-balances.is-cols-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
 .finance-indicator {
   display: grid;
   gap: 0.35rem;
@@ -5219,6 +5231,14 @@ tbody tr:hover {
   .finance-indicators {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+  .finance-account-balances.is-cols-1 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .finance-account-balances.is-cols-2,
+  .finance-account-balances.is-cols-3,
+  .finance-account-balances.is-cols-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
   .finance-report-body {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -5248,7 +5268,11 @@ tbody tr:hover {
   .finance-statement {
     scroll-margin-top: calc(4.5rem + env(safe-area-inset-top));
   }
-  .finance-account-balances {
+  .finance-account-balances,
+  .finance-account-balances.is-cols-1,
+  .finance-account-balances.is-cols-2,
+  .finance-account-balances.is-cols-3,
+  .finance-account-balances.is-cols-4 {
     grid-template-columns: minmax(0, 1fr);
   }
   .receipt-payment-choices {

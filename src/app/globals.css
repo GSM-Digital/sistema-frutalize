@@ -5004,8 +5004,7 @@ tbody tr:hover {
   font-weight: 650;
 }
 .finance-cost-grid label,
-.finance-price-form label,
-.finance-price-field {
+.finance-price-form label {
   display: grid;
   gap: 0.3rem;
   min-width: 0;
@@ -5013,8 +5012,7 @@ tbody tr:hover {
   font-weight: 600;
 }
 .finance-cost-grid input,
-.finance-price-form input,
-.finance-price-value {
+.finance-price-form input {
   min-height: 40px;
   width: 100%;
   padding: 0.45rem 0.6rem;
@@ -5057,16 +5055,10 @@ tbody tr:hover {
 }
 .finance-price-form {
   display: grid;
-  grid-template-columns: minmax(5.75rem, 7.25rem) minmax(7.5rem, 1fr) auto;
+  grid-template-columns: 7.25rem 7.25rem auto;
   align-items: end;
+  justify-content: start;
   gap: 0.55rem 0.75rem;
-}
-.finance-price-value {
-  display: flex;
-  align-items: center;
-  background: light-dark(#f4f7f2, var(--dark-raised));
-  font-variant-numeric: tabular-nums;
-  font-weight: 650;
 }
 .finance-price-status {
   align-self: center;

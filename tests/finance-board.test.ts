@@ -1,0 +1,76 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+
+const source = (path: string) =>
+  readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+
+test("os filtros do financeiro começam recolhidos atrás do botão Filtros", () => {
+  const board = source("src/components/finance/finance-board.tsx");
+  const css = source("src/app/globals.css");
+
+  assert.match(board, /useState\(false\)/);
+  assert.match(board, /aria-expanded=\{filtersOpen\}/);
+  assert.match(board, /aria-controls="finance-filter-panel"/);
+  assert.match(board, />\s*Filtros\s*</);
+  assert.match(board, /hidden=\{!filtersOpen\}/);
+  assert.match(
+    board,
+    /placeholder="Descrição, fornecedor, cliente, produto ou nota…"/,
+  );
+  assert.match(css, /\.finance-filter-panel\[hidden\]/);
+});
+
+test("os indicadores do financeiro ficam em duas colunas no mobile", () => {
+  const css = source("src/app/globals.css");
+  assert.match(
+    css,
+    /@media \(max-width: 767px\) \{[\s\S]*\.finance-indicators \{[\s\S]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/,
+  );
+  assert.doesNotMatch(
+    css,
+    /@media \(max-width: 767px\) \{[\s\S]*\.finance-indicators,\s*\.receipt-payment-choices \{\s*grid-template-columns: minmax\(0, 1fr\);/,
+  );
+});
+
+test("no mobile o clique no card financeiro rola até o extrato", () => {
+  const board = source("src/components/finance/finance-board.tsx");
+  assert.match(
+    board,
+    /scrollIntoView\(\{\s*behavior: "smooth",\s*block: "start"/,
+  );
+  assert.match(board, /max-width: 767px/);
+  assert.match(board, /id="finance-extrato"/);
+  assert.match(board, /scroll=\{false\}/);
+  assert.match(board, /scrollStatementOnMobile/);
+});
+
+test("custo e precificação fica entre os saldos das contas e o assistente", () => {
+  const board = source("src/components/finance/finance-board.tsx");
+  const accounts = board.indexOf('aria-label="Saldo por conta"');
+  const pricing = board.indexOf("<FinancePricing");
+  const assistant = board.indexOf("<FinanceAssistant");
+  assert.ok(accounts > 0 && pricing > accounts && assistant > pricing);
+});
+
+test("os cards de contas e bancos ficam em uma coluna no mobile", () => {
+  const board = source("src/components/finance/finance-board.tsx");
+  const css = source("src/app/globals.css");
+  assert.match(board, /finance-account-balances/);
+  assert.match(
+    css,
+    /@media \(max-width: 767px\) \{[\s\S]*\.finance-account-balances \{\s*grid-template-columns: minmax\(0, 1fr\);/,
+  );
+});
+
+test("o gráfico de entradas e saídas começa oculto e usa o ícone de olho", () => {
+  const chart = source("src/components/finance/finance-chart.tsx");
+  assert.match(chart, /useState\(false\)/);
+  assert.match(chart, /aria-expanded=\{open\}/);
+  assert.match(chart, /aria-controls="finance-chart-panel"/);
+  assert.match(chart, /Mostrar gráfico de entradas e saídas/);
+  assert.match(chart, /Ocultar gráfico de entradas e saídas/);
+  assert.match(chart, /name=\{open \? "eyeOff" : "eye"\}/);
+  assert.match(chart, /hidden=\{!open\}/);
+  assert.match(chart, /Composição por categoria/);
+});

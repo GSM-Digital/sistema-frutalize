@@ -4701,6 +4701,7 @@ tbody tr:hover {
   color: var(--muted);
   font-size: 0.75rem;
   line-height: 1.45;
+  overflow-wrap: anywhere;
 }
 .finance-indicator-receitas {
   border-color: light-dark(#b7d7b0, var(--dark-line));
@@ -4729,11 +4730,58 @@ tbody tr:hover {
 .finance-indicator.is-active {
   box-shadow: 0 0 0 2px currentColor;
 }
-.finance-filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  padding: 0 var(--panel-inset) var(--panel-inset);
+.finance-statement {
+  scroll-margin-top: calc(4.75rem + env(safe-area-inset-top));
+}
+.finance-filter-shell {
+  display: grid;
+  gap: 0.75rem;
+  padding: var(--panel-inset) var(--panel-inset) 0;
+}
+.finance-filter-toggle {
+  justify-self: start;
+  max-width: 100%;
+}
+.finance-filter-toggle.is-active {
+  border-color: light-dark(#8fbf86, var(--dark-accent));
+  background: light-dark(#edf5e8, var(--dark-selected));
+  color: light-dark(#1b5d32, var(--dark-accent));
+}
+.finance-filter-period {
+  color: var(--muted);
+  font-weight: 550;
+}
+.finance-filter-toggle.is-active .finance-filter-period {
+  color: inherit;
+}
+.finance-filter-dot {
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 999px;
+  background: currentColor;
+}
+.finance-filter-chevron {
+  width: 8px;
+  height: 8px;
+  flex: 0 0 8px;
+  transform: rotate(45deg) translateY(-1px);
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transition: transform 0.2s ease;
+}
+.finance-filter-toggle.is-open .finance-filter-chevron {
+  transform: rotate(225deg) translateY(-1px);
+}
+.finance-filter-panel {
+  display: grid;
+  gap: 0.75rem;
+}
+.finance-filter-panel[hidden] {
+  display: none;
+}
+.finance-filter-panel .filter-bar {
+  padding: 0;
+  border-bottom: 0;
 }
 .finance-indicator-saldo {
   border-color: light-dark(#b7d7b0, var(--dark-line));
@@ -4761,7 +4809,7 @@ tbody tr:hover {
   gap: 0.5rem;
 }
 .finance-period {
-  padding: var(--panel-inset) var(--panel-inset) 0;
+  padding: 0;
 }
 .finance-export {
   position: relative;
@@ -4802,13 +4850,43 @@ tbody tr:hover {
 .finance-report {
   display: grid;
   gap: var(--item-gap);
-  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
   padding: var(--panel-inset);
   border-bottom: 1px solid var(--line);
 }
+.finance-report-heading {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.finance-report-heading h3,
 .finance-report-block h3 {
-  margin: 0 0 0.75rem;
+  margin: 0;
   font-size: 0.85rem;
+}
+.finance-report-toggle {
+  display: grid;
+  width: 2.5rem;
+  height: 2.5rem;
+  place-items: center;
+  border: 0;
+  border-radius: 0.5rem;
+  background: transparent;
+  color: var(--muted);
+}
+.finance-report-toggle:hover {
+  color: var(--brand);
+  background: light-dark(#f0f5ed, var(--dark-raised));
+}
+.finance-report-body {
+  display: grid;
+  gap: var(--item-gap);
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+}
+.finance-report-body[hidden] {
+  display: none;
+}
+.finance-report.is-open .finance-report-block h3 {
+  margin-bottom: 0.75rem;
 }
 .finance-bars {
   display: flex;
@@ -5141,12 +5219,38 @@ tbody tr:hover {
   .finance-indicators {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .finance-report {
+  .finance-report-body {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 @media (max-width: 767px) {
-  .finance-indicators,
+  .finance-indicators {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.6rem;
+  }
+  .finance-indicator {
+    min-height: 0;
+    gap: 0.2rem;
+    padding: 0.75rem;
+    border-radius: 0.85rem;
+  }
+  .finance-indicator span {
+    font-size: 0.68rem;
+    line-height: 1.3;
+  }
+  .finance-indicator strong {
+    font-size: 1.05rem;
+  }
+  .finance-indicator small {
+    font-size: 0.64rem;
+    line-height: 1.35;
+  }
+  .finance-statement {
+    scroll-margin-top: calc(4.5rem + env(safe-area-inset-top));
+  }
+  .finance-account-balances {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .receipt-payment-choices {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -5164,9 +5268,16 @@ tbody tr:hover {
   .no-print,
   .skip-link,
   .finance-period,
+  .finance-filter-shell,
   .filter-bar,
   .pagination {
     display: none !important;
+  }
+  .finance-report-toggle {
+    display: none !important;
+  }
+  .finance-report-body[hidden] {
+    display: grid !important;
   }
   .app-shell,
   .app-content {

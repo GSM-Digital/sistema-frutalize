@@ -66,6 +66,13 @@ test("no mobile a faixa da Esteira sai da margem da página sem alterar o restan
   );
 });
 
+test("o histórico da esteira mostra a unidade da movimentação, não a do lote aberto", () => {
+  const page = source("src/app/dashboard/lotes/[id]/page.tsx");
+
+  assert.match(page, /quantity\(event\.quantity, event\.unit \?\? lot\.unit\)/);
+  assert.doesNotMatch(page, /quantity\(event\.quantity, lot\.unit\)/);
+});
+
 test("o quadro ignora títulos, ordem e colunas extras gravados no banco", () => {
   const snapshot: StockBoardData = {
     server_time: 1,

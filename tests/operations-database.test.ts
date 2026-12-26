@@ -701,11 +701,28 @@ test("operations: migration replay, atomic business rules and authorization", as
       type PipelineEvent = (typeof history)[number] & {
         from_column_title: string | null;
         to_column_title: string | null;
+        quantity: number | null;
+        unit: string | null;
       };
       const pipelineHistory = (id: string) =>
         scalar<PipelineEvent[]>("select production_board_history($1)", [id]);
       const timeline = await pipelineHistory(finished);
       assert.equal(timeline.length, 6);
+      assert.equal(
+        timeline.find((event) => event.from_stage === 1 && event.to_stage === 2)
+          ?.unit,
+        "un",
+      );
+      assert.equal(
+        timeline.find((event) => event.from_stage === 2 && event.to_stage === 3)
+          ?.unit,
+        "un",
+      );
+      assert.equal(
+        timeline.find((event) => event.from_stage === 3 && event.to_stage === 4)
+          ?.unit,
+        "kg",
+      );
       assert.equal(timeline[2].from_column_title, "Em conferência");
       assert.equal(timeline[3].to_column_title, "Conferência");
       assert.equal(timeline[3].actor_name, "Aprovador Teste");
@@ -1289,6 +1306,7 @@ test("operations: migration replay, atomic business rules and authorization", as
         from_stage: number | null;
         to_stage: number | null;
         quantity: number | null;
+        unit: string | null;
         output_lot_id: string | null;
       };
       const historyOf = (id: string) =>
@@ -1307,6 +1325,25 @@ test("operations: migration replay, atomic business rules and authorization", as
           .filter((event) => event.from_stage === 3 && event.to_stage === 4)
           .map((event) => Number(event.quantity)),
         [3],
+      );
+      assert.equal(
+        historyA.find((event) => event.from_stage === 1 && event.to_stage === 2)
+          ?.unit,
+        "un",
+      );
+      assert.equal(
+        historyA.find((event) => event.from_stage === 2 && event.to_stage === 3)
+          ?.unit,
+        "un",
+      );
+      assert.equal(
+        historyA.find((event) => event.from_stage === 3 && event.to_stage === 4)
+          ?.unit,
+        "kg",
+      );
+      assert.equal(
+        await scalar<string>("select unit from lots where id=$1", [pulpA]),
+        "pct",
       );
       assert.equal(
         historyA.some((event) => event.output_lot_id === pulpB),
@@ -1370,6 +1407,154 @@ test("operations: migration replay, atomic business rules and authorization", as
         fruitHistoryAfterExit.some((event) => event.to_stage === null),
         true,
       );
+      await db.exec("reset role");
+      await db.query(
+        "update staff_members set onboarding_completed_at = null where user_id = $1",
+        [admin],
+      );
+      await user(admin);
+    },
+  );
+
+  await t.test(
+    "histórico da polpa pronta mantém kg nas etapas anteriores ao produto acabado",
+    async () => {
+      await db.exec("reset role");
+      await db.query(
+        "update staff_members set onboarding_completed_at = now() where user_id = $1",
+        [admin],
+      );
+      await user(admin);
+      const pulpCategory = await scalar(
+        "select id from categories where name='Polpas prontas'",
+      );
+      const pulpProduct = await save("products", {
+        name: "Polpa histórico unidade",
+        category_id: pulpCategory,
+        requires_expiry: true,
+        has_variants: true,
+      });
+      const pulpVariant = await save("variants", {
+        name: "Pacote 100 g",
+        product_id: pulpProduct,
+        sku: "PULP-HIST-UNIT",
+        unit_weight_kg: 0.1,
+      });
+      const receipt = await scalar<string>("select receive_delivery($1,$2)", [
+        randomUUID(),
+        JSON.stringify({
+          supplier_id: supplier,
+          reference: "NF-HIST-KG",
+          received_at: new Date(Date.now() - 60000).toISOString(),
+          items: [
+            {
+              variant_id: variant,
+              location_id: location,
+              quantity: 50,
+              unit: "kg",
+              total_cost: 100,
+              expires_on: tomorrow,
+              expiry_source: "internal",
+              inspection_notes: "Cinquenta quilos para o histórico da esteira",
+            },
+          ],
+        }),
+      ]);
+      const fruitLot = await scalar<string>(
+        "select id from lots where receipt_id=$1",
+        [receipt],
+      );
+      const columns = (
+        await scalar<{ columns: { id: string; stage: number }[] }>(
+          "select production_board_snapshot()",
+        )
+      ).columns;
+      const fruitStock = columns.find((column) => column.stage === 1)!;
+      const preparation = columns.find((column) => column.stage === 2)!;
+      const waiting = columns.find((column) => column.stage === 3)!;
+      const production = columns.find((column) => column.stage === 4)!;
+      const freezer = columns.find((column) => column.stage === 5)!;
+      const cardsOf = async (lotId: string) =>
+        (
+          await scalar<{
+            cards: {
+              id: string;
+              history_lot_id: string;
+              stage: number;
+              quantity: number;
+              unit: string;
+            }[];
+          }>("select production_board_snapshot()")
+        ).cards.filter((card) => card.history_lot_id === lotId);
+      await db.query("select move_production_board_card($1,$2,$3,$4,50,null)", [
+        randomUUID(),
+        fruitLot,
+        fruitStock.id,
+        preparation.id,
+      ]);
+      const prepCard = (await cardsOf(fruitLot)).find(
+        (card) => card.stage === 2,
+      )!;
+      const prepRequest = randomUUID();
+      await db.query("select move_production_board_card($1,$2,$3,$4,null,$5)", [
+        prepRequest,
+        prepCard.id,
+        preparation.id,
+        waiting.id,
+        JSON.stringify(await completionOutput(prepRequest, 30)),
+      ]);
+      const waitingCard = (await cardsOf(fruitLot)).find(
+        (card) => card.stage === 3,
+      )!;
+      assert.equal(Number(waitingCard.quantity), 30);
+      assert.equal(waitingCard.unit, "kg");
+      await db.query("select move_production_board_card($1,$2,$3,$4,30,null)", [
+        randomUUID(),
+        waitingCard.id,
+        waiting.id,
+        production.id,
+      ]);
+      const run = (await cardsOf(fruitLot)).find((card) => card.stage === 4)!;
+      await db.query("select move_production_board_card($1,$2,$3,$4,null,$5)", [
+        randomUUID(),
+        run.id,
+        production.id,
+        freezer.id,
+        JSON.stringify({
+          variant_id: pulpVariant,
+          location_id: location,
+          quantity_mode: "packages",
+          quantity: 30,
+        }),
+      ]);
+      const pulpLot = await scalar<string>(
+        "select id from lots where production_run_id=$1",
+        [run.id],
+      );
+      assert.equal(
+        await scalar<string>("select unit from lots where id=$1", [pulpLot]),
+        "pct",
+      );
+      type HistoryEvent = {
+        from_stage: number | null;
+        to_stage: number | null;
+        quantity: number | null;
+        unit: string | null;
+      };
+      const history = await scalar<HistoryEvent[]>(
+        "select production_board_history($1)",
+        [pulpLot],
+      );
+      const moved = (from: number, to: number) =>
+        history.find(
+          (event) => event.from_stage === from && event.to_stage === to,
+        );
+      assert.equal(Number(moved(1, 2)?.quantity), 50);
+      assert.equal(moved(1, 2)?.unit, "kg");
+      assert.equal(Number(moved(2, 3)?.quantity), 50);
+      assert.equal(moved(2, 3)?.unit, "kg");
+      assert.equal(Number(moved(3, 4)?.quantity), 30);
+      assert.equal(moved(3, 4)?.unit, "kg");
       await db.exec("reset role");
       await db.query(
         "update staff_members set onboarding_completed_at = null where user_id = $1",

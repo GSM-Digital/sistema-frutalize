@@ -1682,11 +1682,6 @@ export function ReceiptForm({
                                   </div>
                                 </div>
                               )}
-                              <p>
-                                O valor deste item entra no Financeiro ao
-                                registrar o recebimento, já pago ou como conta
-                                em aberto.
-                              </p>
                             </div>
                             {selected?.requires_expiry && (
                               <div className="field">

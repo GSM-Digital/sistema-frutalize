@@ -91,6 +91,7 @@ export type StockBoardEvent = {
   actor_name: string;
   output_lot_id: string | null;
   quantity: number | null;
+  unit: Unit | null;
   from_column_title: string | null;
   to_column_title: string | null;
   prepared_weight_kg: number | null;

@@ -249,7 +249,7 @@ export default async function LotPage({
                     {event.quantity !== null && (
                       <p className="muted text-sm">
                         Quantidade movimentada:{" "}
-                        {quantity(event.quantity, lot.unit)}
+                        {quantity(event.quantity, event.unit ?? lot.unit)}
                       </p>
                     )}
                     {event.prepared_weight_kg !== null && (

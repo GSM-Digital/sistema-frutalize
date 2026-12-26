@@ -1,9 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  registerInternalSale,
   saveCostSettings,
   savePulpPrice,
   type FinanceActionState,
@@ -376,12 +376,10 @@ export function FinancePricing({
   pricing,
   costSettings,
   suggestedPackVolume,
-  today,
 }: {
   pricing: PulpPricingRow[];
   costSettings: FinanceCostSettings;
   suggestedPackVolume: number;
-  today: string;
 }) {
   const router = useRouter();
   const [state, setState] = useState<FinanceActionState>({});
@@ -392,18 +390,6 @@ export function FinancePricing({
   const [draft, setDraft] = useState(() =>
     draftFromSettings(costSettings, suggestedPackVolume),
   );
-  const [saleOpen, setSaleOpen] = useState(false);
-  const saleDialog = useRef<HTMLDialogElement>(null);
-  const [variantId, setVariantId] = useState(pricing[0]?.variantId ?? "");
-  const selected = useMemo(
-    () => pricing.find((row) => row.variantId === variantId) ?? pricing[0],
-    [pricing, variantId],
-  );
-
-  useEffect(() => {
-    const element = saleDialog.current;
-    if (saleOpen && selected && element && !element.open) element.showModal();
-  }, [saleOpen, selected]);
 
   async function submit(
     action: (form: FormData) => Promise<FinanceActionState>,
@@ -416,14 +402,6 @@ export function FinancePricing({
     setPending(false);
     if (result.success) router.refresh();
     return result;
-  }
-
-  async function saveSale(form: FormData) {
-    form.set("command_id", crypto.randomUUID());
-    form.set("settle_command_id", crypto.randomUUID());
-    form.set("account_command_id", crypto.randomUUID());
-    const result = await submit(registerInternalSale, form);
-    if (result?.success) setSaleOpen(false);
   }
 
   async function suggest() {
@@ -671,17 +649,9 @@ export function FinancePricing({
           </p>
         )}
         <div className="finance-toolbar">
-          <button
-            type="button"
-            className="btn btn-primary"
-            disabled={!pricing.length}
-            onClick={() => {
-              setState({});
-              setSaleOpen(true);
-            }}
-          >
+          <Link href="/dashboard/despachos/novo" className="btn btn-primary">
             Registrar venda / retirada
-          </button>
+          </Link>
         </div>
         {state.error && (
           <p className="text-sm text-danger" role="alert">
@@ -694,103 +664,6 @@ export function FinancePricing({
           </p>
         )}
       </div>
-      {saleOpen && selected && (
-        <dialog
-          ref={saleDialog}
-          className="finance-dialog"
-          aria-labelledby="finance-sale-title"
-          onClose={() => setSaleOpen(false)}
-        >
-          <form action={saveSale} className="finance-dialog-form">
-            <h2 id="finance-sale-title">Venda / retirada</h2>
-            <label>
-              Canal
-              <input
-                name="sale_channel"
-                defaultValue="Cantinho Frio"
-                maxLength={80}
-                required
-              />
-            </label>
-            <label>
-              Produto
-              <select
-                name="variant_id"
-                value={selected.variantId}
-                onChange={(event) => setVariantId(event.target.value)}
-              >
-                {pricing.map((row) => (
-                  <option key={row.variantId} value={row.variantId}>
-                    {finishedPulpPackagingLabel(
-                      row.productName,
-                      row.variantName,
-                      1,
-                    )}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <input
-              type="hidden"
-              name="product_name"
-              value={finishedPulpPackagingLabel(
-                selected.productName,
-                selected.variantName,
-                1,
-              )}
-            />
-            <label>
-              Quantidade
-              <input
-                name="quantity"
-                inputMode="decimal"
-                required
-                placeholder="Ex.: 20"
-              />
-            </label>
-            <label>
-              Preço unitário
-              <MaskedInput
-                name="unit_price"
-                mask="money"
-                required
-                defaultValue={moneyDefault(selected.salePrice)}
-              />
-            </label>
-            <label>
-              Data
-              <input
-                type="date"
-                name="sold_on"
-                defaultValue={today}
-                max={today}
-                required
-              />
-            </label>
-            {state.error && (
-              <p className="text-sm text-danger" role="alert">
-                {state.error}
-              </p>
-            )}
-            <div className="finance-dialog-actions">
-              <button
-                type="button"
-                className="btn btn-secondary"
-                onClick={() => saleDialog.current?.close()}
-              >
-                Cancelar
-              </button>
-              <button
-                className="btn btn-primary"
-                type="submit"
-                disabled={pending}
-              >
-                {pending ? "Salvando…" : "Registrar venda"}
-              </button>
-            </div>
-          </form>
-        </dialog>
-      )}
     </details>
   );
 }

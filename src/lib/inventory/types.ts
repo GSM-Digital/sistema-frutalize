@@ -212,6 +212,7 @@ export type InventoryMovement = Movement & {
   unit: Unit;
   location_name: string;
   search_text: string;
+  sealer_lot_code?: string | null;
 };
 export type Overview = {
   products_count: number;
@@ -281,6 +282,7 @@ export type InventoryProductionInput = ProductionInput & {
   sku: string;
   is_default: boolean;
   source_location_name: string;
+  source_sealer_lot_code?: string | null;
 };
 export type ActionState = {
   error?: string;

@@ -3,6 +3,7 @@ import { dateTime } from "@/lib/inventory/format";
 import { displayCnpj, displayPhone, formatCpfCnpj } from "@/lib/formatters";
 import { catalogOptions } from "@/lib/inventory/queries";
 import { listParams } from "@/lib/inventory/validation";
+import { visibleCatalogSku } from "@/lib/inventory/lot-display";
 import type { CatalogOptions, Json, SearchParams } from "@/lib/inventory/types";
 import {
   DataNotice,
@@ -72,7 +73,9 @@ function Snapshot({ data, options }: { data: Json; options: CatalogOptions }) {
                           ? formatCpfCnpj(String(value ?? ""))
                           : key === "phone"
                             ? displayPhone(String(value ?? ""))
-                            : value;
+                            : key === "sku"
+                              ? visibleCatalogSku(String(value ?? ""))
+                              : value;
           return (
             <div key={key}>
               <dt>{labels[key]}</dt>

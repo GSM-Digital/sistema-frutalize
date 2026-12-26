@@ -23,6 +23,7 @@ export type PreparationBatch = {
   status: "active" | "completed" | "cancelled";
   sourceLotId: string;
   sourceCode: string;
+  sourceSealerLotCode?: string | null;
   productName: string;
   productId: string;
   inputQuantity: number;
@@ -40,6 +41,7 @@ export type PreparationBatch = {
   outputLots: {
     id: string;
     code: string;
+    sealerLotCode?: string | null;
     quantity: number;
     weightKg: number | null;
     locationId: string;
@@ -55,6 +57,7 @@ export type PreparationSnapshot = {
   rawLots: {
     id: string;
     code: string;
+    sealerLotCode?: string | null;
     productId: string;
     productName: string;
     quantity: number;

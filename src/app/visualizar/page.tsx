@@ -95,7 +95,13 @@ export default async function VisualizarPage({
             <main className="app-content layout-stack">
               <div className="page-heading">
                 <div>
-                  <h1>Ordem {previewSnapshot.runs[0].code}</h1>
+                  <h1>
+                    {previewSnapshot.runs[0].inputs[0]?.product_name ??
+                      "Produção"}
+                    {previewSnapshot.runs[0].sealer_lot_code
+                      ? ` · L ${previewSnapshot.runs[0].sealer_lot_code}`
+                      : ""}
+                  </h1>
                 </div>
               </div>
               <DashboardOperations

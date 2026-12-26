@@ -37,20 +37,26 @@ export function rows(snapshot: Snapshot, name: string): Row[] {
 function identifier(row: Row) {
   return String(row.id ?? row.user_id ?? "");
 }
+function visibleCode(value: unknown) {
+  if (typeof value !== "string" || !value.trim()) return null;
+  if (/^(ITEM|FRU|PRD|PREP)-/i.test(value.trim())) return null;
+  return value;
+}
 function label(row: Row) {
   const identity =
     row.name ??
     row.display_name ??
     row.description ??
-    row.code ??
+    visibleCode(row.code) ??
     row.reference ??
     row.product_name ??
     row.kind ??
     row.status ??
     "Registro";
+  const code = visibleCode(row.code);
   const detail =
-    row.code && row.code !== identity
-      ? ` · ${row.code}`
+    code && code !== identity
+      ? ` · ${code}`
       : row.quantity !== undefined
         ? ` · ${row.quantity} ${row.unit ?? ""}`
         : row.amount !== undefined
@@ -803,10 +809,16 @@ function display(value: Json | undefined, snapshot: Snapshot): string {
         ) as Row | undefined;
         if (
           row &&
-          (row.name || row.display_name || row.description || row.code)
+          (row.name ||
+            row.display_name ||
+            row.description ||
+            visibleCode(row.code))
         )
           return String(
-            row.name ?? row.display_name ?? row.description ?? row.code,
+            row.name ??
+              row.display_name ??
+              row.description ??
+              visibleCode(row.code),
           );
       }
     return text.slice(0, 8);

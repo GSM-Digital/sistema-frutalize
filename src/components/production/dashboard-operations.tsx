@@ -7,6 +7,7 @@ import {
   sendProductionCommand,
 } from "@/app/terminal/actions";
 import { dateTime, quantity } from "@/lib/inventory/format";
+import { displayLotCode, lotDisplayName } from "@/lib/inventory/lot-display";
 import { productionStatusLabel } from "@/lib/production/status";
 import type { Json } from "@/lib/inventory/types";
 import type {
@@ -162,7 +163,14 @@ export function DashboardOperations({
     >
       <div className="dashboard-heading">
         <div>
-          <h2>{run ? `Ordem ${run.code}` : "Criar ordem de produção"}</h2>
+          <h2>
+            {run
+              ? lotDisplayName(
+                  run.inputs[0]?.product_name ?? "Produção",
+                  run.sealer_lot_code,
+                )
+              : "Criar ordem de produção"}
+          </h2>
         </div>
         <button
           className="btn btn-secondary"
@@ -461,7 +469,10 @@ export function DashboardOperations({
               {run.inputs.map((input) => (
                 <div key={input.lot_id}>
                   <dt>
-                    {input.product_name} · {input.code}
+                    {input.product_name}
+                    {displayLotCode(input.sealer_lot_code)
+                      ? ` · ${displayLotCode(input.sealer_lot_code)}`
+                      : ""}
                   </dt>
                   <dd>{quantity(Number(input.quantity), input.unit)}</dd>
                 </div>

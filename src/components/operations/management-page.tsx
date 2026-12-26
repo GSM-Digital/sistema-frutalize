@@ -83,7 +83,7 @@ export async function ManagementPage({
     snapshot.variants =
       variants.data?.map((row) => ({
         ...row,
-        name: `${row.product_name} · ${row.name} · ${row.sku}`,
+        name: `${row.product_name} · ${row.name}`,
       })) ?? [];
     snapshot.categories = categories.data ?? [];
   }

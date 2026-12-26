@@ -11,6 +11,7 @@ import {
   sendProductionCommand,
 } from "@/app/terminal/actions";
 import { dateTime, quantity } from "@/lib/inventory/format";
+import { displayLotCode, lotDisplayName } from "@/lib/inventory/lot-display";
 import type { Json } from "@/lib/inventory/types";
 import {
   productionElapsedSeconds,
@@ -379,7 +380,12 @@ export function ProductionTerminal({
                       Sem itens vinculados
                     </p>
                   )}
-                  <p className="terminal-order-reference">Ordem {item.code}</p>
+                  <p className="terminal-order-reference">
+                    {lotDisplayName(
+                      inputs[0]?.name ?? "Produção",
+                      item.sealer_lot_code,
+                    )}
+                  </p>
                   <p className="terminal-order-procedure">
                     {item.procedure?.name ?? "Procedimento ainda não vinculado"}
                   </p>
@@ -402,7 +408,7 @@ export function ProductionTerminal({
                   <button
                     type="button"
                     className="terminal-order-open"
-                    aria-label={`Abrir ordem ${item.code}${inputs.length ? ` de ${inputs.map(({ name }) => name).join(", ")}` : ""}`}
+                    aria-label={`Abrir ordem ${lotDisplayName(inputs[0]?.name ?? "produção", item.sealer_lot_code)}${inputs.length ? ` de ${inputs.map(({ name }) => name).join(", ")}` : ""}`}
                     onClick={() => setRunId(item.id)}
                     disabled={disabled}
                   >
@@ -433,7 +439,12 @@ export function ProductionTerminal({
               ← Fila
             </button>
             <div className="terminal-order-title">
-              <strong>{run.code}</strong>
+              <strong>
+                {lotDisplayName(
+                  run.inputs[0]?.product_name ?? "Produção",
+                  run.sealer_lot_code,
+                )}
+              </strong>
               <span>
                 {states[run.operational_status] ?? run.operational_status}
               </span>
@@ -603,12 +614,20 @@ export function ProductionTerminal({
               </section>
               <aside className="terminal-order-summary">
                 <span>Dados da ordem</span>
-                <h2>{run.code}</h2>
+                <h2>
+                  {lotDisplayName(
+                    run.inputs[0]?.product_name ?? "Produção",
+                    run.sealer_lot_code,
+                  )}
+                </h2>
                 <dl>
                   {run.inputs.map((input, index) => (
                     <div key={`${input.lot_id}-${index}`}>
                       <dt>
-                        {input.product_name} · {input.code}
+                        {input.product_name}
+                        {displayLotCode(input.sealer_lot_code)
+                          ? ` · ${displayLotCode(input.sealer_lot_code)}`
+                          : ""}
                       </dt>
                       <dd>{quantity(Number(input.quantity), input.unit)}</dd>
                     </div>

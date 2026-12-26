@@ -249,6 +249,7 @@ export async function dispatchStockOptions(
     | "id"
     | "variant_id"
     | "code"
+    | "sealer_lot_code"
     | "quantity"
     | "unit"
     | "expires_on"
@@ -261,6 +262,7 @@ export async function dispatchStockOptions(
       id: lot.id,
       variantId: lot.variant_id,
       code: lot.code,
+      sealerLotCode: lot.sealer_lot_code,
       quantity: Number(lot.quantity),
       unit: lot.unit,
       expiresOn: lot.expires_on,

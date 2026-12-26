@@ -108,7 +108,7 @@ export function SealerStampDialog({
         <h2 id="sealer-stamp-heading">Configure o datador da seladora</h2>
         <p className="muted">
           {stamp.productName}
-          {stamp.fruitLotCode ? ` · ${stamp.fruitLotCode}` : ""}
+          {stamp.lotCode ? ` · L ${stamp.lotCode}` : ""}
         </p>
       </header>
       <p id="sealer-stamp-help">
@@ -118,8 +118,7 @@ export function SealerStampDialog({
       <SealerStampBlock stamp={stamp} />
       {stamp.sequenceOverflow && (
         <p className="notice" role="status">
-          Este é o {stamp.lotCode.slice(3)}º lote do dia. Confira se o datador
-          aceita o código completo {stamp.lotCode}.
+          Confira se o datador aceita o código completo L {stamp.lotCode}.
         </p>
       )}
       {locked && (

@@ -50,7 +50,7 @@ export const knowledgeTopics = {
     body: productionTerminalPaused
       ? [
           "Na Esteira de produção, envie a fruta para Preparação e depois conclua o preparo. A conclusão envia 100% da parcela, pede o peso da balança em kg e a foto, e o lote fica em Aguardando produção com esse peso líquido.",
-          "Iniciar a produção usa o peso preparado e gera o lote do datador da seladora no formato FAB DD MM AA, VAL DD MM AA e L DDDS. A conclusão registra a quantidade de polpas prontas, a validade e o freezer.",
+          "O lote recebe o código sequencial L 0001 já no recebimento e mantém esse código até a venda. Iniciar a produção usa o peso preparado e o mesmo lote no datador da seladora, no formato FAB DD MM AA, VAL DD MM AA e L 0001. A conclusão registra a quantidade de polpas prontas, a validade e o freezer.",
           "Técnica de preparo e parâmetros sanitários seguem os procedimentos aprovados da fábrica.",
         ]
       : [

@@ -334,7 +334,7 @@ export function lotItemOptions(lots: InventoryLot[]) {
     lots,
     (lot) => lot.variant_id,
     lotItemLabel,
-    (lot) => (lot.is_default ? lot.sku : `${lot.sku} · ${lot.variant_name}`),
+    (lot) => (lot.is_default ? undefined : lot.variant_name),
   );
 }
 
@@ -412,6 +412,8 @@ export function lotMatchesItemSearch(lot: InventoryLot, search: string) {
     lot.variant_name,
     lot.sku,
     lot.code,
+    lot.sealer_lot_code,
+    lot.sealer_lot_code ? `L ${lot.sealer_lot_code}` : "",
     lotItemLabel(lot),
   ]
     .join(" ")

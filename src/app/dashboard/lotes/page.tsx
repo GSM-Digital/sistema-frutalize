@@ -114,7 +114,7 @@ export default async function LotsPage({
         >
           <div className="filter-search">
             <label htmlFor="lot-search" className="sr-only">
-              Buscar item, SKU, lote, fornecedor ou local
+              Buscar item, lote, fornecedor ou local
             </label>
             <input
               id="lot-search"
@@ -122,7 +122,7 @@ export default async function LotsPage({
               defaultValue={q}
               type="search"
               maxLength={80}
-              placeholder="Produto, SKU, lote, fornecedor ou local…"
+              placeholder="Produto, L 0001, fornecedor ou local…"
             />
           </div>
           <div>

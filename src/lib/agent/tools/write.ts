@@ -76,18 +76,20 @@ async function variantNames(ctx: AgentContext, ids: string[]) {
 async function lotLabel(ctx: AgentContext, lotId: string) {
   const { data } = await ctx.supabase
     .from("inventory_lots")
-    .select("code,product_name,quantity,unit,location_name")
+    .select("code,sealer_lot_code,product_name,quantity,unit,location_name")
     .eq("id", lotId)
     .maybeSingle();
   const row = data as {
     code: string;
+    sealer_lot_code: string | null;
     product_name: string;
     quantity: number;
     unit: string;
     location_name: string;
   } | null;
+  const lot = row?.sealer_lot_code ? `L ${row.sealer_lot_code}` : null;
   return row
-    ? `${row.code} · ${row.product_name} · saldo ${row.quantity} ${row.unit} · ${row.location_name}`
+    ? `${lot ? `${lot} · ` : ""}${row.product_name} · saldo ${row.quantity} ${row.unit} · ${row.location_name}`
     : lotId;
 }
 

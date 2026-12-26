@@ -9,6 +9,7 @@ import { getAccess } from "@/lib/auth";
 import { stockArea } from "@/lib/navigation";
 import { businessDate, isUuid, listParams } from "@/lib/inventory/validation";
 import { dateTime, money, quantity, shortDate } from "@/lib/inventory/format";
+import { displayLotCode, visibleCatalogSku } from "@/lib/inventory/lot-display";
 import {
   sealerTraceFromValues,
   type SealerTrace,
@@ -149,18 +150,31 @@ export default async function LotPage({
   const details = [
     ...(lot.is_default
       ? []
-      : [["Tamanho/embalagem", `${lot.variant_name} · ${lot.sku}`]]),
+      : [
+          [
+            "Tamanho/embalagem",
+            visibleCatalogSku(lot.sku)
+              ? `${lot.variant_name} · ${visibleCatalogSku(lot.sku)}`
+              : lot.variant_name,
+          ],
+        ]),
     ["Local físico", lot.location_name],
     ...(lot.origin === "preparation"
       ? [
           ["Origem", "Preparo de frutas"],
-          ["Lote de fruta recebido", lot.reference],
-          ["Preparo", lot.code.replace(/-\d+$/, "")],
+          [
+            "Lote de fruta recebido",
+            displayLotCode(lot.sealer_lot_code) ?? lot.product_name,
+          ],
+          ["Preparo", displayLotCode(lot.sealer_lot_code) ?? lot.product_name],
         ]
       : lot.origin === "production"
         ? [
             ["Origem", "Produção interna"],
-            ["Processo de produção", lot.reference],
+            [
+              "Processo de produção",
+              displayLotCode(sealerLotCode) ?? lot.product_name,
+            ],
           ]
         : [
             ["Fornecedor", lot.supplier_name],
@@ -203,7 +217,11 @@ export default async function LotPage({
       <PageHeading
         eyebrow="Detalhes do lote"
         title={lot.product_name}
-        description={`Lote interno ${lot.code}`}
+        description={
+          displayLotCode(sealerLotCode)
+            ? `Lote ${displayLotCode(sealerLotCode)}`
+            : lot.product_name
+        }
       >
         <Link className="btn btn-secondary" href={stockArea.href}>
           Voltar ao estoque
@@ -244,7 +262,7 @@ export default async function LotPage({
             <div className="lot-attachment-actions">
               <ReceiptPhotoViewer
                 photoIds={qualityPhotoIds}
-                lotCode={lot.code}
+                lotCode={displayLotCode(sealerLotCode) ?? lot.product_name}
               />
             </div>
           )}
@@ -252,7 +270,7 @@ export default async function LotPage({
             <div className="lot-attachment-actions">
               <ReceiptPhotoViewer
                 photoIds={[invoiceAttachment.id]}
-                lotCode={lot.code}
+                lotCode={displayLotCode(sealerLotCode) ?? lot.product_name}
                 label="da nota fiscal"
                 title="Foto da nota fiscal"
               />
@@ -280,16 +298,7 @@ export default async function LotPage({
             {sealerTraces.length > 0 && (
               <div className="grid gap-4">
                 {sealerTraces.map((trace) => (
-                  <dl
-                    key={`${trace.productionCode ?? "lote"}-${trace.lotCode}`}
-                    className="details-grid"
-                  >
-                    {sealerTraces.length > 1 && trace.productionCode && (
-                      <div>
-                        <dt>Processo de produção</dt>
-                        <dd>{trace.productionCode}</dd>
-                      </div>
-                    )}
+                  <dl key={`lote-${trace.lotCode}`} className="details-grid">
                     <div>
                       <dt>Fabricação</dt>
                       <dd>{shortDate(trace.manufacturedOn)}</dd>
@@ -349,7 +358,9 @@ export default async function LotPage({
                       <div className="lot-attachment-actions">
                         <ReceiptPhotoViewer
                           photoIds={event.photo_ids}
-                          lotCode={lot.code}
+                          lotCode={
+                            displayLotCode(sealerLotCode) ?? lot.product_name
+                          }
                           label="do preparo concluído"
                           title="Fotos do preparo concluído"
                         />

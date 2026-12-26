@@ -10,6 +10,7 @@ import {
   SealerStampDialog,
 } from "@/components/inventory/sealer-stamp-dialog";
 import { quantity, shortDate } from "@/lib/inventory/format";
+import { displayLotCode } from "@/lib/inventory/lot-display";
 import { estimatePreparationWaste } from "@/lib/inventory/preparation-weight";
 import {
   fixedProductionBoard,
@@ -353,7 +354,11 @@ export function StockBoard({
                         <div className={styles.cardTop}>
                           <Link href={`/dashboard/lotes/${card.detail_lot_id}`}>
                             <strong>{card.product_name}</strong>
-                            <span>{card.code}</span>
+                            {displayLotCode(card.sealer_lot_code) && (
+                              <span>
+                                {displayLotCode(card.sealer_lot_code)}
+                              </span>
+                            )}
                           </Link>
                           {canDrag && (
                             <span className={styles.grip} aria-hidden="true">
@@ -394,7 +399,7 @@ export function StockBoard({
                           <Link
                             className="text-link"
                             href={`/dashboard/lotes/${card.detail_lot_id}#historico-do-quadro`}
-                            aria-label={`Histórico de ${card.code}`}
+                            aria-label={`Histórico de ${displayLotCode(card.sealer_lot_code) ?? card.product_name}`}
                           >
                             <Icon name="history" size={17} />
                             Histórico
@@ -466,7 +471,10 @@ export function StockBoard({
                       : `Enviar para ${dialogMove.target.title}`}
               </h2>
               <p className="muted">
-                {dialogMove.card.product_name} · {dialogMove.card.code}
+                {dialogMove.card.product_name}
+                {displayLotCode(dialogMove.card.sealer_lot_code)
+                  ? ` · ${displayLotCode(dialogMove.card.sealer_lot_code)}`
+                  : ""}
               </p>
             </header>
             {dialogMove.card.stage === 2 && dialogMove.target.stage === 3 ? (
@@ -799,7 +807,10 @@ function PreparationCompletionFields({
       <div className="notice grid gap-1">
         <strong>Lote a concluir</strong>
         <p>
-          {card.product_name} · {card.code}
+          {card.product_name}
+          {displayLotCode(card.sealer_lot_code)
+            ? ` · ${displayLotCode(card.sealer_lot_code)}`
+            : ""}
         </p>
         <p>
           Quantidade: {quantity(card.quantity, card.unit)}. O preparo envia tudo

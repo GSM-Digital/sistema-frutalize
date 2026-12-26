@@ -46,6 +46,8 @@ test("a Esteira de produção mantém as cinco colunas fixas na ordem e nos tít
   assert.match(board, /requireRead: false/);
   assert.match(board, /onOpen=/);
   assert.match(board, /data-sealer-stamp/);
+  assert.match(board, /showSealerStampOnBoardCard\(card\.stage\)/);
+  assert.doesNotMatch(board, /stage >= 4/);
   assert.match(styles, /stampTrigger/);
   assert.match(styles, /cursor: pointer/);
   assert.doesNotMatch(board, /Opções da coluna/);

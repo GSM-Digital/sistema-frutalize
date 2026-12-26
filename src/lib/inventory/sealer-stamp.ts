@@ -134,3 +134,38 @@ export function stampFromCard(card: {
     fruit_lot_code: card.code,
   });
 }
+
+export function showSealerStampOnBoardCard(stage: number) {
+  return stage === 4;
+}
+
+export type SealerTrace = {
+  manufacturedOn: string;
+  expiresOn: string;
+  lotCode: string;
+  productionCode?: string;
+};
+
+export function sealerTraceFromValues(values: {
+  manufactured_on?: string | null;
+  expires_on?: string | null;
+  sealer_lot_code?: string | null;
+  code?: string | null;
+}): SealerTrace | null {
+  const stamp = parseSealerStamp({
+    manufactured_on: values.manufactured_on,
+    expires_on: values.expires_on,
+    sealer_lot_code: values.sealer_lot_code,
+    product_name: values.code ?? "",
+  });
+  if (!stamp) return null;
+  return {
+    manufacturedOn: stamp.manufacturedOn,
+    expiresOn: stamp.expiresOn,
+    lotCode: stamp.lotCode,
+    productionCode:
+      typeof values.code === "string" && values.code.trim()
+        ? values.code
+        : undefined,
+  };
+}

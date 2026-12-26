@@ -8,7 +8,7 @@ import { notFound } from "next/navigation";
 import { getAccess } from "@/lib/auth";
 import { stockArea } from "@/lib/navigation";
 import { businessDate, isUuid, listParams } from "@/lib/inventory/validation";
-import { dateTime, quantity, shortDate } from "@/lib/inventory/format";
+import { dateTime, quantity } from "@/lib/inventory/format";
 import { displayLotCode } from "@/lib/inventory/lot-display";
 import { lotTraceabilityDetails } from "@/lib/inventory/lot-traceability";
 import {
@@ -232,31 +232,9 @@ export default async function LotPage({
           )}
         </div>
       </Panel>
-      {(Boolean(history?.length) ||
-        historyResult.error ||
-        sealerTraces.length > 0) && (
+      {(Boolean(history?.length) || historyResult.error) && (
         <div id="historico-do-quadro" className="scroll-mt-4">
           <Panel title="Histórico da esteira">
-            {sealerTraces.length > 0 && (
-              <div className="grid gap-4">
-                {sealerTraces.map((trace) => (
-                  <dl key={`lote-${trace.lotCode}`} className="details-grid">
-                    <div>
-                      <dt>Fabricação</dt>
-                      <dd>{shortDate(trace.manufacturedOn)}</dd>
-                    </div>
-                    <div>
-                      <dt>Validade</dt>
-                      <dd>{shortDate(trace.expiresOn)}</dd>
-                    </div>
-                    <div>
-                      <dt>Lote do datador</dt>
-                      <dd>{`L ${trace.lotCode}`}</dd>
-                    </div>
-                  </dl>
-                ))}
-              </div>
-            )}
             {historyResult.error ? (
               <p className="panel-inset muted text-sm">
                 Não foi possível consultar as mudanças de etapa.

@@ -129,10 +129,13 @@ test("a página do lote, o kanban e o popup do datador preservam os demais campo
   const dialog = source("src/components/inventory/sealer-stamp-dialog.tsx");
 
   assert.match(lotPage, /lotTraceabilityDetails/);
-  assert.match(lotPage, /<dt>Fabricação<\/dt>/);
-  assert.match(lotPage, /<dt>Validade<\/dt>/);
-  assert.match(lotPage, /<dt>Lote do datador<\/dt>/);
+  assert.match(lotPage, /Rastreabilidade do lote/);
   assert.match(lotPage, /Histórico da esteira/);
+  assert.doesNotMatch(lotPage, /<dt>Fabricação<\/dt>/);
+  assert.doesNotMatch(lotPage, /<dt>Validade<\/dt>/);
+  assert.doesNotMatch(lotPage, /<dt>Lote do datador<\/dt>/);
+  assert.doesNotMatch(lotPage, /sealerTraces\.map/);
   assert.match(board, /showSealerStampOnBoardCard\(card\.stage\)/);
+  assert.match(board, /#historico-do-quadro/);
   assert.match(dialog, /sealerConfirmSeconds|Seguir/);
 });

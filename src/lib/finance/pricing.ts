@@ -31,14 +31,24 @@ export function categoryFromLotName(categoryName: string | undefined) {
 }
 
 export const DEFAULT_TARGET_MARGIN_PCT = 40;
+export const MIN_TARGET_MARGIN_PCT = -99.99;
+export const MAX_TARGET_MARGIN_PCT = 9999.99;
+
+export function isAllowedTargetMarginPct(value: number) {
+  return (
+    Number.isFinite(value) &&
+    value >= MIN_TARGET_MARGIN_PCT &&
+    value <= MAX_TARGET_MARGIN_PCT
+  );
+}
 
 export function parseTargetMarginPct(raw: string) {
   const normalized = raw.trim().replace(",", ".");
   if (!normalized) return null;
   const value = Number(normalized);
-  if (!Number.isFinite(value) || value < 0) return null;
+  if (!Number.isFinite(value)) return null;
   const rounded = Number(value.toFixed(2));
-  if (rounded >= 100) return null;
+  if (!isAllowedTargetMarginPct(rounded)) return null;
   return rounded;
 }
 
@@ -53,9 +63,10 @@ export function suggestedSalePrice(
   targetMarginPct: number | null,
 ) {
   if (unitCost === null || unitCost <= 0) return null;
-  if (targetMarginPct === null || targetMarginPct < 0 || targetMarginPct >= 100)
+  if (targetMarginPct === null || !isAllowedTargetMarginPct(targetMarginPct))
     return null;
-  return Number((unitCost * (1 + targetMarginPct / 100)).toFixed(2));
+  const price = Number((unitCost * (1 + targetMarginPct / 100)).toFixed(2));
+  return price > 0 ? price : null;
 }
 
 export function marginFromSalePrice(
@@ -65,7 +76,7 @@ export function marginFromSalePrice(
   if (unitCost === null || unitCost <= 0) return null;
   if (salePrice === null || salePrice <= 0) return null;
   const margin = Number(((salePrice / unitCost - 1) * 100).toFixed(2));
-  if (!Number.isFinite(margin) || margin < 0 || margin >= 100) return null;
+  if (!isAllowedTargetMarginPct(margin)) return null;
   return margin;
 }
 

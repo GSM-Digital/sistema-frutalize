@@ -16,6 +16,8 @@ import {
 } from "@/lib/finance/statement";
 import {
   DEFAULT_TARGET_MARGIN_PCT,
+  MAX_TARGET_MARGIN_PCT,
+  MIN_TARGET_MARGIN_PCT,
   isExpenseCategory,
   marginFromSalePrice,
   parseTargetMarginPct,
@@ -321,14 +323,20 @@ export async function savePulpPrice(
     if (source === "price") {
       if (salePrice === null || salePrice <= 0)
         throw new ValidationError("Informe um preço de venda válido.");
+      if (totalCost === null || totalCost <= 0)
+        throw new ValidationError(
+          "Não há custo unitário para calcular a margem deste preço.",
+        );
       targetMarginPct = marginFromSalePrice(totalCost, salePrice);
       if (targetMarginPct === null)
         throw new ValidationError(
-          "Informe um preço que resulte em margem entre 0 e 99,99%.",
+          `Informe um preço que resulte em margem entre ${MIN_TARGET_MARGIN_PCT}% e ${MAX_TARGET_MARGIN_PCT}%.`,
         );
     } else {
       if (targetMarginPct === null)
-        throw new ValidationError("Informe uma margem entre 0 e 99,99%.");
+        throw new ValidationError(
+          `Informe uma margem entre ${MIN_TARGET_MARGIN_PCT}% e ${MAX_TARGET_MARGIN_PCT}%.`,
+        );
       salePrice = suggestedSalePrice(totalCost, targetMarginPct);
     }
     const { error } = await access.supabase

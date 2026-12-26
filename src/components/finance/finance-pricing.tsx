@@ -17,6 +17,8 @@ import { formatMoneyInput, maskMoneyBlur, parseMoney } from "@/lib/formatters";
 import type { CostSuggestion } from "@/lib/finance/cost-suggestion";
 import {
   DEFAULT_TARGET_MARGIN_PCT,
+  MAX_TARGET_MARGIN_PCT,
+  MIN_TARGET_MARGIN_PCT,
   effectiveTargetMarginPct,
   marginFromSalePrice,
   parseTargetMarginPct,
@@ -40,6 +42,19 @@ function marginInputValue(value: number | null | undefined) {
 function priceInputValue(totalCost: number, marginPct: number) {
   const price = suggestedSalePrice(totalCost, marginPct);
   return price !== null ? formatMoneyInput(price) : "";
+}
+
+function marginRangeMessage() {
+  return `Informe uma margem entre ${MIN_TARGET_MARGIN_PCT}% e ${MAX_TARGET_MARGIN_PCT}%.`;
+}
+
+function showFieldError(
+  setStatus: (status: PriceSaveStatus) => void,
+  setError: (error: string) => void,
+  message: string,
+) {
+  setStatus("error");
+  setError(message);
 }
 
 const PRICE_SAVE_DELAY_MS = 450;
@@ -73,7 +88,7 @@ function ProductPriceCard({
   const unsavedOnMountRef = useRef(row.targetMarginPct === null);
   const parsedMargin = parseTargetMarginPct(margin);
   const displayedPrice =
-    focused === "price"
+    focused === "price" || status === "error"
       ? price
       : parsedMargin !== null
         ? priceInputValue(row.breakdown.totalCost, parsedMargin)
@@ -187,15 +202,11 @@ function ProductPriceCard({
             clearTimer();
             const parsed = parseTargetMarginPct(margin);
             if (parsed === null) {
-              setMargin(marginInputValue(savedMarginRef.current));
-              setPrice(
-                priceInputValue(
-                  row.breakdown.totalCost,
-                  savedMarginRef.current,
-                ),
+              showFieldError(
+                setStatus,
+                setError,
+                margin.trim() ? marginRangeMessage() : "Informe a margem.",
               );
-              setStatus(persistedRef.current ? "saved" : "idle");
-              setError("");
               return;
             }
             const nextPrice = suggestedSalePrice(
@@ -203,7 +214,7 @@ function ProductPriceCard({
               parsed,
             );
             setMargin(String(parsed));
-            setPrice(nextPrice !== null ? formatMoneyInput(nextPrice) : "");
+            if (nextPrice !== null) setPrice(formatMoneyInput(nextPrice));
             void persist(parsed, nextPrice, "margin");
           }}
         />
@@ -242,16 +253,26 @@ function ProductPriceCard({
               row.breakdown.totalCost,
               parsed,
             );
-            if (parsed === null || nextMargin === null) {
-              setMargin(marginInputValue(savedMarginRef.current));
-              setPrice(
-                priceInputValue(
-                  row.breakdown.totalCost,
-                  savedMarginRef.current,
-                ),
+            if (parsed === null || parsed <= 0) {
+              showFieldError(
+                setStatus,
+                setError,
+                price.trim()
+                  ? "Informe um preço de venda válido."
+                  : "Informe o preço.",
               );
-              setStatus(persistedRef.current ? "saved" : "idle");
-              setError("");
+              return;
+            }
+            if (row.breakdown.totalCost <= 0) {
+              showFieldError(
+                setStatus,
+                setError,
+                "Não há custo unitário para calcular a margem deste preço.",
+              );
+              return;
+            }
+            if (nextMargin === null) {
+              showFieldError(setStatus, setError, marginRangeMessage());
               return;
             }
             setPrice(formatMoneyInput(parsed));

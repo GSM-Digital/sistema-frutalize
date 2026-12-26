@@ -15,9 +15,20 @@ test("invoice numbers keep the printed identifier and drop labels", () => {
   assert.equal(normalizeInvoiceNumber("  NF-e  123.456  "), "123.456");
   assert.equal(normalizeInvoiceNumber("Número 99881"), "99881");
   assert.equal(normalizeInvoiceNumber("NF 100"), "100");
+  assert.equal(normalizeInvoiceNumber("NFC-e n 000482911"), "000482911");
+  assert.equal(normalizeInvoiceNumber("NFC-e nº 000482911"), "000482911");
+  assert.equal(normalizeInvoiceNumber("NFCe 000482911"), "000482911");
+  assert.equal(normalizeInvoiceNumber("Cupom Fiscal nº 12345"), "12345");
+  assert.equal(normalizeInvoiceNumber("Recibo 7788"), "7788");
+  assert.equal(normalizeInvoiceNumber("DANFE NF-e 123456"), "123456");
+  assert.equal(
+    normalizeInvoiceNumber("Nota Fiscal de Consumidor Eletrônica 000482911"),
+    "000482911",
+  );
   assert.equal(normalizeInvoiceNumber(""), "");
   assert.equal(normalizeInvoiceNumber(12), "");
   assert.equal(invoiceNumbersMatch("NF 100", "100"), true);
+  assert.equal(invoiceNumbersMatch("NFC-e nº 000482911", "000482911"), true);
   assert.equal(invoiceNumbersMatch("100", "101"), false);
 });
 

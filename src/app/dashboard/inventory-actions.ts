@@ -1,7 +1,10 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { requireStaff } from "@/lib/auth";
-import { extractInvoiceNumberFromImage } from "@/lib/inventory/extract-invoice-number";
+import {
+  extractInvoiceNumberFromImage,
+  invoiceExtractionErrorLog,
+} from "@/lib/inventory/extract-invoice-number";
 import { receiptPhotoMaxBytes } from "@/lib/inventory/receipt-photo";
 import {
   externalDestinations,
@@ -231,6 +234,7 @@ export async function extractInvoiceNumber(
     );
     return { invoiceNumber };
   } catch (error) {
+    console.error("[invoice] extract failed", invoiceExtractionErrorLog(error));
     const message =
       error instanceof Error &&
       error.message === "A leitura automática da nota está indisponível."

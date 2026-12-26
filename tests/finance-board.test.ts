@@ -134,6 +134,26 @@ test("o card selecionado do financeiro não usa borda ou anel branco", () => {
   );
 });
 
+test("o extrato financeiro expande detalhes e abre o lote vinculado", () => {
+  const board = source("src/components/finance/finance-board.tsx");
+  const css = source("src/app/globals.css");
+  const load = source("src/lib/finance/load.ts");
+
+  assert.match(board, /function toggleDetails/);
+  assert.match(board, /aria-expanded=\{open\}/);
+  assert.match(board, /aria-controls=\{detailsId\}/);
+  assert.match(board, /finance-entry-chevron/);
+  assert.match(board, />\s*Abrir lote\s*</);
+  assert.match(board, /Lotes vinculados/);
+  assert.match(board, /Cliente \/ fornecedor/);
+  assert.match(board, /Observações/);
+  assert.match(board, /lotBasePath/);
+  assert.match(css, /\.finance-mobile-card\.is-open \.finance-entry-chevron/);
+  assert.match(css, /\.finance-entry-row/);
+  assert.match(load, /merchandise_dispatch_allocations/);
+  assert.match(load, /sealer_lot_code/);
+});
+
 test("o gráfico de entradas e saídas começa oculto e usa o ícone de olho", () => {
   const chart = source("src/components/finance/finance-chart.tsx");
   assert.match(chart, /useState\(false\)/);

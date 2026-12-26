@@ -21,6 +21,7 @@ export default async function FinancePage({
     finance,
     commercial,
     lots,
+    lotLinks,
     pricing,
     costSettings,
     suggestedPackVolume,
@@ -34,6 +35,7 @@ export default async function FinancePage({
         finance={finance}
         commercial={commercial}
         lots={lots}
+        lotLinks={lotLinks}
         pricing={pricing}
         costSettings={costSettings}
         suggestedPackVolume={suggestedPackVolume}

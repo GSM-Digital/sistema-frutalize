@@ -43,17 +43,17 @@ export async function askFinanceAssistant(
   };
   const today = businessDate();
   const filters = parseFinanceFilters(search, today);
-  const { finance, commercial, lots, pricing, costSettings } =
+  const { finance, commercial, lots, lotLinks, pricing, costSettings } =
     await loadFinanceBoardData(access);
   if (!finance)
     return { error: "Não foi possível montar o resumo financeiro." };
 
   const entries = filterFinanceEntries(
-    buildFinanceEntries({ finance, commercial, lots, today }),
+    buildFinanceEntries({ finance, commercial, lots, lotLinks, today }),
     filters,
   );
   const indicators = financeIndicators(
-    buildFinanceEntries({ finance, commercial, lots, today }),
+    buildFinanceEntries({ finance, commercial, lots, lotLinks, today }),
     finance,
     filters.period,
   );

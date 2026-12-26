@@ -402,6 +402,24 @@ export type Database = {
         created_by: string;
         created_at: string;
       }>;
+      merchandise_dispatch_lines: Table<{
+        id: string;
+        dispatch_id: string;
+        variant_id: string;
+        quantity: number;
+        unit: string;
+        unit_price: number;
+        amount: number;
+        title_id: string | null;
+      }>;
+      merchandise_dispatch_allocations: Table<{
+        id: string;
+        dispatch_id: string;
+        line_id: string;
+        lot_id: string;
+        quantity: number;
+        movement_id: string;
+      }>;
       production_runs: Table<ProductionRun>;
       production_inputs: Table<ProductionInput>;
       audit_events: Table<AuditEvent>;

@@ -56,11 +56,45 @@ test("custo e precificação fica entre os saldos das contas e o assistente", ()
 test("os cards de contas e bancos ficam em uma coluna no mobile", () => {
   const board = source("src/components/finance/finance-board.tsx");
   const css = source("src/app/globals.css");
-  assert.match(board, /finance-account-balances/);
+  assert.match(
+    board,
+    /financeAccountBalanceGridClass\(accountBalances\.length\)/,
+  );
   assert.match(
     css,
-    /@media \(max-width: 767px\) \{[\s\S]*\.finance-account-balances \{\s*grid-template-columns: minmax\(0, 1fr\);/,
+    /@media \(max-width: 767px\) \{[\s\S]*\.finance-account-balances,[\s\S]*grid-template-columns: minmax\(0, 1fr\);/,
   );
+});
+
+test("os cards de contas acompanham a quantidade de contas no desktop", () => {
+  const css = source("src/app/globals.css");
+  const board = source("src/components/finance/finance-board.tsx");
+
+  assert.match(
+    board,
+    /className="finance-indicators"\s+aria-label="Indicadores financeiros"/,
+  );
+  assert.match(
+    css,
+    /\.finance-indicators \{\s*display: grid;\s*gap: var\(--item-gap\);\s*grid-template-columns: repeat\(4, minmax\(0, 1fr\)\);/,
+  );
+  assert.match(
+    css,
+    /\.finance-account-balances\.is-cols-1 \{\s*grid-template-columns: minmax\(0, 1fr\);/,
+  );
+  assert.match(
+    css,
+    /\.finance-account-balances\.is-cols-2 \{\s*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/,
+  );
+  assert.match(
+    css,
+    /\.finance-account-balances\.is-cols-3 \{\s*grid-template-columns: repeat\(3, minmax\(0, 1fr\)\);/,
+  );
+  assert.match(
+    css,
+    /\.finance-account-balances\.is-cols-4 \{\s*grid-template-columns: repeat\(4, minmax\(0, 1fr\)\);/,
+  );
+  assert.doesNotMatch(board, /grid-cols-\$\{/);
 });
 
 test("o gráfico de entradas e saídas começa oculto e usa o ícone de olho", () => {

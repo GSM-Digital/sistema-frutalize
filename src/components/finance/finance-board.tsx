@@ -246,7 +246,6 @@ export function FinanceBoard({
         pricing={pricing}
         costSettings={costSettings ?? emptyCostSettings}
         suggestedPackVolume={suggestedPackVolume}
-        today={today}
       />
       <FinanceAssistant filters={filters} configured={aiConfigured} />
 

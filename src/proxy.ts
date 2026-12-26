@@ -16,6 +16,7 @@ export const config = {
     "/portal/:path*",
     "/suporte/relatar",
     "/primeiro-acesso",
+    "/primeiro-acesso/convite",
     "/auth/confirm",
     "/api/agente/:path*",
   ],

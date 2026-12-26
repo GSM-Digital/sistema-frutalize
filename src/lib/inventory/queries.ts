@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type {
   CatalogOptions,
+  Customer,
   Database,
   InventoryLot,
   ProductInput,
@@ -300,6 +301,20 @@ export async function dispatchStockOptions(
       },
     ];
   });
+}
+
+export async function dispatchCustomerOptions(
+  client: SupabaseClient<Database>,
+): Promise<Pick<Customer, "id" | "name">[]> {
+  return readAll((from, to) =>
+    client
+      .from("customers")
+      .select("id,name")
+      .eq("active", true)
+      .order("name")
+      .order("id")
+      .range(from, to),
+  );
 }
 
 function summarizeProductionInputs(

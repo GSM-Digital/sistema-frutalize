@@ -1,8 +1,10 @@
 import { getAccess } from "@/lib/auth";
-import { dispatchStockOptions } from "@/lib/inventory/queries";
+import {
+  dispatchCustomerOptions,
+  dispatchStockOptions,
+} from "@/lib/inventory/queries";
 import { businessDate } from "@/lib/inventory/validation";
 import { loadFinanceBoardData } from "@/lib/finance/load";
-import { snapshotRows } from "@/lib/finance/statement";
 import { DispatchForm } from "@/components/inventory/dispatch-form";
 import { DataNotice, PageHeading } from "@/components/inventory/ui";
 import type { DispatchStockOption } from "@/lib/inventory/dispatch";
@@ -13,15 +15,16 @@ export default async function NewDispatchPage() {
   const access = await getAccess();
   if (access.status !== "ready") return null;
   const today = businessDate();
-  const [stock, finance, pricesResult] = await Promise.all([
+  const [stock, customers, finance, pricesResult] = await Promise.all([
     dispatchStockOptions(access.supabase, today).catch(() => null),
+    dispatchCustomerOptions(access.supabase).catch(() => null),
     loadFinanceBoardData(access),
     access.supabase
       .from("finance_product_prices")
       .select("variant_id,sale_price")
       .then((result) => (result.error ? { data: [] } : result)),
   ]);
-  if (!stock) return <DataNotice />;
+  if (!stock || !customers) return <DataNotice />;
 
   const pricingByVariant = new Map(
     finance.pricing.map((row) => [row.variantId, row]),
@@ -56,13 +59,6 @@ export default async function NewDispatchPage() {
     };
   });
 
-  const destinations = [
-    "Cantinho Frio",
-    ...snapshotRows(finance.commercial, "customers")
-      .map((row) => (typeof row.name === "string" ? row.name.trim() : ""))
-      .filter(Boolean),
-  ].filter((name, index, list) => list.indexOf(name) === index);
-
   return (
     <div className="receipt-page layout-stack">
       <PageHeading
@@ -71,7 +67,7 @@ export default async function NewDispatchPage() {
       />
       <DispatchForm
         options={options}
-        destinations={destinations}
+        customers={customers}
         requestId={crypto.randomUUID()}
         today={today}
       />

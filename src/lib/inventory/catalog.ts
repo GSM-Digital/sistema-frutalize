@@ -108,6 +108,15 @@ export const catalogs = {
     description:
       "Contatos e identificação dos parceiros usados no recebimento de mercadorias.",
   },
+  clientes: {
+    entity: "customers",
+    table: "customers",
+    kind: null,
+    title: "Clientes cadastrados",
+    singular: "cliente",
+    description:
+      "Contatos e identificação dos clientes usados no despacho de mercadorias.",
+  },
   locais: {
     entity: "locations",
     table: "storage_locations",
@@ -155,6 +164,21 @@ export function supplierSearchFilter(q: string, pattern: string) {
   const cnpj = cnpjChars(q);
   if (/\d/.test(q) && cnpj)
     filters.push(`cnpj.ilike.${quotedIlike(`%${cnpj}%`)}`);
+  return filters.join(",");
+}
+
+/** Busca de clientes por nome, telefone, e-mail ou CPF/CNPJ, inclusive com máscara. */
+export function customerSearchFilter(q: string, pattern: string) {
+  const quoted = quotedIlike(pattern);
+  const filters = [
+    `name.ilike.${quoted}`,
+    `phone.ilike.${quoted}`,
+    `email.ilike.${quoted}`,
+    `notes.ilike.${quoted}`,
+  ];
+  const document = q.toUpperCase().replace(/[^A-Z0-9]/g, "");
+  if (/\d/.test(q) && document)
+    filters.push(`document.ilike.${quotedIlike(`%${document}%`)}`);
   return filters.join(",");
 }
 

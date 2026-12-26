@@ -70,6 +70,7 @@ export async function saveCatalog(
       "products",
       "variants",
       "suppliers",
+      "customers",
       "locations",
       "categories",
     ] as const);

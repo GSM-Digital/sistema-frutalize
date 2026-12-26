@@ -1,6 +1,6 @@
 import { getAccess } from "@/lib/auth";
 import { dateTime } from "@/lib/inventory/format";
-import { displayCnpj, displayPhone } from "@/lib/formatters";
+import { displayCnpj, displayPhone, formatCpfCnpj } from "@/lib/formatters";
 import { catalogOptions } from "@/lib/inventory/queries";
 import { listParams } from "@/lib/inventory/validation";
 import type { CatalogOptions, Json, SearchParams } from "@/lib/inventory/types";
@@ -18,6 +18,7 @@ const entities: Record<string, string> = {
   receipts: "Recebimento",
   item_variants: "Tamanho/embalagem",
   suppliers: "Fornecedor",
+  customers: "Cliente",
   storage_locations: "Local de estoque",
   production_runs: "Produção",
   product_inputs: "Ficha técnica",
@@ -35,6 +36,9 @@ const labels: Record<string, string> = {
   phone: "Telefone",
   address: "Endereço",
   contact_name: "Contato",
+  document: "CPF/CNPJ",
+  email: "E-mail",
+  notes: "Observações",
   description: "Descrição",
 };
 function Snapshot({ data, options }: { data: Json; options: CatalogOptions }) {
@@ -64,9 +68,11 @@ function Snapshot({ data, options }: { data: Json; options: CatalogOptions }) {
                       ? options.products.find((x) => x.id === value)?.name
                       : key === "cnpj"
                         ? displayCnpj(String(value ?? ""))
-                        : key === "phone"
-                          ? displayPhone(String(value ?? ""))
-                          : value;
+                        : key === "document"
+                          ? formatCpfCnpj(String(value ?? ""))
+                          : key === "phone"
+                            ? displayPhone(String(value ?? ""))
+                            : value;
           return (
             <div key={key}>
               <dt>{labels[key]}</dt>

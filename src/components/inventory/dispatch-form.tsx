@@ -1,6 +1,7 @@
 "use client";
 
 import { useOverlayFocus } from "@/components/use-overlay-focus";
+import Link from "next/link";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { dispatchMerchandise } from "@/app/dashboard/despachos/actions";
 import { money, quantityInWords } from "@/lib/inventory/format";
@@ -38,6 +39,14 @@ function quantityValue(value: string) {
 
 function moneyValue(value: string) {
   return parseMoney(value);
+}
+
+function defaultCustomerId(customers: { id: string; name: string }[]): string {
+  return (
+    customers.find((customer) => customer.name === "Cantinho Frio")?.id ??
+    customers[0]?.id ??
+    ""
+  );
 }
 
 function DispatchStepButton({
@@ -102,16 +111,18 @@ function DispatchStepButton({
 
 export function DispatchForm({
   options,
-  destinations,
+  customers,
   requestId,
   today,
 }: {
   options: DispatchStockOption[];
-  destinations: string[];
+  customers: { id: string; name: string }[];
   requestId: string;
   today: string;
 }) {
-  const [destination, setDestination] = useState("Cantinho Frio");
+  const [customerId, setCustomerId] = useState(() =>
+    defaultCustomerId(customers),
+  );
   const [dispatchedOn, setDispatchedOn] = useState(today);
   const [notes, setNotes] = useState("");
   const [paid, setPaid] = useState(true);
@@ -137,7 +148,7 @@ export function DispatchForm({
       const result = await dispatchMerchandise(previous, data);
       if (result.success) {
         setOperationId(crypto.randomUUID());
-        setDestination("Cantinho Frio");
+        setCustomerId(defaultCustomerId(customers));
         setDispatchedOn(today);
         setNotes("");
         setPaid(true);
@@ -165,9 +176,12 @@ export function DispatchForm({
   const optionById = new Map(
     options.map((option) => [option.variantId, option]),
   );
+  const selectedCustomer = customers.find(
+    (customer) => customer.id === customerId,
+  );
+  const destination = selectedCustomer?.name ?? "";
   const detailsComplete =
-    destination.trim().length >= 3 &&
-    destination.trim().length <= 80 &&
+    Boolean(selectedCustomer) &&
     /^\d{4}-\d{2}-\d{2}$/.test(dispatchedOn) &&
     dispatchedOn <= today &&
     notes.trim().length <= 240 &&
@@ -344,6 +358,7 @@ export function DispatchForm({
       )}
       <form action={action} className="inventory-form receipt-form">
         <input type="hidden" name="request_id" value={operationId} />
+        <input type="hidden" name="customer_id" value={customerId} />
         <input type="hidden" name="destination" value={destination} />
         <input type="hidden" name="dispatched_on" value={dispatchedOn} />
         <input type="hidden" name="notes" value={notes} />
@@ -395,24 +410,31 @@ export function DispatchForm({
                 <legend className="sr-only">Destino e dados do despacho</legend>
                 <div className="form-grid">
                   <div className="field">
-                    <label htmlFor="dispatch-destination">
-                      Cliente ou destino *
-                    </label>
-                    <input
-                      id="dispatch-destination"
-                      list="dispatch-destination-options"
+                    <label htmlFor="dispatch-customer">Cliente *</label>
+                    <select
+                      id="dispatch-customer"
                       required
-                      maxLength={80}
-                      value={destination}
-                      onChange={(event) => setDestination(event.target.value)}
-                      placeholder="Ex.: Cantinho Frio"
-                    />
-                    <datalist id="dispatch-destination-options">
-                      {destinations.map((name) => (
-                        <option key={name} value={name} />
+                      value={customerId}
+                      onChange={(event) => setCustomerId(event.target.value)}
+                    >
+                      <option value="">Selecione o cliente</option>
+                      {customers.map((customer) => (
+                        <option key={customer.id} value={customer.id}>
+                          {customer.name}
+                        </option>
                       ))}
-                    </datalist>
-                    <p>Escolha uma sugestão ou digite outro cliente.</p>
+                    </select>
+                    <p>
+                      {customers.length
+                        ? "Escolha um cliente cadastrado."
+                        : "Cadastre um cliente para despachar a mercadoria."}{" "}
+                      <Link
+                        href="/dashboard/cadastros/clientes?novo=1"
+                        className="text-link"
+                      >
+                        Cadastrar cliente
+                      </Link>
+                    </p>
                   </div>
                   <div className="field">
                     <label htmlFor="dispatch-date">Data do despacho *</label>
@@ -768,7 +790,7 @@ export function DispatchForm({
               </p>
               <div className="receipt-summary" aria-live="polite">
                 <span className="receipt-summary-count">
-                  {destination.trim() || "Destino não informado"}
+                  {destination.trim() || "Cliente não informado"}
                   {" · "}
                   {items.length} {items.length === 1 ? "item" : "itens"}
                   {" · "}

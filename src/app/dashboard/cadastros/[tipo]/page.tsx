@@ -7,6 +7,7 @@ import {
   catalogs,
   categoriesForStockKind,
   finishedPulpCategory,
+  customerSearchFilter,
   isCatalogSlug,
   isPackagingCategory,
   stockCatalogKind,
@@ -15,7 +16,7 @@ import {
 import { isFinishedPulpCategory } from "@/lib/inventory/finished-pulp";
 import { catalogOptions } from "@/lib/inventory/queries";
 import { isUuid, listParams } from "@/lib/inventory/validation";
-import { displayCnpj, displayPhone } from "@/lib/formatters";
+import { displayCnpj, displayPhone, formatCpfCnpj } from "@/lib/formatters";
 import {
   formatShelfLifeMonths,
   frozenShelfLifeMonths,
@@ -139,7 +140,9 @@ export default async function CatalogPage({
       query =
         config.entity === "suppliers"
           ? query.or(supplierSearchFilter(q, pattern))
-          : query.ilike("name", pattern);
+          : config.entity === "customers"
+            ? query.or(customerSearchFilter(q, pattern))
+            : query.ilike("name", pattern);
     const result = await query;
     if (result.error) return <DataNotice />;
     rows = result.data as CatalogRecord[];
@@ -259,7 +262,9 @@ export default async function CatalogPage({
             <label className="sr-only" htmlFor="catalog-search">
               {config.entity === "suppliers"
                 ? "Buscar por nome, CNPJ, contato ou telefone"
-                : "Buscar por nome"}
+                : config.entity === "customers"
+                  ? "Buscar por nome, CPF, CNPJ, telefone ou e-mail"
+                  : "Buscar por nome"}
             </label>
             <input
               id="catalog-search"
@@ -270,7 +275,9 @@ export default async function CatalogPage({
               placeholder={
                 config.entity === "suppliers"
                   ? "Buscar por nome, CNPJ ou contato…"
-                  : "Buscar por nome…"
+                  : config.entity === "customers"
+                    ? "Buscar por nome, CPF, CNPJ ou contato…"
+                    : "Buscar por nome…"
               }
             />
           </div>
@@ -341,6 +348,21 @@ export default async function CatalogPage({
                             )}
                           </span>
                         </>
+                      ) : config.entity === "customers" ? (
+                        <>
+                          {row.document
+                            ? formatCpfCnpj(String(row.document))
+                            : "CPF/CNPJ não informado"}
+                          <span className="table-sub">
+                            {String(
+                              row.email ||
+                                (row.phone
+                                  ? displayPhone(String(row.phone))
+                                  : "") ||
+                                "—",
+                            )}
+                          </span>
+                        </>
                       ) : (
                         String(row.description || "—")
                       )}
@@ -377,7 +399,9 @@ export default async function CatalogPage({
               q
                 ? config.entity === "suppliers"
                   ? "Tente outro nome, CNPJ ou contato, ou limpe a busca."
-                  : "Tente outro nome ou limpe a busca."
+                  : config.entity === "customers"
+                    ? "Tente outro nome, CPF, CNPJ ou contato, ou limpe a busca."
+                    : "Tente outro nome ou limpe a busca."
                 : `Cadastre ${config.singular} para preparar o controle de estoque.`
             }
             href={q ? path : `${path}?novo=1`}

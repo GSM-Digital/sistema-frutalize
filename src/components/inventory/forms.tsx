@@ -16,6 +16,7 @@ import { money, quantityInWords } from "@/lib/inventory/format";
 import {
   applyMask,
   formatCnpj,
+  formatCpfCnpj,
   formatPhone,
   maskInputMode,
   maskMaxLength,
@@ -298,6 +299,7 @@ export function CatalogForm({
   const v = (key: string, fallback = "") => {
     const raw = state.values?.[key] ?? String(record?.[key] ?? fallback);
     if (key === "cnpj") return formatCnpj(raw);
+    if (key === "document") return formatCpfCnpj(raw);
     if (key === "phone") return formatPhone(raw);
     return raw;
   };
@@ -318,6 +320,9 @@ export function CatalogForm({
           "phone",
           "contact_name",
           "address",
+          "document",
+          "email",
+          "notes",
           "description",
         ].map((key) => [
           key,
@@ -327,9 +332,11 @@ export function CatalogForm({
               ? hasVariantsValue
               : key === "cnpj"
                 ? formatCnpj(String(record[key] ?? ""))
-                : key === "phone"
-                  ? formatPhone(String(record[key] ?? ""))
-                  : String(record[key] ?? ""),
+                : key === "document"
+                  ? formatCpfCnpj(String(record[key] ?? ""))
+                  : key === "phone"
+                    ? formatPhone(String(record[key] ?? ""))
+                    : String(record[key] ?? ""),
         ]),
       )
     : undefined;
@@ -360,7 +367,11 @@ export function CatalogForm({
             name="name"
             required
             maxLength={
-              entity === "products" || entity === "suppliers" ? 120 : 80
+              entity === "products" ||
+              entity === "suppliers" ||
+              entity === "customers"
+                ? 120
+                : 80
             }
             value={v("name")}
             hint={
@@ -563,6 +574,39 @@ export function CatalogForm({
               />
             </>
           )}
+          {entity === "customers" && (
+            <>
+              <Field
+                label="CPF ou CNPJ"
+                name="document"
+                mask="cpfCnpj"
+                value={v("document")}
+                placeholder="000.000.000-00 ou 00.000.000/0000-00"
+                hint="Opcional. A máscara é aplicada enquanto você digita."
+              />
+              <Field
+                label="Telefone"
+                name="phone"
+                type="tel"
+                mask="phone"
+                value={v("phone")}
+                placeholder="(00) 00000-0000"
+              />
+              <Field
+                label="E-mail"
+                name="email"
+                type="email"
+                maxLength={254}
+                value={v("email")}
+              />
+              <Field
+                label="Observações"
+                name="notes"
+                maxLength={240}
+                value={v("notes")}
+              />
+            </>
+          )}
           {entity === "locations" && (
             <Field
               label="Descrição"
@@ -575,7 +619,11 @@ export function CatalogForm({
             label="Situação do cadastro"
             name="active"
             value={v("active", "true")}
-            hint="Arquivar impede novos recebimentos e preserva todo o histórico."
+            hint={
+              entity === "customers"
+                ? "Arquivar impede novos despachos e preserva todo o histórico."
+                : "Arquivar impede novos recebimentos e preserva todo o histórico."
+            }
           >
             <option value="true">Ativo</option>
             <option value="false">Arquivado</option>

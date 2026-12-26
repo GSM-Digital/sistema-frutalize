@@ -131,12 +131,22 @@ export const stockSuppliersNavigationLink = {
     "Cadastre e consulte os fornecedores usados no recebimento de mercadorias.",
 } as const;
 
+export const stockCustomersNavigationLink = {
+  href: "/dashboard/cadastros/clientes",
+  label: "Clientes cadastrados",
+  shortLabel: "Clientes",
+  icon: "customer",
+  description:
+    "Cadastre e consulte os clientes usados no despacho de mercadorias.",
+} as const;
+
 export const managementMenuLinks = [
   financeArea,
   stockItemsNavigationLink,
   stockProductsNavigationLink,
   stockPackagingNavigationLink,
   stockSuppliersNavigationLink,
+  stockCustomersNavigationLink,
   supportArea,
   teamNavigationLink,
 ] as const;
@@ -169,6 +179,7 @@ export const dashboardSidebarGroups = [
       stockProductsNavigationLink,
       stockPackagingNavigationLink,
       stockSuppliersNavigationLink,
+      stockCustomersNavigationLink,
     ],
   },
   {

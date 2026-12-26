@@ -80,6 +80,13 @@ export type Supplier = BaseCatalog & {
   address: string;
   contact_name: string;
 };
+export type Customer = BaseCatalog & {
+  document: string;
+  phone: string;
+  email: string;
+  notes: string;
+  updated_at: string;
+};
 export type Location = BaseCatalog & { description: string };
 export type ProductInput = {
   id: string;
@@ -268,7 +275,12 @@ export type ActionState = {
 };
 export type SearchParams = Record<string, string | string[] | undefined>;
 export type CatalogEntity =
-  "products" | "variants" | "suppliers" | "locations" | "categories";
+  | "products"
+  | "variants"
+  | "suppliers"
+  | "customers"
+  | "locations"
+  | "categories";
 export type CatalogRecord = {
   id: string;
   name: string;
@@ -308,6 +320,7 @@ export type Database = {
       products: Table<Product>;
       item_variants: Table<Variant>;
       suppliers: Table<Supplier>;
+      customers: Table<Customer>;
       storage_locations: Table<Location>;
       product_inputs: Table<ProductInput>;
       finance_product_prices: Table<{
@@ -347,6 +360,7 @@ export type Database = {
       merchandise_dispatches: Table<{
         id: string;
         request_id: string;
+        customer_id: string | null;
         destination: string;
         dispatched_on: string;
         notes: string | null;
@@ -471,7 +485,11 @@ export type Database = {
           Returns: string;
         };
         dispatch_merchandise: {
-          Args: { p_request_id: string; p_data: Json };
+          Args: {
+            p_request_id: string;
+            p_data: Json;
+            p_customer_id?: string | null;
+          };
           Returns: string;
         };
         production_board_snapshot: {

@@ -77,11 +77,13 @@ test("o despacho descreve a origem do preço unitário", () => {
   );
 });
 
-test("o despacho valida destino, pagamento e itens", () => {
+test("o despacho valida cliente, pagamento e itens", () => {
   const today = businessDate();
   const variantId = randomUUID();
+  const customerId = randomUUID();
   const form = new FormData();
   form.set("request_id", randomUUID());
+  form.set("customer_id", customerId);
   form.set("destination", "Cantinho Frio");
   form.set("dispatched_on", today);
   form.set("notes", "");
@@ -101,12 +103,14 @@ test("o despacho valida destino, pagamento e itens", () => {
     ]),
   );
   const parsed = dispatchInput(form);
+  assert.equal(parsed.p_customer_id, customerId);
+  assert.equal(parsed.p_data.customer_id, customerId);
   assert.equal(parsed.p_data.destination, "Cantinho Frio");
   assert.equal(parsed.p_data.paid, false);
   assert.equal(parsed.p_data.due_on, today);
   assert.equal(parsed.p_data.items[0]?.unit_price, 4.5);
   assert.equal(parsed.p_data.items[0]?.quantity, 10);
 
-  form.set("destination", "A");
-  assert.throws(() => dispatchInput(form), /Cliente ou destino/);
+  form.set("customer_id", "");
+  assert.throws(() => dispatchInput(form), /Selecione uma opção válida/);
 });

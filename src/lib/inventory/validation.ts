@@ -2,7 +2,10 @@ import {
   cnpjChars,
   formatPhone,
   isValidCnpj,
+  isValidCpfCnpj,
+  isValidEmail,
   isValidPhone,
+  normalizeEmail,
   parseMoney,
 } from "../formatters";
 import {
@@ -167,7 +170,9 @@ export function catalogInput(entity: CatalogEntity, data: FormData): Json {
       "name",
       "Nome",
       2,
-      entity === "products" || entity === "suppliers" ? 120 : 80,
+      entity === "products" || entity === "suppliers" || entity === "customers"
+        ? 120
+        : 80,
     ),
     active: data.get("active") === "true",
   };
@@ -238,6 +243,23 @@ export function catalogInput(entity: CatalogEntity, data: FormData): Json {
     values.phone = phone ? formatPhone(phone) : "";
     values.address = textField(data, "address", "Endereço", 0, 240);
     values.contact_name = textField(data, "contact_name", "Contato", 0, 120);
+  }
+  if (entity === "customers") {
+    const document = textField(data, "document", "CPF ou CNPJ", 0, 20)
+      .toUpperCase()
+      .replace(/[^A-Z0-9]/g, "");
+    if (document && !isValidCpfCnpj(document))
+      throw new ValidationError("Confira o CPF ou CNPJ informado.");
+    values.document = document;
+    const phone = textField(data, "phone", "Telefone", 0, 30);
+    if (phone && !isValidPhone(phone))
+      throw new ValidationError("Informe um telefone válido com DDD.");
+    values.phone = phone ? formatPhone(phone) : "";
+    const email = textField(data, "email", "E-mail", 0, 254);
+    if (email && !isValidEmail(email))
+      throw new ValidationError("Informe um e-mail válido.");
+    values.email = email ? normalizeEmail(email) : "";
+    values.notes = textField(data, "notes", "Observações", 0, 240);
   }
   return values;
 }
@@ -583,13 +605,12 @@ export function dispatchInput(data: FormData) {
   const dispatchedOn = dateField(data, "dispatched_on");
   if (!dispatchedOn || dispatchedOn > businessDate())
     throw new ValidationError("A data do despacho não pode estar no futuro.");
-  const destination = textField(
-    data,
-    "destination",
-    "Cliente ou destino",
-    3,
-    80,
-  );
+  const customer_id = uuidField(data, "customer_id");
+  const destinationRaw = data.get("destination");
+  const destination =
+    typeof destinationRaw === "string" ? destinationRaw.trim() : "";
+  if (destination && (destination.length < 2 || destination.length > 120))
+    throw new ValidationError("Selecione o cliente do despacho.");
   const notesRaw = data.get("notes");
   const notes = typeof notesRaw === "string" ? notesRaw.trim() : "";
   if (notes.length > 240)
@@ -653,7 +674,9 @@ export function dispatchInput(data: FormData) {
 
   return {
     p_request_id: uuidField(data, "request_id"),
+    p_customer_id: customer_id,
     p_data: {
+      customer_id,
       destination,
       dispatched_on: dispatchedOn,
       notes,

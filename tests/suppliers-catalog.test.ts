@@ -89,7 +89,7 @@ test("somente o administrador vê Fornecedores cadastrados no menu e na Início"
   assert.equal(
     dashboardSidebarGroups
       .find(({ label }) => label === "Cadastros de estoque")
-      ?.links.at(-1)?.label,
+      ?.links.find(({ label }) => label === "Fornecedores cadastrados")?.label,
     "Fornecedores cadastrados",
   );
 

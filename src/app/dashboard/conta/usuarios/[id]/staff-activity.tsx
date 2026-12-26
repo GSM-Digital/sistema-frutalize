@@ -29,6 +29,7 @@ const entities: Record<string, string> = {
   products: "Itens",
   item_variants: "Embalagens e tamanhos",
   suppliers: "Fornecedores",
+  customers: "Clientes",
   storage_locations: "Locais de estoque",
   receipts: "Recebimentos",
   production_runs: "Produção",

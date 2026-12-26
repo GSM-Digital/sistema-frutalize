@@ -42,18 +42,26 @@ const catalogs: {
     order: "4",
   },
   {
+    title: "Clientes cadastrados",
+    description:
+      "Organize a identificação e os contatos de cada cliente do despacho.",
+    href: "/dashboard/cadastros/clientes",
+    icon: "customer",
+    order: "5",
+  },
+  {
     title: "Locais de estoque",
     description: "Configure áreas, estoques físicos e freezers da fábrica.",
     href: "/dashboard/cadastros/locais",
     icon: "location",
-    order: "5",
+    order: "6",
   },
   {
     title: "Categorias",
     description: "Agrupe os itens para facilitar consultas e recebimentos.",
     href: "/dashboard/cadastros/categorias",
     icon: "category",
-    order: "6",
+    order: "7",
   },
 ];
 
@@ -89,8 +97,8 @@ export default function CatalogsPage() {
         <span className="badge badge-green">Ordem recomendada</span>
         <p>
           Cadastre os itens recebidos, as embalagens usadas na produção e as
-          polpas prontas. Depois informe o fornecedor e o local físico onde o
-          lote ficará guardado.
+          polpas prontas. Depois informe o fornecedor, o cliente do despacho e o
+          local físico onde o lote ficará guardado.
         </p>
         <Link className="text-link" href="/dashboard/recebimentos/novo">
           Ir para recebimento

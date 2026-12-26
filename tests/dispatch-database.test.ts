@@ -69,9 +69,10 @@ test("despacho de mercadoria baixa o estoque e registra a venda", async (t) => {
   }
 
   await user(admin);
-  const save = (entity: string, values: unknown) =>
-    scalar("select save_catalog($1,null,$2,'Cadastro sintético')", [
+  const save = (entity: string, values: unknown, id: string | null = null) =>
+    scalar("select save_catalog($1,$2,$3,'Cadastro sintético')", [
       entity,
+      id,
       JSON.stringify(values),
     ]);
   const pulpCategory = await scalar(
@@ -139,8 +140,13 @@ test("despacho de mercadoria baixa o estoque e registra a venda", async (t) => {
   await db.exec("alter table lots enable trigger block_finished_pulp_receipt");
 
   await user(admin);
+  const customerId = await scalar<string>(
+    "select id from customers where name='Cantinho Frio'",
+  );
+  assert.ok(customerId, "Cantinho Frio entra no cadastro inicial de clientes");
   const requestId = randomUUID();
   const payload = {
+    customer_id: customerId,
     destination: "Cantinho Frio",
     dispatched_on: today,
     notes: "Entrega da manhã",
@@ -154,13 +160,14 @@ test("despacho de mercadoria baixa o estoque e registra a venda", async (t) => {
   };
 
   const dispatchId = await scalar<string>(
-    "select dispatch_merchandise($1,$2)",
-    [requestId, JSON.stringify(payload)],
+    "select dispatch_merchandise($1,$2,$3)",
+    [requestId, JSON.stringify(payload), customerId],
   );
   assert.equal(
-    await scalar("select dispatch_merchandise($1,$2)", [
+    await scalar("select dispatch_merchandise($1,$2,$3)", [
       requestId,
       JSON.stringify(payload),
+      customerId,
     ]),
     dispatchId,
     "a repetição do mesmo pedido não duplica o despacho",
@@ -220,30 +227,82 @@ test("despacho de mercadoria baixa o estoque e registra a venda", async (t) => {
     ),
     46,
   );
+  assert.equal(
+    await scalar("select customer_id from merchandise_dispatches where id=$1", [
+      dispatchId,
+    ]),
+    customerId,
+  );
+  assert.equal(
+    await scalar("select destination from merchandise_dispatches where id=$1", [
+      dispatchId,
+    ]),
+    "Cantinho Frio",
+  );
 
   await user(admin);
   await assert.rejects(
     () =>
-      scalar("select dispatch_merchandise($1,$2)", [
+      scalar("select dispatch_merchandise($1,$2,$3)", [
         randomUUID(),
         JSON.stringify({
           ...payload,
           items: [{ variant_id: pulpVariant, quantity: 20, unit_price: 4.5 }],
         }),
+        customerId,
       ]),
     /Saldo insuficiente/,
   );
 
+  const extraCustomer = await save("customers", {
+    name: "Mercado da Esquina",
+    document: "",
+    phone: "",
+    email: "",
+    notes: "",
+    active: true,
+  });
+  await save(
+    "customers",
+    {
+      name: "Mercado da Esquina",
+      document: "",
+      phone: "",
+      email: "",
+      notes: "",
+      active: false,
+    },
+    extraCustomer,
+  );
+  assert.equal(
+    await scalar("select active from customers where id=$1", [extraCustomer]),
+    false,
+  );
+  await assert.rejects(
+    () =>
+      scalar("select dispatch_merchandise($1,$2,$3)", [
+        randomUUID(),
+        JSON.stringify({
+          ...payload,
+          items: [{ variant_id: otherVariant, quantity: 1, unit_price: 5 }],
+        }),
+        extraCustomer,
+      ]),
+    /Cliente indisponível/,
+  );
+
   const paidRequest = randomUUID();
-  await scalar("select dispatch_merchandise($1,$2)", [
+  await scalar("select dispatch_merchandise($1,$2,$3)", [
     paidRequest,
     JSON.stringify({
+      customer_id: customerId,
       destination: "Cantinho Frio",
       dispatched_on: today,
       paid: true,
       paid_on: today,
       items: [{ variant_id: otherVariant, quantity: 1, unit_price: 5 }],
     }),
+    customerId,
   ]);
   await db.exec("reset role");
   assert.equal(
@@ -258,9 +317,10 @@ test("despacho de mercadoria baixa o estoque e registra a venda", async (t) => {
   await user(outsider);
   await assert.rejects(
     () =>
-      scalar("select dispatch_merchandise($1,$2)", [
+      scalar("select dispatch_merchandise($1,$2,$3)", [
         randomUUID(),
         JSON.stringify(payload),
+        customerId,
       ]),
     /Acesso não autorizado|permission denied/,
   );

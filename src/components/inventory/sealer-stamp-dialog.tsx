@@ -14,17 +14,46 @@ import styles from "./stock-board.module.css";
 export function SealerStampBlock({
   stamp,
   compact = false,
+  onOpen,
 }: {
   stamp: Pick<SealerStamp, "manufacturedOn" | "expiresOn" | "lotCode">;
   compact?: boolean;
+  onOpen?: () => void;
 }) {
   const [fab, val, lot] = sealerStampLines(stamp);
+  const text = `${fab}\n${val}\n${lot}`;
+  const stampLabel = `Datador ${fab}, ${val}, ${lot}`;
+
+  if (compact && onOpen) {
+    return (
+      <button
+        className={`${styles.stampCompact} ${styles.stampTrigger}`}
+        type="button"
+        data-sealer-stamp=""
+        aria-label={`Abrir ${stampLabel}`}
+        draggable={false}
+        onPointerDown={(event) => event.stopPropagation()}
+        onMouseDown={(event) => event.stopPropagation()}
+        onDragStart={(event) => {
+          event.preventDefault();
+          event.stopPropagation();
+        }}
+        onClick={(event) => {
+          event.stopPropagation();
+          onOpen();
+        }}
+      >
+        {text}
+      </button>
+    );
+  }
+
   return (
     <pre
       className={compact ? styles.stampCompact : styles.stampPreview}
-      aria-label={`Datador ${fab}, ${val}, ${lot}`}
+      aria-label={stampLabel}
     >
-      {`${fab}\n${val}\n${lot}`}
+      {text}
     </pre>
   );
 }

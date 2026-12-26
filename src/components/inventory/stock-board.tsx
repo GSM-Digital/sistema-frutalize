@@ -331,7 +331,12 @@ export function StockBoard({
                         className={styles.card}
                         draggable={canDrag && !busy}
                         onDragStart={(event) => {
-                          if (busy || !canDrag) {
+                          if (
+                            busy ||
+                            !canDrag ||
+                            (event.target instanceof Element &&
+                              event.target.closest("[data-sealer-stamp]"))
+                          ) {
                             event.preventDefault();
                             return;
                           }
@@ -364,21 +369,16 @@ export function StockBoard({
                           ) : null}
                         </div>
                         {stamp && card.stage >= 4 && (
-                          <div className={styles.stampCard}>
-                            <SealerStampBlock stamp={stamp} compact />
-                            <button
-                              className="text-link text-sm"
-                              type="button"
-                              onClick={() =>
-                                setSealerStamp({
-                                  stamp,
-                                  requireRead: false,
-                                })
-                              }
-                            >
-                              Ver datador
-                            </button>
-                          </div>
+                          <SealerStampBlock
+                            stamp={stamp}
+                            compact
+                            onOpen={() =>
+                              setSealerStamp({
+                                stamp,
+                                requireRead: false,
+                              })
+                            }
+                          />
                         )}
                         <div className={styles.cardFooter}>
                           <span>

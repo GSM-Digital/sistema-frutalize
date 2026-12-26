@@ -39,9 +39,15 @@ test("a Esteira de produção mantém as cinco colunas fixas na ordem e nos tít
   assert.match(board, /Iniciar produção/);
   assert.match(board, /Registrar polpa pronta/);
   assert.match(board, /Histórico/);
-  assert.match(board, /Ver datador/);
+  assert.doesNotMatch(board, /Ver datador/);
   assert.match(board, /SealerStampDialog/);
+  assert.match(board, /SealerStampBlock/);
   assert.match(board, /requireRead: true/);
+  assert.match(board, /requireRead: false/);
+  assert.match(board, /onOpen=/);
+  assert.match(board, /data-sealer-stamp/);
+  assert.match(styles, /stampTrigger/);
+  assert.match(styles, /cursor: pointer/);
   assert.doesNotMatch(board, /Opções da coluna/);
   assert.doesNotMatch(board, /Excluir coluna/);
   assert.doesNotMatch(board, /saveProductionColumn/);

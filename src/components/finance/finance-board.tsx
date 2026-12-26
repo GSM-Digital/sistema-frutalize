@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   createFinanceEntry,
@@ -24,6 +24,7 @@ import {
   type FinanceCostSettings,
   type PulpPricingRow,
 } from "@/lib/finance/pricing";
+import { Icon } from "@/components/inventory/icon";
 import { EmptyState, Pagination, Panel } from "@/components/inventory/ui";
 import { MaskedInput } from "@/components/masked-input";
 import { money } from "@/lib/inventory/format";
@@ -55,6 +56,33 @@ const periodShortcuts: { preset: FinancePeriodPreset; label: string }[] = [
   { preset: "mes-passado", label: "Mês passado" },
   { preset: "tudo", label: "Tudo" },
 ];
+
+const financeMobileQuery = "(max-width: 767px)";
+
+function financePeriodLabel(filters: FinanceFilters) {
+  if (filters.period.preset === "custom") {
+    const from = filters.period.from
+      ? formatFinanceDate(filters.period.from)
+      : "";
+    const to = filters.period.to ? formatFinanceDate(filters.period.to) : "";
+    if (from && to && from !== to) return `${from} – ${to}`;
+    return from || to || "Período";
+  }
+  return (
+    periodShortcuts.find((item) => item.preset === filters.period.preset)
+      ?.label ?? "Este mês"
+  );
+}
+
+function financeFiltersActive(filters: FinanceFilters) {
+  return Boolean(
+    filters.q || filters.kind !== "todos" || filters.period.preset !== "mes",
+  );
+}
+
+function isFinanceMobile() {
+  return window.matchMedia(financeMobileQuery).matches;
+}
 
 function downloadFile(filename: string, content: string, type: string) {
   const blob = new Blob([content], { type });
@@ -168,8 +196,35 @@ export function FinanceBoard({
   );
   const [state, setState] = useState<FinanceActionState>({});
   const [pending, setPending] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const settleDialog = useRef<HTMLDialogElement>(null);
   const createDialog = useRef<HTMLDialogElement>(null);
+  const statementRef = useRef<HTMLDivElement>(null);
+  const scrollStatementOnMobile = useRef(false);
+  const filtersActive = financeFiltersActive(filters);
+  const periodLabel = financePeriodLabel(filters);
+
+  function scrollStatementIntoView() {
+    statementRef.current?.scrollIntoView({
+      behavior: "smooth",
+      block: "start",
+    });
+  }
+
+  function requestStatementScroll(nextKind: FinanceFilters["kind"]) {
+    if (!isFinanceMobile()) return;
+    if (filters.kind === nextKind) {
+      scrollStatementIntoView();
+      return;
+    }
+    scrollStatementOnMobile.current = true;
+  }
+
+  useEffect(() => {
+    if (!scrollStatementOnMobile.current) return;
+    scrollStatementOnMobile.current = false;
+    scrollStatementIntoView();
+  }, [filters.kind]);
 
   function periodHref(preset: FinancePeriodPreset) {
     const next = financeFilterQuery({
@@ -241,6 +296,8 @@ export function FinanceBoard({
         <Link
           className={`finance-indicator finance-indicator-saldo${filters.kind === "todos" ? " is-active" : ""}`}
           href={kindHref("todos")}
+          scroll={false}
+          onClick={() => requestStatementScroll("todos")}
         >
           <span>Saldo em caixa</span>
           <strong>{money(indicators.cashBalance)}</strong>
@@ -254,6 +311,8 @@ export function FinanceBoard({
         <Link
           className={`finance-indicator finance-indicator-receitas${filters.kind === "entradas" ? " is-active" : ""}`}
           href={kindHref("entradas")}
+          scroll={false}
+          onClick={() => requestStatementScroll("entradas")}
         >
           <span>Entradas / Vendas</span>
           <strong>{money(indicators.inflows)}</strong>
@@ -266,6 +325,8 @@ export function FinanceBoard({
         <Link
           className={`finance-indicator finance-indicator-despesas${filters.kind === "saidas" ? " is-active" : ""}`}
           href={kindHref("saidas")}
+          scroll={false}
+          onClick={() => requestStatementScroll("saidas")}
         >
           <span>Saídas / Custos</span>
           <strong>{money(indicators.outflows)}</strong>
@@ -274,6 +335,12 @@ export function FinanceBoard({
         <Link
           className={`finance-indicator finance-indicator-aberto${indicators.payableOverdueCount ? " is-overdue" : ""}${filters.kind === "pagar" ? " is-active" : ""}`}
           href={kindHref(indicators.payableOverdueCount ? "vencidas" : "pagar")}
+          scroll={false}
+          onClick={() =>
+            requestStatementScroll(
+              indicators.payableOverdueCount ? "vencidas" : "pagar",
+            )
+          }
         >
           <span>Contas a pagar</span>
           <strong>{money(indicators.payableOpen)}</strong>
@@ -285,13 +352,11 @@ export function FinanceBoard({
         </Link>
       </section>
 
-      <FinancePricing
-        pricing={pricing}
-        costSettings={costSettings ?? emptyCostSettings}
-        suggestedPackVolume={suggestedPackVolume}
-      />
       {accountBalances.length > 1 && (
-        <section className="finance-indicators" aria-label="Saldo por conta">
+        <section
+          className="finance-indicators finance-account-balances"
+          aria-label="Saldo por conta"
+        >
           {accountBalances.map((row) => (
             <div className="finance-indicator" key={String(row.id)}>
               <span>{String(row.name)}</span>
@@ -302,327 +367,373 @@ export function FinanceBoard({
         </section>
       )}
 
+      <FinancePricing
+        pricing={pricing}
+        costSettings={costSettings ?? emptyCostSettings}
+        suggestedPackVolume={suggestedPackVolume}
+      />
+
       <FinanceAssistant filters={filters} configured={aiConfigured} />
 
-      <Panel
-        title="Extrato"
-        action={
-          <div className="finance-toolbar no-print">
-            <details className="finance-export">
-              <summary className="btn btn-secondary">Exportar</summary>
-              <div className="finance-export-menu">
-                <button type="button" onClick={exportCsv}>
-                  CSV para Excel
-                </button>
-                <button type="button" onClick={() => window.print()}>
-                  PDF / Imprimir
-                </button>
-                <button type="button" onClick={exportJson}>
-                  JSON
-                </button>
-              </div>
-            </details>
+      <div
+        ref={statementRef}
+        id="finance-extrato"
+        className="finance-statement"
+      >
+        <Panel
+          title="Extrato"
+          action={
+            <div className="finance-toolbar no-print">
+              <details className="finance-export">
+                <summary className="btn btn-secondary">Exportar</summary>
+                <div className="finance-export-menu">
+                  <button type="button" onClick={exportCsv}>
+                    CSV para Excel
+                  </button>
+                  <button type="button" onClick={() => window.print()}>
+                    PDF / Imprimir
+                  </button>
+                  <button type="button" onClick={exportJson}>
+                    JSON
+                  </button>
+                </div>
+              </details>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => {
+                  setState({});
+                  setPaidNow(true);
+                  setEntryKind("saida");
+                  setCreateMethod("");
+                  setCreating(true);
+                  createDialog.current?.showModal();
+                }}
+              >
+                ＋ Novo lançamento
+              </button>
+            </div>
+          }
+        >
+          <div className="finance-filter-shell no-print">
             <button
               type="button"
-              className="btn btn-primary"
-              onClick={() => {
-                setState({});
-                setPaidNow(true);
-                setEntryKind("saida");
-                setCreateMethod("");
-                setCreating(true);
-                createDialog.current?.showModal();
-              }}
+              className={`btn btn-secondary finance-filter-toggle${filtersOpen ? " is-open" : ""}${filtersActive ? " is-active" : ""}`}
+              aria-expanded={filtersOpen}
+              aria-controls="finance-filter-panel"
+              onClick={() => setFiltersOpen((open) => !open)}
             >
-              ＋ Novo lançamento
+              <Icon name="filter" size={16} />
+              <span>Filtros</span>
+              <span className="finance-filter-period">{periodLabel}</span>
+              {filtersActive && (
+                <>
+                  <span className="finance-filter-dot" aria-hidden="true" />
+                  <span className="sr-only">Há filtros aplicados</span>
+                </>
+              )}
+              <span className="finance-filter-chevron" aria-hidden="true" />
             </button>
-          </div>
-        }
-      >
-        <div
-          className="finance-period no-print"
-          role="group"
-          aria-label="Período"
-        >
-          {periodShortcuts.map((item) => (
-            <Link
-              key={item.preset}
-              href={periodHref(item.preset)}
-              className={`btn ${filters.period.preset === item.preset ? "btn-primary" : "btn-secondary"}`}
+            <div
+              id="finance-filter-panel"
+              className="finance-filter-panel"
+              hidden={!filtersOpen}
             >
-              {item.label}
-            </Link>
-          ))}
-        </div>
-        <FilterForm
-          action={path}
-          label="Filtrar extrato financeiro"
-          values={{
-            q: filters.q,
-            tipo: filters.kind === "todos" ? "" : filters.kind,
-            de: filters.period.preset === "custom" ? filters.period.from : "",
-            ate: filters.period.preset === "custom" ? filters.period.to : "",
-            periodo:
-              filters.period.preset === "custom"
-                ? "custom"
-                : filters.period.preset === "mes"
-                  ? ""
-                  : filters.period.preset,
-          }}
-          page={currentPage}
-        >
-          <div className="filter-search">
-            <label htmlFor="finance-search" className="sr-only">
-              Buscar descrição, fornecedor, cliente, produto ou nota
-            </label>
-            <input
-              id="finance-search"
-              name="q"
-              defaultValue={filters.q}
-              type="search"
-              maxLength={80}
-              placeholder="Descrição, fornecedor, cliente, produto ou nota…"
-            />
+              <div className="finance-period" role="group" aria-label="Período">
+                {periodShortcuts.map((item) => (
+                  <Link
+                    key={item.preset}
+                    href={periodHref(item.preset)}
+                    className={`btn ${filters.period.preset === item.preset ? "btn-primary" : "btn-secondary"}`}
+                  >
+                    {item.label}
+                  </Link>
+                ))}
+              </div>
+              <FilterForm
+                action={path}
+                label="Filtrar extrato financeiro"
+                values={{
+                  q: filters.q,
+                  tipo: filters.kind === "todos" ? "" : filters.kind,
+                  de:
+                    filters.period.preset === "custom"
+                      ? filters.period.from
+                      : "",
+                  ate:
+                    filters.period.preset === "custom" ? filters.period.to : "",
+                  periodo:
+                    filters.period.preset === "custom"
+                      ? "custom"
+                      : filters.period.preset === "mes"
+                        ? ""
+                        : filters.period.preset,
+                }}
+                page={currentPage}
+              >
+                <div className="filter-search">
+                  <label htmlFor="finance-search" className="sr-only">
+                    Buscar descrição, fornecedor, cliente, produto ou nota
+                  </label>
+                  <input
+                    id="finance-search"
+                    name="q"
+                    defaultValue={filters.q}
+                    type="search"
+                    maxLength={80}
+                    placeholder="Descrição, fornecedor, cliente, produto ou nota…"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="finance-kind" className="sr-only">
+                    Tipo ou situação
+                  </label>
+                  <select
+                    id="finance-kind"
+                    name="tipo"
+                    defaultValue={filters.kind === "todos" ? "" : filters.kind}
+                  >
+                    <option value="">Todos</option>
+                    <option value="entradas">Entradas (Vendas)</option>
+                    <option value="saidas">Saídas (Custos/Pagas)</option>
+                    <option value="pagar">Contas a pagar</option>
+                    <option value="vencidas">Vencidas</option>
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor="finance-from">De</label>
+                  <input
+                    id="finance-from"
+                    name="de"
+                    type="date"
+                    defaultValue={
+                      filters.period.preset === "custom"
+                        ? filters.period.from
+                        : ""
+                    }
+                  />
+                </div>
+                <div>
+                  <label htmlFor="finance-to">Até</label>
+                  <input
+                    id="finance-to"
+                    name="ate"
+                    type="date"
+                    defaultValue={
+                      filters.period.preset === "custom"
+                        ? filters.period.to
+                        : ""
+                    }
+                  />
+                </div>
+                <input
+                  type="hidden"
+                  name="periodo"
+                  value={
+                    filters.period.preset === "custom"
+                      ? "custom"
+                      : filters.period.preset === "mes"
+                        ? ""
+                        : filters.period.preset
+                  }
+                />
+                {filtersActive && (
+                  <Link className="filter-clear text-link text-sm" href={path}>
+                    Limpar
+                  </Link>
+                )}
+              </FilterForm>
+            </div>
           </div>
-          <div>
-            <label htmlFor="finance-kind" className="sr-only">
-              Tipo ou situação
-            </label>
-            <select
-              id="finance-kind"
-              name="tipo"
-              defaultValue={filters.kind === "todos" ? "" : filters.kind}
-            >
-              <option value="">Todos</option>
-              <option value="entradas">Entradas (Vendas)</option>
-              <option value="saidas">Saídas (Custos/Pagas)</option>
-              <option value="pagar">Contas a pagar</option>
-              <option value="vencidas">Vencidas</option>
-            </select>
-          </div>
-          <div>
-            <label htmlFor="finance-from">De</label>
-            <input
-              id="finance-from"
-              name="de"
-              type="date"
-              defaultValue={
-                filters.period.preset === "custom" ? filters.period.from : ""
-              }
-            />
-          </div>
-          <div>
-            <label htmlFor="finance-to">Até</label>
-            <input
-              id="finance-to"
-              name="ate"
-              type="date"
-              defaultValue={
-                filters.period.preset === "custom" ? filters.period.to : ""
-              }
-            />
-          </div>
-          <input
-            type="hidden"
-            name="periodo"
-            value={
-              filters.period.preset === "custom"
-                ? "custom"
-                : filters.period.preset === "mes"
-                  ? ""
-                  : filters.period.preset
-            }
-          />
-          {(filters.q ||
-            filters.kind !== "todos" ||
-            filters.period.preset !== "mes") && (
-            <Link className="filter-clear text-link text-sm" href={path}>
-              Limpar
-            </Link>
-          )}
-        </FilterForm>
 
-        <FinanceChart series={series} categories={categories} />
+          <FinanceChart series={series} categories={categories} />
 
-        {pageEntries.length ? (
-          <>
-            <ul className="finance-mobile-list" aria-label="Extrato financeiro">
-              {pageEntries.map((entry) => (
-                <li className="finance-mobile-card" key={entry.id}>
-                  <div className="finance-mobile-top">
-                    <span className={`badge ${statusClass(entry)}`}>
-                      {financeStatusLabel(entry)}
-                    </span>
-                    <strong
-                      className={
-                        entry.kind === "in"
-                          ? "finance-amount-in"
-                          : "finance-amount-out"
-                      }
-                    >
-                      {signedMoney(entry)}
-                    </strong>
-                  </div>
-                  <p className="finance-mobile-title">{entry.description}</p>
-                  <p className="table-sub">
-                    {formatFinanceDate(entry.date)}
-                    {entry.dueOn && entry.remaining > 0
-                      ? ` · vence ${formatFinanceDate(entry.dueOn)}`
-                      : ""}
-                    {` · ${entry.origin} · ${entry.category}`}
-                    {entry.paymentMethod || entry.accountName
-                      ? ` · ${[entry.paymentMethod, entry.accountName]
-                          .filter(Boolean)
-                          .join(" · ")}`
-                      : ""}
-                  </p>
-                  {(entry.party || entry.invoice) && (
-                    <p className="table-sub">
-                      {[entry.party, entry.invoice ? `NF ${entry.invoice}` : ""]
-                        .filter(Boolean)
-                        .join(" · ")}
-                    </p>
-                  )}
-                  <div className="finance-row-actions no-print">
-                    {entry.invoiceAttachmentId && (
-                      <a
-                        className="text-link"
-                        href={`${documentBasePath}/${entry.invoiceAttachmentId}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                      >
-                        Abrir nota
-                      </a>
-                    )}
-                    {entry.remaining > 0 && (
-                      <button
-                        type="button"
-                        className="btn btn-secondary"
-                        onClick={() => {
-                          setState({});
-                          setSettleEntry(entry);
-                          setSettleMethod(entry.paymentMethod);
-                          settleDialog.current?.showModal();
-                        }}
-                      >
-                        {entry.kind === "in"
-                          ? "Marcar como recebido"
-                          : "Marcar como pago"}
-                      </button>
-                    )}
-                  </div>
-                </li>
-              ))}
-            </ul>
-            <div className="table-scroll finance-desktop-table">
-              <table>
-                <caption className="sr-only">Extrato financeiro</caption>
-                <thead>
-                  <tr>
-                    <th>Data</th>
-                    <th>Descrição</th>
-                    <th>Categoria</th>
-                    <th>Situação</th>
-                    <th>Valor</th>
-                    <th className="no-print">Ação</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {pageEntries.map((entry) => (
-                    <tr key={entry.id}>
-                      <td className="whitespace-nowrap">
-                        {formatFinanceDate(entry.date)}
-                        {entry.dueOn && entry.remaining > 0 && (
-                          <span className="table-sub">
-                            Vence {formatFinanceDate(entry.dueOn)}
-                          </span>
-                        )}
-                      </td>
-                      <td>
-                        {entry.description}
-                        <span className="table-sub">
-                          {[
-                            entry.origin,
-                            entry.party,
-                            entry.invoice ? `NF ${entry.invoice}` : "",
-                            entry.paymentMethod,
-                            entry.accountName,
-                          ]
-                            .filter(Boolean)
-                            .join(" · ")}
-                        </span>
-                      </td>
-                      <td>{entry.category}</td>
-                      <td>
-                        <span className={`badge ${statusClass(entry)}`}>
-                          {financeStatusLabel(entry)}
-                        </span>
-                      </td>
-                      <td
-                        className={`whitespace-nowrap tabular-nums ${
+          {pageEntries.length ? (
+            <>
+              <ul
+                className="finance-mobile-list"
+                aria-label="Extrato financeiro"
+              >
+                {pageEntries.map((entry) => (
+                  <li className="finance-mobile-card" key={entry.id}>
+                    <div className="finance-mobile-top">
+                      <span className={`badge ${statusClass(entry)}`}>
+                        {financeStatusLabel(entry)}
+                      </span>
+                      <strong
+                        className={
                           entry.kind === "in"
                             ? "finance-amount-in"
                             : "finance-amount-out"
-                        }`}
+                        }
                       >
                         {signedMoney(entry)}
-                        {entry.remaining > 0 && (
-                          <span className="table-sub">
-                            Em aberto {money(entry.remaining)}
-                          </span>
-                        )}
-                      </td>
-                      <td className="table-actions no-print">
-                        <div className="finance-row-actions">
-                          {entry.invoiceAttachmentId && (
-                            <a
-                              className="text-link"
-                              href={`${documentBasePath}/${entry.invoiceAttachmentId}`}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                            >
-                              Nota
-                            </a>
-                          )}
-                          {entry.remaining > 0 && (
-                            <button
-                              type="button"
-                              className="btn btn-secondary"
-                              onClick={() => {
-                                setState({});
-                                setSettleEntry(entry);
-                                setSettleMethod(entry.paymentMethod);
-                                settleDialog.current?.showModal();
-                              }}
-                            >
-                              {entry.kind === "in"
-                                ? "Marcar como recebido"
-                                : "Marcar como pago"}
-                            </button>
-                          )}
-                        </div>
-                      </td>
+                      </strong>
+                    </div>
+                    <p className="finance-mobile-title">{entry.description}</p>
+                    <p className="table-sub">
+                      {formatFinanceDate(entry.date)}
+                      {entry.dueOn && entry.remaining > 0
+                        ? ` · vence ${formatFinanceDate(entry.dueOn)}`
+                        : ""}
+                      {` · ${entry.origin} · ${entry.category}`}
+                      {entry.paymentMethod || entry.accountName
+                        ? ` · ${[entry.paymentMethod, entry.accountName]
+                            .filter(Boolean)
+                            .join(" · ")}`
+                        : ""}
+                    </p>
+                    {(entry.party || entry.invoice) && (
+                      <p className="table-sub">
+                        {[
+                          entry.party,
+                          entry.invoice ? `NF ${entry.invoice}` : "",
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </p>
+                    )}
+                    <div className="finance-row-actions no-print">
+                      {entry.invoiceAttachmentId && (
+                        <a
+                          className="text-link"
+                          href={`${documentBasePath}/${entry.invoiceAttachmentId}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          Abrir nota
+                        </a>
+                      )}
+                      {entry.remaining > 0 && (
+                        <button
+                          type="button"
+                          className="btn btn-secondary"
+                          onClick={() => {
+                            setState({});
+                            setSettleEntry(entry);
+                            setSettleMethod(entry.paymentMethod);
+                            settleDialog.current?.showModal();
+                          }}
+                        >
+                          {entry.kind === "in"
+                            ? "Marcar como recebido"
+                            : "Marcar como pago"}
+                        </button>
+                      )}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+              <div className="table-scroll finance-desktop-table">
+                <table>
+                  <caption className="sr-only">Extrato financeiro</caption>
+                  <thead>
+                    <tr>
+                      <th>Data</th>
+                      <th>Descrição</th>
+                      <th>Categoria</th>
+                      <th>Situação</th>
+                      <th>Valor</th>
+                      <th className="no-print">Ação</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </>
-        ) : (
-          <EmptyState
-            title="Nenhum lançamento neste recorte"
-            description="Ajuste o período ou registre uma venda, um recebimento ou uma conta a pagar."
-          />
-        )}
-        {visible.length > 0 && (
-          <Pagination
-            count={visible.length}
-            page={currentPage}
-            path={path}
-            params={search}
-          />
-        )}
-      </Panel>
+                  </thead>
+                  <tbody>
+                    {pageEntries.map((entry) => (
+                      <tr key={entry.id}>
+                        <td className="whitespace-nowrap">
+                          {formatFinanceDate(entry.date)}
+                          {entry.dueOn && entry.remaining > 0 && (
+                            <span className="table-sub">
+                              Vence {formatFinanceDate(entry.dueOn)}
+                            </span>
+                          )}
+                        </td>
+                        <td>
+                          {entry.description}
+                          <span className="table-sub">
+                            {[
+                              entry.origin,
+                              entry.party,
+                              entry.invoice ? `NF ${entry.invoice}` : "",
+                              entry.paymentMethod,
+                              entry.accountName,
+                            ]
+                              .filter(Boolean)
+                              .join(" · ")}
+                          </span>
+                        </td>
+                        <td>{entry.category}</td>
+                        <td>
+                          <span className={`badge ${statusClass(entry)}`}>
+                            {financeStatusLabel(entry)}
+                          </span>
+                        </td>
+                        <td
+                          className={`whitespace-nowrap tabular-nums ${
+                            entry.kind === "in"
+                              ? "finance-amount-in"
+                              : "finance-amount-out"
+                          }`}
+                        >
+                          {signedMoney(entry)}
+                          {entry.remaining > 0 && (
+                            <span className="table-sub">
+                              Em aberto {money(entry.remaining)}
+                            </span>
+                          )}
+                        </td>
+                        <td className="table-actions no-print">
+                          <div className="finance-row-actions">
+                            {entry.invoiceAttachmentId && (
+                              <a
+                                className="text-link"
+                                href={`${documentBasePath}/${entry.invoiceAttachmentId}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                              >
+                                Nota
+                              </a>
+                            )}
+                            {entry.remaining > 0 && (
+                              <button
+                                type="button"
+                                className="btn btn-secondary"
+                                onClick={() => {
+                                  setState({});
+                                  setSettleEntry(entry);
+                                  setSettleMethod(entry.paymentMethod);
+                                  settleDialog.current?.showModal();
+                                }}
+                              >
+                                {entry.kind === "in"
+                                  ? "Marcar como recebido"
+                                  : "Marcar como pago"}
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          ) : (
+            <EmptyState
+              title="Nenhum lançamento neste recorte"
+              description="Ajuste o período ou registre uma venda, um recebimento ou uma conta a pagar."
+            />
+          )}
+          {visible.length > 0 && (
+            <Pagination
+              count={visible.length}
+              page={currentPage}
+              path={path}
+              params={search}
+            />
+          )}
+        </Panel>
+      </div>
 
       {state.error && (
         <p className="notice no-print" role="alert">

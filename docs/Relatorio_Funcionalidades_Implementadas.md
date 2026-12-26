@@ -23,7 +23,7 @@ O Sistema Frutalize é uma aplicação web em português do Brasil, construída 
 ## 2. Autenticação, conta e permissões
 
 - Login e sessão com Supabase Auth; rotas protegidas redirecionam para autenticação e limitam o retorno a caminhos internos permitidos.
-- Primeiro acesso e recuperação permitem definir senha com validação de comprimento e composição; a sessão é encerrada após a troca.
+- Primeiro acesso e recuperação permitem definir senha com no mínimo 8 caracteres; a sessão é encerrada após a troca.
 - Cloudflare Turnstile é opcional. Quando configurado integralmente, a validação ocorre no servidor; configuração parcial bloqueia o envio.
 - `staff_members` associa identidade, nome, papel e estado ativo. Páginas, ações e funções de banco revalidam acesso. O bloqueio da equipe impede novas operações autorizadas.
 - Administradores podem vincular usuários Auth existentes, convidar pessoas quando a chave administrativa estiver configurada, ajustar papel, bloquear ou reativar com motivo e auditoria. A remoção do último administrador ativo é impedida.

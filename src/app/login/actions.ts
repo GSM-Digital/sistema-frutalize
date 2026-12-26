@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { isValidEmail, normalizeEmail } from "@/lib/formatters";
 import { safeReturnPath } from "@/lib/inventory/validation";
+import { passwordMinLength } from "@/lib/password";
 import { verifyTurnstile } from "@/lib/turnstile";
 
 export async function login(formData: FormData) {
@@ -14,7 +15,7 @@ export async function login(formData: FormData) {
   const email = normalizeEmail(String(formData.get("email") ?? ""));
   const password = String(formData.get("password") ?? "");
 
-  if (!isValidEmail(email) || password.length < 8) {
+  if (!isValidEmail(email) || password.length < passwordMinLength) {
     redirect(
       "/login?erro=Informe+o+e-mail+e+uma+senha+de+pelo+menos+8+caracteres.",
     );

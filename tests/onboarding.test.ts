@@ -34,15 +34,10 @@ test("o cadastro aceita dados pessoais e ignora a função, o setor e o perfil d
 });
 
 test("usa a mesma regra de senha na etapa guiada e no servidor", () => {
+  assert.equal(validOnboardingPassword("12345678"), true);
+  assert.equal(validOnboardingPassword("abcdefgh"), true);
   assert.equal(validOnboardingPassword("Exemplo1!"), true);
-  for (const password of [
-    "exemplo1!",
-    "EXEMPLO1!",
-    "Exemplo!!",
-    "Exemplo12",
-    "Ax1!",
-    "Exemplo1!".repeat(15),
-  ])
+  for (const password of ["1234567", "abcdefg", "a".repeat(129)])
     assert.equal(validOnboardingPassword(password), false);
 });
 

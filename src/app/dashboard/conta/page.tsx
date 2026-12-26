@@ -3,6 +3,7 @@ import Link from "next/link";
 import { EditForm } from "@/components/edit-form";
 import { MaskedInput } from "@/components/masked-input";
 import { displayPhone, formatPhone } from "@/lib/formatters";
+import { passwordHelp } from "@/lib/password";
 import { getAdminUsers, roleName } from "./users";
 import {
   changePassword,
@@ -189,8 +190,7 @@ export default async function AccountPage({
             </summary>
             <div className="account-password-content">
               <p className="muted">
-                Use pelo menos 8 caracteres, com maiúscula, minúscula, número e
-                símbolo. Você entrará novamente após salvar.
+                {passwordHelp} Você entrará novamente após salvar.
               </p>
               {enviado === "1" && (
                 <p role="status" className="account-success">

@@ -11,7 +11,7 @@ additional_redirect_urls = ["https://sistema-frutalize.vercel.app/**", "http://l
 enable_signup = false
 enable_anonymous_sign_ins = false
 minimum_password_length = 8
-password_requirements = "lower_upper_letters_digits_symbols"
+password_requirements = ""
 
 [auth.email]
 enable_signup = true

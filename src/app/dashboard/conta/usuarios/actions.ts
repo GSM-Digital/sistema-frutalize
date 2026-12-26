@@ -11,6 +11,7 @@ import {
   normalizeEmail,
 } from "@/lib/formatters";
 import { isUuid } from "@/lib/inventory/validation";
+import { passwordHelp, validPassword } from "@/lib/password";
 import { getAdminUsers } from "../users";
 
 const path = (id: string) => `/dashboard/conta/usuarios/${id}`;
@@ -163,17 +164,9 @@ export async function saveMemberPassword(form: FormData) {
   if (
     typeof password !== "string" ||
     password !== form.get("confirmation") ||
-    password.length < 8 ||
-    password.length > 128 ||
-    !/[a-z]/.test(password) ||
-    !/[A-Z]/.test(password) ||
-    !/\d/.test(password) ||
-    !/[^A-Za-z0-9]/.test(password)
+    !validPassword(password)
   )
-    return fail(
-      id,
-      "Use 8 caracteres ou mais, com maiúscula, minúscula, número e símbolo.",
-    );
+    return fail(id, passwordHelp);
   const provider = authAdmin();
   if (!provider)
     return fail(id, "A administração do login precisa ser configurada.");

@@ -7,6 +7,7 @@ import { OnboardingShell } from "@/components/onboarding/shell";
 import { OnboardingWizard } from "@/components/onboarding/wizard";
 import { agentName } from "@/lib/agent/system-prompt";
 import { roleName } from "@/app/dashboard/conta/users";
+import { passwordHelp } from "@/lib/password";
 import Image from "next/image";
 export const instant = false;
 export default async function FirstAccess({
@@ -71,8 +72,7 @@ export default async function FirstAccess({
               required
             />
             <span className="muted mt-2 block text-xs leading-5">
-              Use pelo menos 8 caracteres, com maiúscula, minúscula, número e
-              símbolo.
+              {passwordHelp}
             </span>
           </label>
           <label className="block text-sm">

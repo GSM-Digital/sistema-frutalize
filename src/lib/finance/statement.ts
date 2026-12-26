@@ -1,5 +1,6 @@
 import type { Json, SearchParams } from "@/lib/inventory/types";
 import { addDays, businessDate } from "@/lib/inventory/validation";
+import { displayLotCode, lotDisplayName } from "@/lib/inventory/lot-display";
 import {
   categoryFromLotName,
   expenseCategoryLabel,
@@ -22,7 +23,17 @@ export type FinanceLotInfo = {
   category_name: string;
   supplier_name: string;
   reference: string;
+  sealer_lot_code?: string | null;
 };
+
+export type FinanceLinkedLot = {
+  id: string;
+  productName: string;
+  code: string | null;
+  label: string;
+};
+
+export type FinanceLotLinks = Record<string, string[]>;
 
 export type FinancePeriod = {
   preset: FinancePeriodPreset;
@@ -56,6 +67,8 @@ export type FinanceEntry = {
   paidAmount: number;
   paymentMethod: string;
   accountName: string;
+  notes: string;
+  lots: FinanceLinkedLot[];
   searchText: string;
 };
 
@@ -262,6 +275,75 @@ function originForTitle(row: FinanceRow) {
   return remainingOf(row) > 0 ? "Conta a pagar" : "Despesa";
 }
 
+function uniqueIds(values: Array<string | null | undefined>) {
+  return [
+    ...new Set(values.map((value) => value?.trim() ?? "").filter(Boolean)),
+  ];
+}
+
+export function financeLinkedLot(lot: FinanceLotInfo): FinanceLinkedLot {
+  const code = displayLotCode(lot.sealer_lot_code);
+  const productName = lot.product_name.trim();
+  return {
+    id: lot.id,
+    productName,
+    code,
+    label: productName
+      ? lotDisplayName(productName, lot.sealer_lot_code)
+      : (code ?? "Lote"),
+  };
+}
+
+function linkedLotsFromIds(
+  lotIds: string[],
+  lotsById: Map<string, FinanceLotInfo>,
+) {
+  return uniqueIds(lotIds)
+    .map((id) => lotsById.get(id))
+    .filter((lot): lot is FinanceLotInfo => Boolean(lot))
+    .map(financeLinkedLot);
+}
+
+export function commercialOrderLotIds(
+  commercial: FinanceSnapshot | null | undefined,
+  orderId: string,
+) {
+  if (!orderId) return [];
+  const shipmentIds = new Set(
+    snapshotRows(commercial, "shipments")
+      .filter((row) => asText(row.order_id) === orderId)
+      .map((row) => asText(row.id))
+      .filter(Boolean),
+  );
+  const shipped = snapshotRows(commercial, "shipment_lines")
+    .filter((row) => shipmentIds.has(asText(row.shipment_id)))
+    .map((row) => asText(row.lot_id));
+  const reserved = snapshotRows(commercial, "reservations")
+    .filter(
+      (row) =>
+        asText(row.order_id) === orderId && asText(row.status) !== "cancelled",
+    )
+    .map((row) => asText(row.lot_id));
+  return uniqueIds([...shipped, ...reserved]);
+}
+
+function lotIdsForTitle(
+  row: FinanceRow,
+  lotLinks: FinanceLotLinks,
+  commercial: FinanceSnapshot | null | undefined,
+) {
+  const titleId = asText(row.id);
+  const sourceType = asText(row.source_type);
+  const sourceId = asText(row.source_id);
+  return uniqueIds([
+    asText(row.lot_id),
+    ...(lotLinks[titleId] ?? []),
+    ...(sourceType === "order"
+      ? commercialOrderLotIds(commercial, sourceId)
+      : []),
+  ]);
+}
+
 function inPeriod(date: string, period: FinancePeriod) {
   if (period.preset === "tudo" || (!period.from && !period.to)) return true;
   if (!date) return false;
@@ -279,11 +361,13 @@ export function buildFinanceEntries({
   finance,
   commercial,
   lots = [],
+  lotLinks = {},
   today = businessDate(),
 }: {
   finance: FinanceSnapshot;
   commercial?: FinanceSnapshot | null;
   lots?: FinanceLotInfo[];
+  lotLinks?: FinanceLotLinks;
   today?: string;
 }): FinanceEntry[] {
   const titles = snapshotRows(finance, "titles");
@@ -321,12 +405,18 @@ export function buildFinanceEntries({
       asText(row.supplier_name) ||
       lot?.supplier_name ||
       asText(row.customer_name) ||
+      asText(row.sale_channel) ||
       "";
     const invoice = asText(row.invoice_reference) || lot?.reference || "";
     const description = asText(row.description) || "Lançamento financeiro";
     const origin = originForTitle(row);
     const category = categoryForTitle(row, lot);
     const kind = row.kind === "receivable" ? "in" : "out";
+    const notes = asText(row.payment_notes);
+    const linkedLots = linkedLotsFromIds(
+      lotIdsForTitle(row, lotLinks, commercial),
+      lotsById,
+    );
     const searchText = [
       description,
       origin,
@@ -336,9 +426,14 @@ export function buildFinanceEntries({
       lot?.product_name,
       paymentMethod,
       accountName,
-      asText(row.payment_notes),
+      notes,
       asText(row.sale_channel),
       expenseCategoryLabel(asText(row.expense_category)),
+      ...linkedLots.flatMap((item) => [
+        item.label,
+        item.code,
+        item.productName,
+      ]),
     ]
       .join(" ")
       .toLocaleLowerCase("pt-BR");
@@ -363,6 +458,8 @@ export function buildFinanceEntries({
       paidAmount,
       paymentMethod,
       accountName,
+      notes,
+      lots: linkedLots,
       searchText,
     };
   });
@@ -398,6 +495,13 @@ export function buildFinanceEntries({
       .map((line) => asText(line.description) || asText(line.name))
       .filter(Boolean)
       .join(" ");
+    const linkedLots = linkedLotsFromIds(
+      uniqueIds([
+        ...(lotLinks[`order:${orderId}`] ?? []),
+        ...commercialOrderLotIds(commercial, orderId),
+      ]),
+      lotsById,
+    );
     entries.push({
       id: `order:${orderId}`,
       titleId: null,
@@ -418,7 +522,19 @@ export function buildFinanceEntries({
       paidAmount: 0,
       paymentMethod: "",
       accountName: "",
-      searchText: [description, party, products, "venda"]
+      notes: "",
+      lots: linkedLots,
+      searchText: [
+        description,
+        party,
+        products,
+        "venda",
+        ...linkedLots.flatMap((item) => [
+          item.label,
+          item.code,
+          item.productName,
+        ]),
+      ]
         .join(" ")
         .toLocaleLowerCase("pt-BR"),
     });

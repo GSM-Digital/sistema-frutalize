@@ -5,6 +5,7 @@ import {
   filterFinanceEntries,
   financeCsv,
   financeIndicators,
+  financeLinkedLot,
   parseFinanceFilters,
   resolveFinancePeriod,
 } from "../src/lib/finance/statement";
@@ -87,6 +88,23 @@ const lots = [
     category_name: "Frutas",
     supplier_name: "Sítio Verde",
     reference: "NF-10",
+    sealer_lot_code: "0001",
+  },
+  {
+    id: "lot-2",
+    product_name: "Polpa Goiaba",
+    category_name: "Polpas",
+    supplier_name: "Produção interna",
+    reference: "",
+    sealer_lot_code: "0002",
+  },
+  {
+    id: "lot-3",
+    product_name: "Polpa Manga",
+    category_name: "Polpas",
+    supplier_name: "Produção interna",
+    reference: "",
+    sealer_lot_code: "0003",
   },
 ];
 
@@ -182,6 +200,134 @@ test("o extrato filtra vendas, custos, contas a pagar e busca por nota", () => {
   assert.equal(
     entries.find((entry) => entry.titleId === "t-buy")?.category,
     "Matéria-prima (Frutas)",
+  );
+});
+
+test("o extrato liga recebimentos e vendas aos lotes com código unificado", () => {
+  const entries = buildFinanceEntries({
+    finance: {
+      ...finance,
+      titles: [
+        ...finance.titles,
+        {
+          id: "t-sale-dispatch",
+          kind: "receivable",
+          description: "Venda Cantinho Frio · Polpa Goiaba · 40 un",
+          amount: 124.4,
+          remaining_amount: 0,
+          paid_amount: 124.4,
+          competence_on: "2026-12-26",
+          due_on: "2026-12-26",
+          source_type: "dispatch",
+          source_id: "line-1",
+          sale_channel: "Cantinho Frio",
+          payment_method: "Pix",
+          payment_notes: "Entrega no balcão",
+          status: "paid",
+        },
+        {
+          id: "t-manual",
+          kind: "payable",
+          description: "Energia da fábrica",
+          amount: 90,
+          remaining_amount: 90,
+          paid_amount: 0,
+          competence_on: "2026-12-21",
+          due_on: "2026-12-28",
+          payment_notes: "Conta da concessionária",
+          status: "open",
+        },
+      ],
+    },
+    lots,
+    lotLinks: {
+      "t-sale-dispatch": ["lot-2", "lot-3"],
+    },
+    today,
+    commercial: {
+      customers: [{ id: "c1", name: "Mercado Central" }],
+      orders: [
+        {
+          id: "o1",
+          customer_id: "c1",
+          status: "shipped",
+          created_at: "2026-12-18T15:00:00Z",
+        },
+      ],
+      lines: [
+        {
+          id: "l1",
+          order_id: "o1",
+          quantity: 2,
+          unit_price: 15,
+          description: "Polpa 100g",
+        },
+      ],
+      shipments: [{ id: "sh1", order_id: "o1" }],
+      shipment_lines: [
+        { id: "sl1", shipment_id: "sh1", lot_id: "lot-2" },
+        { id: "sl2", shipment_id: "sh1", lot_id: "lot-3" },
+      ],
+    },
+  });
+
+  const receipt = entries.find((entry) => entry.titleId === "t-buy");
+  assert.deepEqual(
+    receipt?.lots.map((lot) => lot.label),
+    ["Manga · L 0001"],
+  );
+  assert.equal(receipt?.lots[0]?.id, "lot-1");
+
+  const sale = entries.find((entry) => entry.titleId === "t-sale-dispatch");
+  assert.deepEqual(
+    sale?.lots.map((lot) => lot.code),
+    ["L 0002", "L 0003"],
+  );
+  assert.equal(sale?.notes, "Entrega no balcão");
+  assert.equal(sale?.party, "Cantinho Frio");
+
+  const order = entries.find((entry) => entry.orderId === "o1");
+  assert.deepEqual(
+    order?.lots.map((lot) => lot.label),
+    ["Polpa Goiaba · L 0002", "Polpa Manga · L 0003"],
+  );
+
+  const manual = entries.find((entry) => entry.titleId === "t-manual");
+  assert.deepEqual(manual?.lots, []);
+  assert.equal(manual?.notes, "Conta da concessionária");
+
+  assert.equal(
+    filterFinanceEntries(entries, {
+      q: "L 0002",
+      kind: "todos",
+      period: { preset: "tudo", from: "", to: "" },
+    }).some((entry) => entry.titleId === "t-sale-dispatch"),
+    true,
+  );
+});
+
+test("o lote financeiro nunca exibe código técnico interno", () => {
+  assert.equal(
+    financeLinkedLot({
+      id: "lot-x",
+      product_name: "Polpa Goiaba",
+      category_name: "Polpas",
+      supplier_name: "Produção interna",
+      reference: "",
+      sealer_lot_code: "0007",
+    }).label,
+    "Polpa Goiaba · L 0007",
+  );
+  assert.equal(
+    financeLinkedLot({
+      id: "lot-y",
+      product_name: "Fruta Manga",
+      category_name: "Frutas",
+      supplier_name: "Sítio Verde",
+      reference: "",
+      sealer_lot_code: null,
+    }).code,
+    null,
   );
 });
 

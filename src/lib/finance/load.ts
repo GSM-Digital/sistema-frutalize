@@ -10,9 +10,12 @@ import {
   type PulpPricingRow,
 } from "@/lib/finance/pricing";
 import {
+  asText,
+  commercialOrderLotIds,
   monthStart,
   snapshotRows,
   type FinanceLotInfo,
+  type FinanceLotLinks,
   type FinanceSnapshot,
 } from "@/lib/finance/statement";
 import { resolveProvider } from "@/lib/agent/provider";
@@ -35,6 +38,170 @@ function asOptionalNumber(value: unknown) {
   if (value === null || value === undefined || value === "") return null;
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : null;
+}
+
+function uniqueIds(values: Array<string | null | undefined>) {
+  return [
+    ...new Set(values.map((value) => value?.trim() ?? "").filter(Boolean)),
+  ];
+}
+
+function mapLotInfo(lot: {
+  id: string;
+  product_name: string;
+  category_name: string;
+  supplier_name: string;
+  reference: string;
+  sealer_lot_code?: string | null;
+}): FinanceLotInfo {
+  return {
+    id: lot.id,
+    product_name: lot.product_name,
+    category_name: lot.category_name,
+    supplier_name: lot.supplier_name,
+    reference: lot.reference,
+    sealer_lot_code: lot.sealer_lot_code ?? null,
+  };
+}
+
+async function loadFinanceLotContext(
+  access: ReadyAccess,
+  finance: FinanceSnapshot,
+  commercial: FinanceSnapshot | null,
+) {
+  const titles = snapshotRows(finance, "titles");
+  const lotLinks: FinanceLotLinks = {};
+  const lotIds = new Set<string>();
+  const receiptIdsWithoutLot = uniqueIds(
+    titles
+      .filter((row) => !asText(row.lot_id))
+      .map((row) => asText(row.receipt_id)),
+  );
+  const titleIds = uniqueIds(titles.map((row) => asText(row.id)));
+  const dispatchLineIds = uniqueIds(
+    titles
+      .filter((row) => asText(row.source_type) === "dispatch")
+      .map((row) => asText(row.source_id)),
+  );
+
+  for (const row of titles) {
+    const titleId = asText(row.id);
+    const lotId = asText(row.lot_id);
+    if (lotId) {
+      lotIds.add(lotId);
+      lotLinks[titleId] = uniqueIds([...(lotLinks[titleId] ?? []), lotId]);
+    }
+    if (asText(row.source_type) === "order") {
+      const orderLots = commercialOrderLotIds(
+        commercial,
+        asText(row.source_id),
+      );
+      if (orderLots.length) {
+        lotLinks[titleId] = uniqueIds([
+          ...(lotLinks[titleId] ?? []),
+          ...orderLots,
+        ]);
+        for (const id of orderLots) lotIds.add(id);
+      }
+    }
+  }
+
+  for (const order of snapshotRows(commercial, "orders")) {
+    const orderId = asText(order.id);
+    const orderLots = commercialOrderLotIds(commercial, orderId);
+    if (!orderLots.length) continue;
+    lotLinks[`order:${orderId}`] = orderLots;
+    for (const id of orderLots) lotIds.add(id);
+  }
+
+  if (titleIds.length || dispatchLineIds.length) {
+    const lineQueries = [];
+    if (titleIds.length) {
+      lineQueries.push(
+        access.supabase
+          .from("merchandise_dispatch_lines")
+          .select("id,title_id,dispatch_id")
+          .in("title_id", titleIds),
+      );
+    }
+    if (dispatchLineIds.length) {
+      lineQueries.push(
+        access.supabase
+          .from("merchandise_dispatch_lines")
+          .select("id,title_id,dispatch_id")
+          .in("id", dispatchLineIds),
+      );
+    }
+    const lineResults = await Promise.all(lineQueries);
+    const lines = lineResults.flatMap((result) =>
+      result.error ? [] : (result.data ?? []),
+    );
+    const lineIds = uniqueIds(lines.map((line) => line.id));
+    if (lineIds.length) {
+      const { data: allocations, error } = await access.supabase
+        .from("merchandise_dispatch_allocations")
+        .select("line_id,lot_id")
+        .in("line_id", lineIds);
+      if (!error) {
+        const lotsByLine = new Map<string, string[]>();
+        for (const allocation of allocations ?? []) {
+          const lineId = allocation.line_id;
+          const lotId = allocation.lot_id;
+          if (!lineId || !lotId) continue;
+          lotsByLine.set(
+            lineId,
+            uniqueIds([...(lotsByLine.get(lineId) ?? []), lotId]),
+          );
+          lotIds.add(lotId);
+        }
+        for (const line of lines) {
+          const linked = lotsByLine.get(line.id) ?? [];
+          if (!linked.length) continue;
+          const titleId =
+            line.title_id ||
+            titles.find(
+              (row) =>
+                asText(row.source_type) === "dispatch" &&
+                asText(row.source_id) === line.id,
+            )?.id;
+          const key = typeof titleId === "string" ? titleId : "";
+          if (!key) continue;
+          lotLinks[key] = uniqueIds([...(lotLinks[key] ?? []), ...linked]);
+        }
+      }
+    }
+  }
+
+  if (receiptIdsWithoutLot.length) {
+    const { data } = await access.supabase
+      .from("inventory_lots")
+      .select(
+        "id,product_name,category_name,supplier_name,reference,sealer_lot_code,receipt_id",
+      )
+      .in("receipt_id", receiptIdsWithoutLot);
+    for (const lot of data ?? []) {
+      lotIds.add(lot.id);
+      for (const row of titles) {
+        if (asText(row.lot_id) || asText(row.receipt_id) !== lot.receipt_id)
+          continue;
+        const titleId = asText(row.id);
+        lotLinks[titleId] = uniqueIds([...(lotLinks[titleId] ?? []), lot.id]);
+      }
+    }
+  }
+
+  let lots: FinanceLotInfo[] = [];
+  if (lotIds.size) {
+    const { data } = await access.supabase
+      .from("inventory_lots")
+      .select(
+        "id,product_name,category_name,supplier_name,reference,sealer_lot_code",
+      )
+      .in("id", [...lotIds]);
+    lots = (data ?? []).map(mapLotInfo);
+  }
+
+  return { lots, lotLinks };
 }
 
 function mapCostSettings(
@@ -64,6 +231,7 @@ export async function loadFinanceBoardData(access: ReadyAccess) {
       finance: null,
       commercial: null,
       lots: [] as FinanceLotInfo[],
+      lotLinks: {} as FinanceLotLinks,
       pricing: [] as PulpPricingRow[],
       costSettings: { ...emptyCostSettings },
       suggestedPackVolume: 0,
@@ -74,27 +242,11 @@ export async function loadFinanceBoardData(access: ReadyAccess) {
   const commercial = commercialResult.error
     ? null
     : ((commercialResult.data as FinanceSnapshot | null) ?? null);
-  const lotIds = [
-    ...new Set(
-      snapshotRows(finance, "titles")
-        .map((row) => (typeof row.lot_id === "string" ? row.lot_id : ""))
-        .filter(Boolean),
-    ),
-  ];
-  let lots: FinanceLotInfo[] = [];
-  if (lotIds.length) {
-    const { data } = await access.supabase
-      .from("inventory_lots")
-      .select("id,product_name,category_name,supplier_name,reference")
-      .in("id", lotIds);
-    lots = (data ?? []).map((lot) => ({
-      id: lot.id,
-      product_name: lot.product_name,
-      category_name: lot.category_name,
-      supplier_name: lot.supplier_name,
-      reference: lot.reference,
-    }));
-  }
+  const { lots, lotLinks } = await loadFinanceLotContext(
+    access,
+    finance,
+    commercial,
+  );
 
   const today = businessDate();
   const [
@@ -198,6 +350,7 @@ export async function loadFinanceBoardData(access: ReadyAccess) {
     finance,
     commercial,
     lots,
+    lotLinks,
     pricing,
     costSettings,
     suggestedPackVolume,

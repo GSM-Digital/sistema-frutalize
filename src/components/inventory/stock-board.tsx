@@ -5,6 +5,10 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { moveProductionCard } from "@/app/dashboard/esteira/actions";
 import { Icon } from "@/components/inventory/icon";
 import { ReceiptPhoto } from "@/components/inventory/receipt-photo";
+import {
+  SealerStampBlock,
+  SealerStampDialog,
+} from "@/components/inventory/sealer-stamp-dialog";
 import { quantity, shortDate } from "@/lib/inventory/format";
 import { estimatePreparationWaste } from "@/lib/inventory/preparation-weight";
 import {
@@ -25,6 +29,7 @@ import {
   recipeForProduction,
 } from "@/lib/inventory/product-inputs";
 import type { ProductionInputNeed } from "@/lib/inventory/types";
+import { stampFromCard, type SealerStamp } from "@/lib/inventory/sealer-stamp";
 import { businessDate } from "@/lib/inventory/validation";
 import {
   stockPackagingNavigationLink,
@@ -92,6 +97,10 @@ export function StockBoard({
   const [message, setMessage] = useState<string | null>(null);
   const [dragging, setDragging] = useState<Dragged | null>(null);
   const [highlight, setHighlight] = useState<string | null>(null);
+  const [sealerStamp, setSealerStamp] = useState<{
+    stamp: SealerStamp;
+    requireRead: boolean;
+  } | null>(null);
   const [dialogMove, setDialogMove] = useState<PendingMove | null>(() => {
     if (!requestedOrder) return null;
     const card = data.cards.find(
@@ -121,9 +130,13 @@ export function StockBoard({
     ? resolvedShelfLifeMonths(packaging.shelfLifeMonths)
     : null;
   const automaticExpiry =
-    packaging && shelfLifeMonths
-      ? suggestedFrozenExpiry(productionDate, shelfLifeMonths)
-      : null;
+    dialogMove?.card.expires_on ??
+    (packaging && shelfLifeMonths
+      ? suggestedFrozenExpiry(
+          dialogMove?.card.manufactured_on ?? productionDate,
+          shelfLifeMonths,
+        )
+      : null);
   const producedCount = Number(producedQuantity);
   const missingInputs =
     packaging != null &&
@@ -162,8 +175,8 @@ export function StockBoard({
   }
 
   function run(
-    save: () => Promise<{ error: string | null }>,
-    onSuccess: () => void,
+    save: () => Promise<{ error: string | null; stamp?: SealerStamp | null }>,
+    onSuccess: (stamp: SealerStamp | null) => void,
   ) {
     if (inFlight.current) return;
     inFlight.current = true;
@@ -172,7 +185,7 @@ export function StockBoard({
       try {
         const result = await save();
         if (result.error) setMessage(result.error);
-        else onSuccess();
+        else onSuccess(result.stamp ?? null);
       } catch {
         setMessage(
           "Não foi possível confirmar a alteração. Atualize o quadro e confira.",
@@ -203,9 +216,13 @@ export function StockBoard({
           },
           form,
         ),
-      () => {
+      (stamp) => {
         closeDialog();
-        setMessage(`Lote movimentado para ${move.target.title}.`);
+        if (stamp && move.card.stage === 3 && move.target.stage === 4) {
+          setSealerStamp({ stamp, requireRead: true });
+        } else {
+          setMessage(`Lote movimentado para ${move.target.title}.`);
+        }
         columns.current
           ?.querySelector(`[data-column="${move.target.id}"]`)
           ?.scrollIntoView({ block: "nearest", inline: "nearest" });
@@ -307,6 +324,7 @@ export function StockBoard({
                     );
                     const canDrag = targets.length > 0;
                     const expired = card.expires_on && card.expires_on < today;
+                    const stamp = stampFromCard(card);
                     return (
                       <li
                         key={card.id}
@@ -341,10 +359,27 @@ export function StockBoard({
                           )}
                           {expired ? (
                             <span className="badge badge-danger">Vencido</span>
-                          ) : card.expires_on ? (
+                          ) : card.expires_on && card.stage < 4 ? (
                             <span>Validade {shortDate(card.expires_on)}</span>
                           ) : null}
                         </div>
+                        {stamp && card.stage >= 4 && (
+                          <div className={styles.stampCard}>
+                            <SealerStampBlock stamp={stamp} compact />
+                            <button
+                              className="text-link text-sm"
+                              type="button"
+                              onClick={() =>
+                                setSealerStamp({
+                                  stamp,
+                                  requireRead: false,
+                                })
+                              }
+                            >
+                              Ver datador
+                            </button>
+                          </div>
+                        )}
                         <div className={styles.cardFooter}>
                           <span>
                             Há{" "}
@@ -392,6 +427,13 @@ export function StockBoard({
           );
         })}
       </div>
+      {sealerStamp && (
+        <SealerStampDialog
+          stamp={sealerStamp.stamp}
+          requireRead={sealerStamp.requireRead}
+          onClose={() => setSealerStamp(null)}
+        />
+      )}
       {dialogMove && (
         <dialog
           className={styles.dialog}

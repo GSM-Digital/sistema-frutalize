@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getAccess } from "@/lib/auth";
-import { dateTime, money, quantity } from "@/lib/inventory/format";
+import { dateTime, money, quantity, shortDate } from "@/lib/inventory/format";
+import { sealerStampText } from "@/lib/inventory/sealer-stamp";
 import { isUuid } from "@/lib/inventory/validation";
 import { productionStatusLabel } from "@/lib/production/status";
 import { DataNotice, PageHeading, Panel } from "@/components/inventory/ui";
@@ -82,6 +83,24 @@ export default async function ProductionDetailPage({
             <dt className="muted text-sm">Lote produzido</dt>
             <dd>{run.output_lot_code ?? "—"}</dd>
           </div>
+          {run.sealer_lot_code && run.manufactured_on && run.expires_on && (
+            <div>
+              <dt className="muted text-sm">Datador da seladora</dt>
+              <dd>
+                <pre className="font-mono text-sm whitespace-pre-wrap">
+                  {sealerStampText({
+                    manufacturedOn: run.manufactured_on,
+                    expiresOn: run.expires_on,
+                    lotCode: run.sealer_lot_code,
+                  })}
+                </pre>
+                <span className="muted text-sm">
+                  Fabricação {shortDate(run.manufactured_on)} · validade{" "}
+                  {shortDate(run.expires_on)}
+                </span>
+              </dd>
+            </div>
+          )}
           {run.output_quantity != null && (
             <div>
               <dt className="muted text-sm">Quantidade produzida</dt>

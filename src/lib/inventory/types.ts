@@ -200,6 +200,7 @@ export type InventoryLot = Lot & {
   preparation_batch_id: string | null;
   remaining_weight_kg: number | null;
   search_text: string;
+  sealer_lot_code?: string | null;
 };
 export type InventoryMovement = Movement & {
   lot_code: string;
@@ -244,6 +245,9 @@ export type ProductionRun = {
   workflow_step: number;
   workflow_data: Json;
   workflow_updated_at: string;
+  sealer_lot_code?: string | null;
+  manufactured_on?: string | null;
+  expires_on?: string | null;
 };
 export type InventoryProductionRun = ProductionRun & {
   input_count: number;
@@ -256,6 +260,9 @@ export type InventoryProductionRun = ProductionRun & {
   output_variant_name: string | null;
   output_is_default: boolean | null;
   output_location_name: string | null;
+  sealer_lot_code: string | null;
+  manufactured_on: string | null;
+  expires_on: string | null;
 };
 export type ProductionInput = {
   id: string;
@@ -550,7 +557,7 @@ export type Database = {
             p_expected_quantity: number | null;
             p_output: Json;
           };
-          Returns: undefined;
+          Returns: Json;
         };
         move_stock_board: {
           Args: {

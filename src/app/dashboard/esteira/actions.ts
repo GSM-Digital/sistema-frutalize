@@ -2,6 +2,10 @@
 
 import { revalidatePath } from "next/cache";
 import { getAccess } from "@/lib/auth";
+import {
+  parseSealerStamp,
+  type SealerStamp,
+} from "@/lib/inventory/sealer-stamp";
 import type { Json } from "@/lib/inventory/types";
 import {
   dateField,
@@ -13,16 +17,20 @@ import {
   uuidField,
 } from "@/lib/inventory/validation";
 
-function movementResult(error: { code: string; message: string } | null) {
+function movementResult(
+  error: { code: string; message: string } | null,
+  stamp: SealerStamp | null = null,
+) {
   if (error)
     return {
       error:
         error.code === "P0001"
           ? error.message
           : "Não foi possível movimentar este lote. Confira os dados e tente de novo.",
+      stamp: null,
     };
   revalidatePath("/dashboard", "layout");
-  return { error: null };
+  return { error: null, stamp };
 }
 
 export async function moveProductionCard(
@@ -36,14 +44,15 @@ export async function moveProductionCard(
   form?: FormData,
 ) {
   const access = await getAccess();
-  if (access.status !== "ready") return { error: "Acesso não autorizado." };
+  if (access.status !== "ready")
+    return { error: "Acesso não autorizado.", stamp: null };
   if (
     !isUuid(input.requestId) ||
     !isUuid(input.cardId) ||
     !isUuid(input.fromColumn) ||
     (input.toColumn !== null && !isUuid(input.toColumn))
   )
-    return { error: "Confira o lote e a coluna de destino." };
+    return { error: "Confira o lote e a coluna de destino.", stamp: null };
 
   let output: Json = null;
   if (form?.has("prepared_weight_kg")) {
@@ -74,6 +83,7 @@ export async function moveProductionCard(
           error instanceof ValidationError
             ? error.message
             : "Confira o peso e a foto do preparo concluído.",
+        stamp: null,
       };
     }
   } else if (form?.has("move_quantity")) {
@@ -88,6 +98,7 @@ export async function moveProductionCard(
           error instanceof ValidationError
             ? error.message
             : "Confira a quantidade a enviar.",
+        stamp: null,
       };
     }
   }
@@ -112,17 +123,21 @@ export async function moveProductionCard(
           error instanceof ValidationError
             ? error.message
             : "Confira os dados da polpa pronta.",
+        stamp: null,
       };
     }
   }
 
-  const { error } = await access.supabase.rpc("move_production_board_card", {
-    p_request_id: input.requestId,
-    p_card_id: input.cardId,
-    p_from_column: input.fromColumn,
-    p_to_column: input.toColumn,
-    p_expected_quantity: input.expectedQuantity,
-    p_output: output,
-  });
-  return movementResult(error);
+  const { data, error } = await access.supabase.rpc(
+    "move_production_board_card",
+    {
+      p_request_id: input.requestId,
+      p_card_id: input.cardId,
+      p_from_column: input.fromColumn,
+      p_to_column: input.toColumn,
+      p_expected_quantity: input.expectedQuantity,
+      p_output: output,
+    },
+  );
+  return movementResult(error, parseSealerStamp(data));
 }

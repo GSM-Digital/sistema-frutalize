@@ -10,6 +10,7 @@ import type { SearchParams } from "@/lib/inventory/types";
 import { teamNavigationLink } from "@/lib/navigation";
 import { StaffActivity } from "./staff-activity";
 import { shortDate } from "@/lib/inventory/format";
+import { passwordHelp } from "@/lib/password";
 import {
   saveMemberEmail,
   saveMemberPassword,
@@ -223,9 +224,7 @@ export default async function UserAccountPage({
               required
             />
           </label>
-          <p className="muted">
-            Mínimo de 8 caracteres, com maiúscula, minúscula, número e símbolo.
-          </p>
+          <p className="muted">{passwordHelp}</p>
           <SubmitButton>Redefinir senha de acesso</SubmitButton>
         </form>
       </section>

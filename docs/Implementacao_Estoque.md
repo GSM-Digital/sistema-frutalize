@@ -59,7 +59,7 @@ Estado confirmado do ambiente publicado antes desta alteração:
 - `202610200004_simplify_receiving.sql`: recebimento agrupado, item padrão e regras de entrada simplificadas;
 - `20261020221100_remove_lot_status_workflow.sql`: remove as situações manuais dos lotes, preserva movimentos antigos como registros históricos e arquiva o local físico “Quarentena”;
 - cadastro público desabilitado globalmente, mantendo o provedor de e-mail ativo para login das contas criadas pelo administrador;
-- senha mínima de oito caracteres, exigindo maiúscula, minúscula, número e símbolo;
+- senha mínima de oito caracteres;
 - URLs autorizadas para `https://sistema-frutalize.vercel.app/**` e `http://localhost:3000/**`;
 - lint do banco sem erros; advisor sem alertas das funções de estoque. Permanece apenas o aviso de proteção contra senhas vazadas, recurso disponível no plano Pro.
 

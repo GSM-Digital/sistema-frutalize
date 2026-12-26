@@ -8,6 +8,7 @@ import {
   isValidPhone,
   normalizeEmail,
 } from "@/lib/formatters";
+import { passwordHelp, validPassword } from "@/lib/password";
 
 const accountPath = "/dashboard/conta";
 const accountError = (message: string) =>
@@ -79,15 +80,10 @@ export async function changePassword(form: FormData) {
     !current ||
     typeof password !== "string" ||
     password !== form.get("confirmation") ||
-    password.length < 8 ||
-    password.length > 128 ||
-    !/[a-z]/.test(password) ||
-    !/[A-Z]/.test(password) ||
-    !/\d/.test(password) ||
-    !/[^A-Za-z0-9]/.test(password)
+    !validPassword(password)
   )
     redirect(
-      "/dashboard/conta?erro=Confira+os+campos+e+os+requisitos+da+senha.",
+      `/dashboard/conta?erro=${encodeURIComponent(`Confira os campos. ${passwordHelp}`)}`,
     );
 
   const { error } = await access.supabase.auth.updateUser({

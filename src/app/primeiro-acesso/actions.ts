@@ -7,6 +7,7 @@ import {
   onboardingProfileFromForm,
   validOnboardingPassword,
 } from "@/lib/onboarding";
+import { passwordHelp } from "@/lib/password";
 import { savePendingOnboardingAuth } from "@/lib/onboarding-auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -80,7 +81,9 @@ export async function finishOnboarding(
     return { error: "Confira os dados do cadastro antes de continuar." };
   const password = checkedPassword(form);
   if (!password)
-    return { error: "Confira a senha, a confirmação e os requisitos." };
+    return {
+      error: `Confira a senha e a confirmação. ${passwordHelp}`,
+    };
   const provider = createAdminClient();
   if (!provider)
     return { error: "A configuração do primeiro acesso está indisponível." };
@@ -129,7 +132,9 @@ export async function setPassword(form: FormData) {
   if (pendingOnboarding) redirect("/primeiro-acesso");
   const password = checkedPassword(form);
   if (!password)
-    redirect("/primeiro-acesso?erro=Confira+as+senhas+e+os+requisitos.");
+    redirect(
+      `/primeiro-acesso?erro=${encodeURIComponent(`Confira as senhas. ${passwordHelp}`)}`,
+    );
   const { error } = await client.auth.updateUser({ password });
   if (error)
     redirect(

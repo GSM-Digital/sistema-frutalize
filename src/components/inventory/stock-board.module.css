@@ -245,11 +245,6 @@
   }
 }
 
-.stampCard {
-  display: grid;
-  gap: 0.35rem;
-}
-
 .stampPreview,
 .stampCompact {
   margin: 0;
@@ -261,16 +256,17 @@
 }
 
 .stampPreview {
-  padding: 1rem 1.1rem;
+  padding: 1.55rem 1.6rem;
   border-radius: 0.85rem;
   background: light-dark(#102016, #0b120d);
   color: #f4ffe8;
   font-size: clamp(1.35rem, 5vw, 2rem);
-  line-height: 1.45;
+  line-height: 1.55;
   text-align: center;
 }
 
 .stampCompact {
+  width: 100%;
   padding: 0.45rem 0.55rem;
   border: 1px dashed var(--line);
   border-radius: 0.55rem;
@@ -280,14 +276,48 @@
   line-height: 1.4;
 }
 
-.stampDialog {
-  width: min(34rem, calc(100% - 1.5rem));
+.stampTrigger {
+  display: block;
+  text-align: left;
+  cursor: pointer;
+  appearance: none;
 }
 
-.stampDialog header,
-.stampDialog p {
+.stampTrigger:hover {
+  border-color: color-mix(in srgb, var(--brand) 55%, var(--line));
+  background: color-mix(in srgb, var(--brand-soft) 78%, var(--surface));
+}
+
+.stampTrigger:focus-visible {
+  outline: 3px solid light-dark(rgba(35, 107, 60, 0.28), #91cb9d);
+  outline-offset: 2px;
+}
+
+.stampDialog {
   display: grid;
-  gap: 0.35rem;
+  gap: 1.25rem;
+  width: min(34rem, calc(100% - 1.5rem));
+  padding: 1.7rem 1.6rem 1.55rem;
+}
+
+.stampDialog header {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.stampDialog header p,
+.stampDialog > p {
+  margin: 0;
+}
+
+.stampDialog footer {
+  margin-top: 0.2rem;
+  padding-top: 0.35rem;
+}
+
+.stampDialog footer :global(.btn) {
+  min-height: 2.85rem;
+  padding: 0.8rem 1.4rem;
 }
 
 @media (max-width: 480px) {
@@ -295,7 +325,13 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
+  .stampDialog {
+    gap: 1.1rem;
+    padding: 1.4rem 1.2rem 1.3rem;
+  }
+
   .stampPreview {
+    padding: 1.3rem 1.15rem;
     font-size: clamp(1.2rem, 7vw, 1.7rem);
     letter-spacing: 0.04em;
   }

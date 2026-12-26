@@ -98,8 +98,17 @@ test("o popup do datador segura o Seguir por 10 segundos e só então libera o f
   assert.match(dialog, /disabled=\{locked\}/);
   assert.match(dialog, /sealerConfirmLabel/);
   assert.match(board, /requireRead: true/);
-  assert.match(board, /Ver datador/);
+  assert.match(board, /requireRead: false/);
   assert.match(board, /stage >= 4/);
+  assert.match(board, /onOpen=/);
+  assert.doesNotMatch(board, /Ver datador/);
+  assert.match(dialog, /stampTrigger/);
+  assert.match(dialog, /type="button"/);
+  assert.match(dialog, /Abrir \$\{stampLabel\}/);
+  assert.match(dialog, /stopPropagation/);
+  const styles = source("src/components/inventory/stock-board.module.css");
+  assert.match(styles, /\.stampDialog \{[\s\S]*gap: 1\.25rem;/);
+  assert.match(styles, /\.stampPreview \{[\s\S]*padding: 1\.55rem 1\.6rem;/);
 });
 
 test("a esteira lê o carimbo persistido no card de produção e no lote pronto", () => {

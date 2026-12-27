@@ -34,6 +34,7 @@ import {
   defaultFrozenShelfLifeMonths,
   frozenShelfLifeMonths,
 } from "@/lib/inventory/shelf-life";
+import { applyReceiptItemChoice } from "@/lib/inventory/receipt-defaults";
 import { addDays } from "@/lib/inventory/validation";
 import { productionBoardArea } from "@/lib/navigation";
 import { ProductInputsFields } from "./product-inputs-fields";
@@ -45,7 +46,6 @@ import {
 } from "@/lib/finance/accounts";
 import {
   externalDestinations,
-  isFruitCategory,
   lotOperations,
   units,
   type ActionState,
@@ -1122,27 +1122,16 @@ export function ReceiptForm({
     const variant = receivable.find((item) => item.id === variantId);
     if (items[index] && items[index].variant_id !== variantId)
       manuallyEditedExpiry.current.delete(items[index].key);
-    const preferredLocation = variant
-      ? locations.find((location) => {
-          const locationName = location.name.toLocaleLowerCase("pt-BR");
-          if (isFruitCategory(variant.category_name))
-            return locationName === "estoque de frutas";
-          if (variant.category_name === "Polpas prontas")
-            return locationName === "freezer 1";
-          return locationName === "estoque de insumos";
-        })
-      : undefined;
     setItems((current) =>
       current.map((item, itemIndex) =>
-        itemIndex === index && item.variant_id !== variantId
-          ? {
-              ...item,
-              variant_id: variantId,
-              location_id: item.location_id || preferredLocation?.id || "",
-              expires_on: variant?.requires_expiry
-                ? suggestedExpiry(receivedAt)
-                : "",
-            }
+        itemIndex === index
+          ? applyReceiptItemChoice({
+              item,
+              variantId,
+              variant,
+              locations,
+              suggestedExpiry: suggestedExpiry(receivedAt),
+            })
           : item,
       ),
     );

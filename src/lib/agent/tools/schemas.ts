@@ -160,7 +160,7 @@ export const saveCatalogSchema = z.object({
       z.union([z.string(), z.number(), z.boolean(), z.null()]),
     )
     .describe(
-      "Campos do cadastro, ex.: { name: 'Sítio X' }. Para polpas prontas, frozen_shelf_life_months é o prazo de validade da polpa congelada em meses; a sugestão é 12. A validade do lote é a data de produção mais esses meses. Embalagens de estoque, como Pacotes de 100g, são produtos de entrada direta. Variantes com product_id ou category_id ficam reservadas a tamanhos excepcionais.",
+      "Campos do cadastro, ex.: { name: 'Sítio X' }. Para polpas prontas, frozen_shelf_life_months é o prazo de validade da polpa congelada em meses; a sugestão é 12. A validade do lote é a data de produção mais esses meses. Embalagens de estoque, como Pacotes de 100g, são produtos de entrada direta. Itens e embalagens podem informar default_purchase_unit com kg, g, l, un, pct ou cx. Variantes com product_id ou category_id ficam reservadas a tamanhos excepcionais.",
     ),
   reason: z.string().trim().min(3).max(240),
 });

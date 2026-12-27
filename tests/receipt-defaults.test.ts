@@ -16,11 +16,19 @@ const fruit = {
   id: "goiaba",
   category_name: "Frutas recebidas",
   requires_expiry: true,
+  default_purchase_unit: "cx" as const,
 };
 const packaging = {
   id: "pacotes",
   category_name: "Embalagens",
   requires_expiry: false,
+  default_purchase_unit: "pct" as const,
+};
+const legacyItem = {
+  id: "legado",
+  category_name: "Limpeza e sanitização",
+  requires_expiry: false,
+  default_purchase_unit: null,
 };
 
 function draft(
@@ -28,14 +36,14 @@ function draft(
     variant_id: string;
     location_id: string;
     expires_on: string;
-    unit: string;
+    unit: "kg" | "g" | "l" | "un" | "pct" | "cx";
   }> = {},
 ) {
   return {
     variant_id: "",
     location_id: "",
     expires_on: "",
-    unit: "kg",
+    unit: "kg" as const,
     ...values,
   };
 }
@@ -69,6 +77,7 @@ test("ao trocar fruta por embalagem, atualiza o local físico e a validade", () 
   assert.equal(afterFruit.variant_id, "goiaba");
   assert.equal(afterFruit.location_id, "frutas");
   assert.equal(afterFruit.expires_on, "2026-12-31");
+  assert.equal(afterFruit.unit, "cx");
 
   const afterPackaging = applyReceiptItemChoice({
     item: afterFruit,
@@ -80,12 +89,12 @@ test("ao trocar fruta por embalagem, atualiza o local físico e a validade", () 
   assert.equal(afterPackaging.variant_id, "pacotes");
   assert.equal(afterPackaging.location_id, "insumos");
   assert.equal(afterPackaging.expires_on, "");
-  assert.equal(afterPackaging.unit, "kg");
+  assert.equal(afterPackaging.unit, "pct");
 });
 
 test("ao trocar embalagem por fruta, volta o local e sugere a validade", () => {
   const afterPackaging = applyReceiptItemChoice({
-    item: draft({ unit: "pct" }),
+    item: draft({ unit: "un" }),
     variantId: packaging.id,
     variant: packaging,
     locations,
@@ -100,10 +109,10 @@ test("ao trocar embalagem por fruta, volta o local e sugere a validade", () => {
   });
   assert.equal(afterFruit.location_id, "frutas");
   assert.equal(afterFruit.expires_on, "2026-12-31");
-  assert.equal(afterFruit.unit, "pct");
+  assert.equal(afterFruit.unit, "cx");
 });
 
-test("mantém o local físico alterado manualmente enquanto o item não muda", () => {
+test("mantém o local físico e a unidade alterados manualmente enquanto o item não muda", () => {
   const selected = applyReceiptItemChoice({
     item: draft(),
     variantId: fruit.id,
@@ -111,7 +120,11 @@ test("mantém o local físico alterado manualmente enquanto o item não muda", (
     locations,
     suggestedExpiry: "2026-12-31",
   });
-  const manuallyMoved = { ...selected, location_id: "freezer" };
+  const manuallyMoved = {
+    ...selected,
+    location_id: "freezer",
+    unit: "kg" as const,
+  };
   const sameItem = applyReceiptItemChoice({
     item: manuallyMoved,
     variantId: fruit.id,
@@ -121,6 +134,18 @@ test("mantém o local físico alterado manualmente enquanto o item não muda", (
   });
   assert.equal(sameItem.location_id, "freezer");
   assert.equal(sameItem.expires_on, "2026-12-31");
+  assert.equal(sameItem.unit, "kg");
+});
+
+test("cadastro antigo sem unidade padrão continua no fallback kg", () => {
+  const selected = applyReceiptItemChoice({
+    item: draft({ unit: "cx" }),
+    variantId: legacyItem.id,
+    variant: legacyItem,
+    locations,
+    suggestedExpiry: "2026-12-31",
+  });
+  assert.equal(selected.unit, "kg");
 });
 
 test("a troca de item em uma linha não depende do local já preenchido", () => {

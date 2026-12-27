@@ -14,6 +14,7 @@ import {
   supplierSearchFilter,
 } from "@/lib/inventory/catalog";
 import { isFinishedPulpCategory } from "@/lib/inventory/finished-pulp";
+import { purchaseUnitLabel } from "@/lib/inventory/purchase-unit";
 import { catalogOptions } from "@/lib/inventory/queries";
 import { isUuid, listParams } from "@/lib/inventory/validation";
 import { displayCnpj, displayPhone, formatCpfCnpj } from "@/lib/formatters";
@@ -337,6 +338,12 @@ export default async function CatalogPage({
                               return months
                                 ? ` · validade ${formatShelfLifeMonths(months)}`
                                 : "";
+                            })()}
+                            {(() => {
+                              const unitLabel = purchaseUnitLabel(
+                                row.default_purchase_unit,
+                              );
+                              return unitLabel ? ` · ${unitLabel}` : "";
                             })()}
                           </span>
                         </>

@@ -183,6 +183,13 @@ export function catalogInput(entity: CatalogEntity, data: FormData): Json {
     values.category_id = uuidField(data, "category_id");
     values.requires_expiry = data.get("requires_expiry") === "true";
     values.has_variants = data.get("has_variants") === "true";
+    if (data.has("default_purchase_unit")) {
+      const unit = String(data.get("default_purchase_unit") ?? "").trim();
+      if (!unit) values.default_purchase_unit = null;
+      else if (!Object.hasOwn(units, unit))
+        throw new ValidationError("Selecione uma unidade de compra válida.");
+      else values.default_purchase_unit = unit;
+    }
     if (data.has("frozen_shelf_life_months"))
       values.frozen_shelf_life_months = positiveIntegerField(
         data,

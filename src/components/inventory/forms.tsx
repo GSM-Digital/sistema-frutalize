@@ -3,6 +3,16 @@ import { useOverlayFocus } from "@/components/use-overlay-focus";
 import { EditForm } from "@/components/edit-form";
 import { InvoicePhoto } from "./invoice-photo";
 import { ReceiptPhoto } from "./receipt-photo";
+import {
+  suggestItemCategory,
+  suggestedRequiresExpiry,
+} from "@/lib/inventory/invoice-match";
+import {
+  applyExtractedInvoiceToReceipt,
+  suggestedReceiptExpiry,
+  type ExtractedInvoice,
+  type ExtractedInvoiceSupplier,
+} from "@/lib/inventory/invoice-receipt";
 import { useActionState, useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -35,7 +45,6 @@ import {
   frozenShelfLifeMonths,
 } from "@/lib/inventory/shelf-life";
 import { applyReceiptItemChoice } from "@/lib/inventory/receipt-defaults";
-import { addDays } from "@/lib/inventory/validation";
 import { productionBoardArea } from "@/lib/navigation";
 import { ProductInputsFields } from "./product-inputs-fields";
 import { PaymentAccountFields } from "./payment-account-fields";
@@ -56,6 +65,7 @@ import {
   type InventoryVariant,
   type Location,
   type LotOperation,
+  type Supplier,
   type Unit,
 } from "@/lib/inventory/types";
 
@@ -773,6 +783,7 @@ export function CatalogForm({
 type ReceiptDraft = {
   key: string;
   variant_id: string;
+  extracted_description: string;
   location_id: string;
   supplier_lot: string;
   code: string;
@@ -795,6 +806,7 @@ function blankReceiptItem(key: string, today = ""): ReceiptDraft {
   return {
     key,
     variant_id: "",
+    extracted_description: "",
     location_id: "",
     supplier_lot: "",
     code: "",
@@ -841,15 +853,7 @@ function receiptMoneyValue(raw: string) {
 }
 
 function suggestedExpiry(receivedAt: string) {
-  const date = receivedAt.slice(0, 10);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return "";
-  const parsed = new Date(`${date}T12:00:00Z`);
-  if (
-    !Number.isFinite(parsed.valueOf()) ||
-    parsed.toISOString().slice(0, 10) !== date
-  )
-    return "";
-  return addDays(date, 5);
+  return suggestedReceiptExpiry(receivedAt);
 }
 
 function ReceiptStepButton({
@@ -933,11 +937,28 @@ export function ReceiptForm({
   ]);
   const manuallyEditedExpiry = useRef(new Set<string>());
   const [supplierId, setSupplierId] = useState("");
+  const [unmatchedSupplier, setUnmatchedSupplier] =
+    useState<ExtractedInvoiceSupplier | null>(null);
+  const [createdSuppliers, setCreatedSuppliers] = useState<Supplier[]>([]);
+  const [createdVariants, setCreatedVariants] = useState<InventoryVariant[]>(
+    [],
+  );
   const [reference, setReference] = useState("");
   const [invoicePhotoId, setInvoicePhotoId] = useState("");
   const [invoiceUploading, setInvoiceUploading] = useState(false);
-  const [pendingInvoiceNumber, setPendingInvoiceNumber] = useState("");
+  const [invoiceNotice, setInvoiceNotice] = useState("");
   const [receivedAt, setReceivedAt] = useState(now);
+  const [receivedAtFieldKey, setReceivedAtFieldKey] = useState(0);
+  const [pickerPrefill, setPickerPrefill] = useState<{
+    name: string;
+    cnpj: string;
+    phone: string;
+    address: string;
+    contact_name: string;
+    category_id: string;
+    requires_expiry: string;
+    default_purchase_unit: string;
+  } | null>(null);
   const [currentTimestamp, setCurrentTimestamp] = useState(() =>
     new Date(`${now}:00-03:00`).valueOf(),
   );
@@ -961,13 +982,19 @@ export function ReceiptForm({
   const pickerDragStart = useRef<number | null>(null);
   const pickerContentTouchStart = useRef<number | null>(null);
   const pickerCloseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pickerTargetRef = useRef(pickerTarget);
+  useEffect(() => {
+    pickerTargetRef.current = pickerTarget;
+  }, [pickerTarget]);
   const closePicker = () => {
     if (pickerCloseTimer.current) clearTimeout(pickerCloseTimer.current);
     setPickerOpen(false);
     setPickerDrag(0);
     pickerCloseTimer.current = setTimeout(() => {
+      pickerTargetRef.current = null;
       setPickerTarget(null);
       setPickerStep("choice");
+      setPickerPrefill(null);
     }, 280);
   };
   const [pickerStep, setPickerStep] = useState<"choice" | "existing" | "new">(
@@ -976,7 +1003,64 @@ export function ReceiptForm({
   const [productState, productAction, productPending] = useActionState(
     async (previous: ActionState, data: FormData) => {
       const result = await saveCatalog(previous, data);
-      if (result.success) {
+      if (result.success && result.catalogVariantId) {
+        const categoryId = String(data.get("category_id") ?? "");
+        const category = options.categories.find(
+          (item) => item.id === categoryId,
+        );
+        const variant: InventoryVariant = {
+          id: result.catalogVariantId,
+          name: "Padrão",
+          active: true,
+          created_at: new Date().toISOString(),
+          product_id: result.catalogId ?? "",
+          category_id: categoryId,
+          inherited_from_variant_id: null,
+          sku: "",
+          unit_weight_kg: null,
+          is_default: true,
+          product_name: result.catalogName ?? "",
+          requires_expiry: data.get("requires_expiry") === "true",
+          has_variants: false,
+          product_active: true,
+          category_name: category?.name ?? "",
+          category_active: true,
+          search_text: result.catalogName ?? "",
+          default_purchase_unit:
+            String(data.get("default_purchase_unit") ?? "").trim() === ""
+              ? null
+              : (String(
+                  data.get("default_purchase_unit"),
+                ) as InventoryVariant["default_purchase_unit"]),
+        };
+        setCreatedVariants((current) => [
+          ...current.filter((item) => item.id !== variant.id),
+          variant,
+        ]);
+        const target = pickerTargetRef.current;
+        if (target?.kind === "item") {
+          setItems((current) =>
+            current.map((item, itemIndex) =>
+              itemIndex === target.index
+                ? {
+                    ...applyReceiptItemChoice({
+                      item,
+                      variantId: variant.id,
+                      variant,
+                      locations: options.locations.filter(
+                        (location) => location.active,
+                      ),
+                      suggestedExpiry: suggestedExpiry(receivedAt),
+                    }),
+                    extracted_description: "",
+                  }
+                : item,
+            ),
+          );
+        }
+        router.refresh();
+        closePicker();
+      } else if (result.success) {
         router.refresh();
         setPickerStep("existing");
       }
@@ -988,7 +1072,22 @@ export function ReceiptForm({
     async (previous: ActionState, data: FormData) => {
       const result = await saveCatalog(previous, data);
       if (result.success && result.catalogId) {
+        const created: Supplier = {
+          id: result.catalogId,
+          name: result.catalogName ?? String(data.get("name") ?? ""),
+          active: true,
+          created_at: new Date().toISOString(),
+          cnpj: String(data.get("cnpj") ?? ""),
+          phone: String(data.get("phone") ?? ""),
+          address: String(data.get("address") ?? ""),
+          contact_name: String(data.get("contact_name") ?? ""),
+        };
+        setCreatedSuppliers((current) => [
+          ...current.filter((item) => item.id !== created.id),
+          created,
+        ]);
         setSupplierId(result.catalogId);
+        setUnmatchedSupplier(null);
         router.refresh();
         closePicker();
       }
@@ -1003,11 +1102,15 @@ export function ReceiptForm({
       manuallyEditedExpiry.current.clear();
       setItems([blankReceiptItem("item-1", today)]);
       setSupplierId("");
+      setUnmatchedSupplier(null);
+      setCreatedSuppliers([]);
+      setCreatedVariants([]);
       setReference("");
       setInvoicePhotoId("");
       setInvoiceUploading(false);
-      setPendingInvoiceNumber("");
+      setInvoiceNotice("");
       setReceivedAt(now);
+      setReceivedAtFieldKey((current) => current + 1);
       setActiveStep(null);
       setExpandedItemKey("item-1");
     },
@@ -1021,7 +1124,13 @@ export function ReceiptForm({
       });
   }, [state.successId]);
   const v = (key: string, fallback = "") => state.values?.[key] ?? fallback;
-  const receivable = options.variants.filter(
+  const receivable = [
+    ...options.variants,
+    ...createdVariants.filter(
+      (created) =>
+        !options.variants.some((variant) => variant.id === created.id),
+    ),
+  ].filter(
     (item) =>
       item.active &&
       item.product_active &&
@@ -1031,7 +1140,13 @@ export function ReceiptForm({
       ((item.has_variants && !item.is_default) ||
         (!item.has_variants && item.is_default)),
   );
-  const suppliers = options.suppliers.filter((item) => item.active);
+  const suppliers = [
+    ...options.suppliers,
+    ...createdSuppliers.filter(
+      (created) =>
+        !options.suppliers.some((supplier) => supplier.id === created.id),
+    ),
+  ].filter((item) => item.active);
   const locations = options.locations.filter((item) => item.active);
   const deliveryComplete =
     Boolean(supplierId) &&
@@ -1040,8 +1155,7 @@ export function ReceiptForm({
     /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(receivedAt) &&
     Number.isFinite(new Date(`${receivedAt}:00-03:00`).valueOf()) &&
     new Date(`${receivedAt}:00-03:00`).valueOf() <= currentTimestamp &&
-    !invoiceUploading &&
-    !pendingInvoiceNumber;
+    !invoiceUploading;
   const itemComplete = (item: ReceiptDraft) => {
     const variant = receivable.find((option) => option.id === item.variant_id);
     const quantity = Number(item.quantity.trim().replace(",", "."));
@@ -1141,16 +1255,48 @@ export function ReceiptForm({
     setItems((current) =>
       current.map((item, itemIndex) =>
         itemIndex === index
-          ? applyReceiptItemChoice({
-              item,
-              variantId,
-              variant,
-              locations,
-              suggestedExpiry: suggestedExpiry(receivedAt),
-            })
+          ? {
+              ...applyReceiptItemChoice({
+                item,
+                variantId,
+                variant,
+                locations,
+                suggestedExpiry: suggestedExpiry(receivedAt),
+              }),
+              extracted_description:
+                item.variant_id === variantId ? item.extracted_description : "",
+            }
           : item,
       ),
     );
+  };
+  const applyExtractedInvoice = (invoice: ExtractedInvoice) => {
+    const applied = applyExtractedInvoiceToReceipt({
+      invoice,
+      suppliers,
+      variants: receivable,
+      locations,
+      today,
+      now,
+    });
+    setSupplierId(applied.supplierId);
+    setUnmatchedSupplier(applied.unmatchedSupplier);
+    if (applied.reference) setReference(applied.reference);
+    setReceivedAt(applied.receivedAt);
+    setReceivedAtFieldKey((current) => current + 1);
+    if (applied.items.length) {
+      const nextItems = applied.items.map((item, index) => ({
+        ...blankReceiptItem(
+          index === 0 ? "item-1" : crypto.randomUUID(),
+          today,
+        ),
+        ...item,
+      }));
+      setItems(nextItems);
+      setExpandedItemKey(nextItems[0]?.key ?? "item-1");
+    }
+    setInvoiceNotice(applied.notice);
+    setActiveStep("delivery");
   };
   const changeReceivedAt = (value: string) => {
     setReceivedAt(value);
@@ -1169,14 +1315,46 @@ export function ReceiptForm({
   };
   const openPicker = (
     target: { kind: "item"; index: number } | { kind: "supplier" },
+    step: "choice" | "existing" | "new" = "choice",
   ) => {
     if (pickerCloseTimer.current) clearTimeout(pickerCloseTimer.current);
+    pickerTargetRef.current = target;
     setPickerTarget(target);
     setPickerOpen(false);
-    setPickerStep("choice");
+    setPickerStep(step);
     requestAnimationFrame(() =>
       requestAnimationFrame(() => setPickerOpen(true)),
     );
+  };
+  const openSupplierCreate = () => {
+    setPickerPrefill({
+      name: unmatchedSupplier?.name ?? "",
+      cnpj: unmatchedSupplier?.cnpj ?? "",
+      phone: unmatchedSupplier?.phone ?? "",
+      address: unmatchedSupplier?.address ?? "",
+      contact_name: unmatchedSupplier?.contact_name ?? "",
+      category_id: "",
+      requires_expiry: "false",
+      default_purchase_unit: "",
+    });
+    openPicker({ kind: "supplier" }, "new");
+  };
+  const openItemCreate = (index: number) => {
+    const description = items[index]?.extracted_description ?? "";
+    const category = suggestItemCategory(description, options.categories);
+    setPickerPrefill({
+      name: description,
+      cnpj: "",
+      phone: "",
+      address: "",
+      contact_name: "",
+      category_id: category?.id ?? "",
+      requires_expiry: suggestedRequiresExpiry(category?.name)
+        ? "true"
+        : "false",
+      default_purchase_unit: items[index]?.unit ?? "",
+    });
+    openPicker({ kind: "item", index }, "new");
   };
   const overlay = useRef<HTMLDivElement>(null);
   useOverlayFocus(overlay, Boolean(pickerTarget));
@@ -1269,18 +1447,39 @@ export function ReceiptForm({
                         <strong>
                           {selectedSupplier?.name ||
                             (supplierId && supplierState.catalogName) ||
+                            unmatchedSupplier?.name ||
                             "Nenhum fornecedor selecionado"}
                         </strong>
+                        {unmatchedSupplier && !supplierId && (
+                          <small>
+                            Lido na nota
+                            {unmatchedSupplier.cnpj
+                              ? ` · ${unmatchedSupplier.cnpj}`
+                              : ""}
+                            . Cadastre para continuar.
+                          </small>
+                        )}
                       </div>
-                      <button
-                        type="button"
-                        className="btn btn-secondary receipt-picker-trigger"
-                        onClick={() => openPicker({ kind: "supplier" })}
-                      >
-                        {supplierId
-                          ? "Trocar fornecedor"
-                          : "＋ Adicionar fornecedor"}
-                      </button>
+                      <div className="receipt-picker-actions">
+                        {unmatchedSupplier && !supplierId && (
+                          <button
+                            type="button"
+                            className="btn btn-primary receipt-picker-trigger"
+                            onClick={openSupplierCreate}
+                          >
+                            Cadastrar fornecedor
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          className="btn btn-secondary receipt-picker-trigger"
+                          onClick={() => openPicker({ kind: "supplier" })}
+                        >
+                          {supplierId
+                            ? "Trocar fornecedor"
+                            : "＋ Adicionar fornecedor"}
+                        </button>
+                      </div>
                     </div>
                   </div>
                   <div className="field receipt-invoice-field">
@@ -1301,33 +1500,32 @@ export function ReceiptForm({
                         key={operationId}
                         requestId={operationId}
                         photoId={invoicePhotoId}
-                        reference={reference}
                         uploading={invoiceUploading}
-                        pendingNumber={pendingInvoiceNumber}
                         onPhotoChange={(photoId, uploading) => {
                           setInvoicePhotoId(photoId);
                           setInvoiceUploading(uploading);
                         }}
-                        onPendingNumber={setPendingInvoiceNumber}
-                        onConfirmNumber={(value) => {
-                          setReference(value);
-                          setPendingInvoiceNumber("");
-                        }}
+                        onExtracted={applyExtractedInvoice}
                       />
                     </div>
                     <p>
                       Pode ser o número da nota, recibo ou outra identificação
-                      da entrega. Digite o número ou tire uma foto para a
-                      leitura automática.
+                      da entrega. Digite o número ou tire uma foto para
+                      preencher o recebimento automaticamente.
                     </p>
+                    {invoiceNotice && (
+                      <p className="notice" role="status">
+                        {invoiceNotice}
+                      </p>
+                    )}
                   </div>
                   <Field
                     label="Data e hora do recebimento"
                     name="received_at"
                     type="datetime-local"
                     required
-                    key={`received-at-${operationId}`}
-                    value={v("received_at", now)}
+                    key={`received-at-${operationId}-${receivedAtFieldKey}`}
+                    value={v("received_at", receivedAt)}
                     onChange={changeReceivedAt}
                     hint="Horário de Brasília."
                   />
@@ -1395,7 +1593,7 @@ export function ReceiptForm({
                   const itemOpen = expandedItemKey === item.key;
                   const itemName = selected
                     ? `${selected.product_name}${selected.has_variants ? ` · ${selected.name}` : ""}`
-                    : "Selecione o item recebido";
+                    : item.extracted_description || "Selecione o item recebido";
                   return (
                     <fieldset
                       key={item.key}
@@ -1461,23 +1659,41 @@ export function ReceiptForm({
                                   <strong>
                                     {selected
                                       ? `${selected.product_name}${selected.has_variants ? ` · ${selected.name}` : ""}`
-                                      : "Nenhum item selecionado"}
+                                      : item.extracted_description ||
+                                        "Nenhum item selecionado"}
                                   </strong>
                                   {selected?.requires_expiry && (
                                     <small>Exige validade</small>
                                   )}
+                                  {!selected && item.extracted_description && (
+                                    <small>
+                                      Lido na nota. Cadastre ou escolha um item
+                                      existente.
+                                    </small>
+                                  )}
                                 </div>
-                                <button
-                                  type="button"
-                                  className="btn btn-secondary receipt-picker-trigger"
-                                  onClick={() =>
-                                    openPicker({ kind: "item", index })
-                                  }
-                                >
-                                  {selected
-                                    ? "Trocar item"
-                                    : "＋ Adicionar item"}
-                                </button>
+                                <div className="receipt-picker-actions">
+                                  {!selected && item.extracted_description && (
+                                    <button
+                                      type="button"
+                                      className="btn btn-primary receipt-picker-trigger"
+                                      onClick={() => openItemCreate(index)}
+                                    >
+                                      Cadastrar item
+                                    </button>
+                                  )}
+                                  <button
+                                    type="button"
+                                    className="btn btn-secondary receipt-picker-trigger"
+                                    onClick={() =>
+                                      openPicker({ kind: "item", index })
+                                    }
+                                  >
+                                    {selected
+                                      ? "Trocar item"
+                                      : "＋ Adicionar item"}
+                                  </button>
+                                </div>
                               </div>
                             </div>
                             <div className="field">
@@ -1846,7 +2062,8 @@ export function ReceiptForm({
                           <strong>
                             {selected
                               ? `${selected.product_name}${selected.has_variants ? ` · ${selected.name}` : ""}`
-                              : "Item não selecionado"}
+                              : item.extracted_description ||
+                                "Item não selecionado"}
                           </strong>
                           <small>
                             {receiptQuantityLabel(item.quantity, item.unit)}
@@ -2024,7 +2241,10 @@ export function ReceiptForm({
                       if (!event.target.value) return;
                       if (pickerTarget.kind === "item")
                         chooseItem(pickerTarget.index, event.target.value);
-                      else setSupplierId(event.target.value);
+                      else {
+                        setSupplierId(event.target.value);
+                        setUnmatchedSupplier(null);
+                      }
                       closePicker();
                     }}
                   >
@@ -2048,7 +2268,10 @@ export function ReceiptForm({
 
             {pickerStep === "new" && pickerTarget.kind === "item" && (
               <form
-                key={productState.successId ?? "new-receipt-item"}
+                key={
+                  productState.successId ??
+                  `new-receipt-item-${pickerPrefill?.name ?? ""}`
+                }
                 action={productAction}
                 className="inventory-form receipt-picker-form"
               >
@@ -2069,8 +2292,18 @@ export function ReceiptForm({
                 </button>
                 <fieldset disabled={productPending}>
                   <div className="form-grid">
-                    <Field label="Nome do item" name="name" required />
-                    <Field label="Categoria" name="category_id" required>
+                    <Field
+                      label="Nome do item"
+                      name="name"
+                      required
+                      value={pickerPrefill?.name ?? ""}
+                    />
+                    <Field
+                      label="Categoria"
+                      name="category_id"
+                      required
+                      value={pickerPrefill?.category_id ?? ""}
+                    >
                       <option value="">Selecione</option>
                       {options.categories
                         .filter(
@@ -2088,7 +2321,7 @@ export function ReceiptForm({
                     <Field
                       label="Exige validade?"
                       name="requires_expiry"
-                      value="false"
+                      value={pickerPrefill?.requires_expiry ?? "false"}
                     >
                       <option value="false">Não</option>
                       <option value="true">Sim</option>
@@ -2096,7 +2329,7 @@ export function ReceiptForm({
                     <Field
                       label="Unidade de compra padrão"
                       name="default_purchase_unit"
-                      value=""
+                      value={pickerPrefill?.default_purchase_unit ?? ""}
                       hint="Opcional. No recebimento, esta unidade é preenchida automaticamente e pode ser alterada."
                     >
                       <option value="">Sem unidade padrão</option>
@@ -2117,7 +2350,10 @@ export function ReceiptForm({
 
             {pickerStep === "new" && pickerTarget.kind === "supplier" && (
               <form
-                key={supplierState.successId ?? "new-receipt-supplier"}
+                key={
+                  supplierState.successId ??
+                  `new-receipt-supplier-${pickerPrefill?.name ?? ""}-${pickerPrefill?.cnpj ?? ""}`
+                }
                 action={supplierAction}
                 className="inventory-form receipt-picker-form"
               >
@@ -2137,12 +2373,18 @@ export function ReceiptForm({
                 </button>
                 <fieldset disabled={supplierPending}>
                   <div className="form-grid">
-                    <Field label="Nome do fornecedor" name="name" required />
+                    <Field
+                      label="Nome do fornecedor"
+                      name="name"
+                      required
+                      value={pickerPrefill?.name ?? ""}
+                    />
                     <Field
                       label="CNPJ"
                       name="cnpj"
                       mask="cnpj"
                       placeholder="00.000.000/0000-00"
+                      value={pickerPrefill?.cnpj ?? ""}
                     />
                     <Field
                       label="Telefone"
@@ -2150,9 +2392,19 @@ export function ReceiptForm({
                       type="tel"
                       mask="phone"
                       placeholder="(00) 00000-0000"
+                      value={pickerPrefill?.phone ?? ""}
                     />
-                    <Field label="Pessoa de contato" name="contact_name" />
-                    <Field label="Endereço" name="address" maxLength={240} />
+                    <Field
+                      label="Pessoa de contato"
+                      name="contact_name"
+                      value={pickerPrefill?.contact_name ?? ""}
+                    />
+                    <Field
+                      label="Endereço"
+                      name="address"
+                      maxLength={240}
+                      value={pickerPrefill?.address ?? ""}
+                    />
                   </div>
                 </fieldset>
                 <Result state={supplierState} />

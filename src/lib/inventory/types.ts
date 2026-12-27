@@ -292,6 +292,7 @@ export type ActionState = {
   values?: Record<string, string>;
   catalogId?: string;
   catalogName?: string;
+  catalogVariantId?: string;
   lotId?: string;
   receiptId?: string;
   dispatchId?: string;

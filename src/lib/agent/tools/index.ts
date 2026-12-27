@@ -191,7 +191,7 @@ export function buildAgentTools(
       execute: (input) => movimentarEstoque(ctx, mode, input),
     }),
     salvar_catalogo: tool({
-      description: `Cria ou altera fornecedor, local, categoria, produto ou variante (save_catalog). Itens, produtos e embalagens de estoque usam o cadastro de produto. Em polpas prontas, informe frozen_shelf_life_months em meses (sugestão: 12). Polpas prontas recebem automaticamente o Pacote 100g (0,1 kg). Embalagens de estoque, como Pacotes de 100g, entram como produto de entrada direta e podem ir para a ficha técnica. ${writeNote}`,
+      description: `Cria ou altera fornecedor, local, categoria, produto ou variante (save_catalog). Itens, produtos e embalagens de estoque usam o cadastro de produto. Em polpas prontas, informe frozen_shelf_life_months em meses (sugestão: 12). Polpas prontas recebem automaticamente o Pacote 100g (0,1 kg). Embalagens de estoque, como Pacotes de 100g, entram como produto de entrada direta e podem ir para a ficha técnica. Itens e embalagens podem informar default_purchase_unit (kg, g, l, un, pct ou cx) para o recebimento. ${writeNote}`,
       inputSchema: saveCatalogSchema,
       execute: (input) => salvarCatalogo(ctx, mode, input),
     }),

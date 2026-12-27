@@ -28,3 +28,17 @@ test("a troca de item no recebimento reaplica o local físico padrão", () => {
   );
   assert.doesNotMatch(form, /item\.location_id \|\| preferredLocation/);
 });
+
+test("o recebimento preenche a unidade de compra padrão ao escolher o item", () => {
+  const form = source("src/components/inventory/forms.tsx");
+  const defaults = source("src/lib/inventory/receipt-defaults.ts");
+
+  assert.match(form, /Unidade de compra padrão/);
+  assert.match(form, /name="default_purchase_unit"/);
+  assert.match(form, /applyReceiptItemChoice/);
+  assert.match(
+    defaults,
+    /receiptPurchaseUnit\(variant\?\.default_purchase_unit\)/,
+  );
+  assert.match(form, /Unidade da compra \*/);
+});

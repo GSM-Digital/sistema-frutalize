@@ -319,6 +319,7 @@ export function CatalogForm({
           "requires_expiry",
           "has_variants",
           "frozen_shelf_life_months",
+          "default_purchase_unit",
           "product_id",
           "category_id",
           "sku",
@@ -442,6 +443,21 @@ export function CatalogForm({
                 <option value="true">Sim</option>
                 <option value="false">Não</option>
               </Field>
+              {(catalogKind === "item" || catalogKind === "packaging") && (
+                <Field
+                  label="Unidade de compra padrão"
+                  name="default_purchase_unit"
+                  value={v("default_purchase_unit")}
+                  hint="Opcional. No recebimento, esta unidade é preenchida automaticamente e pode ser alterada."
+                >
+                  <option value="">Sem unidade padrão</option>
+                  {Object.entries(units).map(([key, label]) => (
+                    <option key={key} value={key}>
+                      {label}
+                    </option>
+                  ))}
+                </Field>
+              )}
               {isFinishedPulp ? (
                 <>
                   <input type="hidden" name="has_variants" value="true" />
@@ -2076,6 +2092,19 @@ export function ReceiptForm({
                     >
                       <option value="false">Não</option>
                       <option value="true">Sim</option>
+                    </Field>
+                    <Field
+                      label="Unidade de compra padrão"
+                      name="default_purchase_unit"
+                      value=""
+                      hint="Opcional. No recebimento, esta unidade é preenchida automaticamente e pode ser alterada."
+                    >
+                      <option value="">Sem unidade padrão</option>
+                      {Object.entries(units).map(([key, label]) => (
+                        <option key={key} value={key}>
+                          {label}
+                        </option>
+                      ))}
                     </Field>
                   </div>
                 </fieldset>

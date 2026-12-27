@@ -1,5 +1,6 @@
 import { finishedPulpCategory } from "./catalog";
-import { isFruitCategory, type Location } from "./types";
+import { receiptPurchaseUnit } from "./purchase-unit";
+import { isFruitCategory, type Location, type Unit } from "./types";
 
 export function preferredReceiptLocationName(categoryName: string) {
   if (isFruitCategory(categoryName)) return "estoque de frutas";
@@ -24,6 +25,7 @@ export function applyReceiptItemChoice<
     variant_id: string;
     location_id: string;
     expires_on: string;
+    unit: Unit;
   },
 >(input: {
   item: T;
@@ -32,6 +34,7 @@ export function applyReceiptItemChoice<
     | {
         category_name: string;
         requires_expiry: boolean;
+        default_purchase_unit?: string | null;
       }
     | undefined;
   locations: Pick<Location, "id" | "name">[];
@@ -45,6 +48,7 @@ export function applyReceiptItemChoice<
     location_id: variant
       ? preferredReceiptLocationId(locations, variant.category_name)
       : "",
+    unit: receiptPurchaseUnit(variant?.default_purchase_unit),
     expires_on: variant?.requires_expiry ? suggestedExpiry : "",
   };
 }

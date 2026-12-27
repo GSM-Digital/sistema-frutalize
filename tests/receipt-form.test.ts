@@ -16,3 +16,15 @@ test("o recebimento não exibe o aviso de lançamento automático no Financeiro"
     /O valor deste item entra no Financeiro ao registrar o recebimento/,
   );
 });
+
+test("a troca de item no recebimento reaplica o local físico padrão", () => {
+  const form = source("src/components/inventory/forms.tsx");
+
+  assert.match(form, /applyReceiptItemChoice/);
+  assert.match(form, /chooseItem\(pickerTarget\.index, event\.target\.value\)/);
+  assert.match(
+    form,
+    /changeItem\(\s*index,\s*"location_id",\s*event\.target\.value,?\s*\)/,
+  );
+  assert.doesNotMatch(form, /item\.location_id \|\| preferredLocation/);
+});

@@ -65,6 +65,7 @@ export type Product = BaseCatalog & {
   has_variants: boolean;
   frozen_shelf_life_days: number | null;
   frozen_shelf_life_months: number | null;
+  default_purchase_unit: Unit | null;
 };
 export type Variant = BaseCatalog & {
   product_id: string | null;
@@ -135,6 +136,7 @@ export type InventoryVariant = Variant & {
   category_name: string;
   category_active: boolean;
   search_text: string;
+  default_purchase_unit: Unit | null;
 };
 export type Lot = {
   id: string;

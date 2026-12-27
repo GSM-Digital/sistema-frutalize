@@ -251,14 +251,14 @@ export async function buscarFornecedoresECatalogo(
           ? ctx.supabase
               .from("inventory_variants")
               .select(
-                "id,product_name,name,is_default,sku,category_name,requires_expiry",
+                "id,product_name,name,is_default,sku,category_name,requires_expiry,default_purchase_unit",
               )
               .eq("active", true)
               .ilike("search_text", term)
           : ctx.supabase
               .from("inventory_variants")
               .select(
-                "id,product_name,name,is_default,sku,category_name,requires_expiry",
+                "id,product_name,name,is_default,sku,category_name,requires_expiry,default_purchase_unit",
               )
               .eq("active", true)
         ).limit(AGENT_MAX_ROWS)
@@ -280,6 +280,7 @@ export async function buscarFornecedoresECatalogo(
     sku: string;
     category_name: string;
     requires_expiry: boolean;
+    default_purchase_unit: string | null;
   };
   return {
     ok: true as const,
@@ -298,6 +299,7 @@ export async function buscarFornecedoresECatalogo(
         categoria: row.category_name,
         sku: visibleCatalogSku(row.sku),
         exige_validade: row.requires_expiry,
+        unidade_compra_padrao: row.default_purchase_unit,
       })),
       locais: locations.data ?? [],
     },

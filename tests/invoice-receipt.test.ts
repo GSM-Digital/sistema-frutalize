@@ -44,6 +44,7 @@ const variants: InventoryVariant[] = [
     category_name: "Frutas recebidas",
     category_active: true,
     search_text: "Fruta Tamarindo",
+    default_purchase_unit: "kg",
   },
 ];
 

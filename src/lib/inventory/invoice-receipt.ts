@@ -3,8 +3,9 @@ import {
   matchReceivableItem,
   matchSupplier,
 } from "@/lib/inventory/invoice-match";
+import { receiptPurchaseUnit } from "@/lib/inventory/purchase-unit";
+import { preferredReceiptLocationId } from "@/lib/inventory/receipt-defaults";
 import {
-  isFruitCategory,
   units,
   type InventoryVariant,
   type Location,
@@ -170,15 +171,7 @@ export function preferredReceiptLocation(
   locations: Location[],
 ) {
   if (!variant) return "";
-  const preferred = locations.find((location) => {
-    const locationName = location.name.toLocaleLowerCase("pt-BR");
-    if (isFruitCategory(variant.category_name))
-      return locationName === "estoque de frutas";
-    if (variant.category_name === "Polpas prontas")
-      return locationName === "freezer 1";
-    return locationName === "estoque de insumos";
-  });
-  return preferred?.id ?? "";
+  return preferredReceiptLocationId(locations, variant.category_name);
 }
 
 export function suggestedReceiptExpiry(receivedAt: string) {
@@ -244,8 +237,10 @@ export function applyExtractedInvoiceToReceipt(input: {
   );
   const sole = input.invoice.items.length === 1;
   const items = input.invoice.items.map((item) => {
-    const unit = normalizeInvoiceUnit(item.unit);
     const matched = matchReceivableItem(item.description, input.variants);
+    const unit = item.unit.trim()
+      ? normalizeInvoiceUnit(item.unit)
+      : receiptPurchaseUnit(matched?.default_purchase_unit);
     const expiresOn =
       item.expires_on && /^\d{4}-\d{2}-\d{2}$/.test(item.expires_on)
         ? item.expires_on

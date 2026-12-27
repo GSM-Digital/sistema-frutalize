@@ -33,3 +33,29 @@ test("a foto da nota preenche o recebimento e oferece cadastro rápido na mesma 
   assert.match(form, /pickerPrefill/);
   assert.doesNotMatch(form, /pendingInvoiceNumber/);
 });
+
+test("a troca de item no recebimento reaplica o local físico padrão", () => {
+  const form = source("src/components/inventory/forms.tsx");
+
+  assert.match(form, /applyReceiptItemChoice/);
+  assert.match(form, /chooseItem\(pickerTarget\.index, event\.target\.value\)/);
+  assert.match(
+    form,
+    /changeItem\(\s*index,\s*"location_id",\s*event\.target\.value,?\s*\)/,
+  );
+  assert.doesNotMatch(form, /item\.location_id \|\| preferredLocation/);
+});
+
+test("o recebimento preenche a unidade de compra padrão ao escolher o item", () => {
+  const form = source("src/components/inventory/forms.tsx");
+  const defaults = source("src/lib/inventory/receipt-defaults.ts");
+
+  assert.match(form, /Unidade de compra padrão/);
+  assert.match(form, /name="default_purchase_unit"/);
+  assert.match(form, /applyReceiptItemChoice/);
+  assert.match(
+    defaults,
+    /receiptPurchaseUnit\(variant\?\.default_purchase_unit\)/,
+  );
+  assert.match(form, /Unidade da compra \*/);
+});

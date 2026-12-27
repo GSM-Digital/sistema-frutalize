@@ -4,6 +4,7 @@ import { displayCnpj, displayPhone, formatCpfCnpj } from "@/lib/formatters";
 import { catalogOptions } from "@/lib/inventory/queries";
 import { listParams } from "@/lib/inventory/validation";
 import { visibleCatalogSku } from "@/lib/inventory/lot-display";
+import { purchaseUnitLabel } from "@/lib/inventory/purchase-unit";
 import type { CatalogOptions, Json, SearchParams } from "@/lib/inventory/types";
 import {
   DataNotice,
@@ -33,6 +34,7 @@ const labels: Record<string, string> = {
   unit_weight_kg: "Peso unitário (kg)",
   requires_expiry: "Controle de validade",
   has_variants: "Tamanhos/embalagens separados",
+  default_purchase_unit: "Unidade de compra padrão",
   cnpj: "CNPJ",
   phone: "Telefone",
   address: "Endereço",
@@ -63,19 +65,21 @@ function Snapshot({ data, options }: { data: Json; options: CatalogOptions }) {
                   ? value
                     ? "Sim"
                     : "Não, entrada direta"
-                  : key === "category_id"
-                    ? options.categories.find((x) => x.id === value)?.name
-                    : key === "product_id"
-                      ? options.products.find((x) => x.id === value)?.name
-                      : key === "cnpj"
-                        ? displayCnpj(String(value ?? ""))
-                        : key === "document"
-                          ? formatCpfCnpj(String(value ?? ""))
-                          : key === "phone"
-                            ? displayPhone(String(value ?? ""))
-                            : key === "sku"
-                              ? visibleCatalogSku(String(value ?? ""))
-                              : value;
+                  : key === "default_purchase_unit"
+                    ? (purchaseUnitLabel(value) ?? "Não informado")
+                    : key === "category_id"
+                      ? options.categories.find((x) => x.id === value)?.name
+                      : key === "product_id"
+                        ? options.products.find((x) => x.id === value)?.name
+                        : key === "cnpj"
+                          ? displayCnpj(String(value ?? ""))
+                          : key === "document"
+                            ? formatCpfCnpj(String(value ?? ""))
+                            : key === "phone"
+                              ? displayPhone(String(value ?? ""))
+                              : key === "sku"
+                                ? visibleCatalogSku(String(value ?? ""))
+                                : value;
           return (
             <div key={key}>
               <dt>{labels[key]}</dt>

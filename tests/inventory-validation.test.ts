@@ -114,6 +114,53 @@ test("catalog separates products from presentations and checks SKU/optional weig
     }),
   );
   assert.equal((product as { requires_expiry: boolean }).requires_expiry, true);
+  assert.equal(
+    (product as { default_purchase_unit?: string }).default_purchase_unit,
+    undefined,
+  );
+  const itemWithUnit = catalogInput(
+    "products",
+    data({
+      name: "Fruta Goiaba",
+      category_id: randomUUID(),
+      requires_expiry: "true",
+      active: "true",
+      default_purchase_unit: "cx",
+    }),
+  );
+  assert.equal(
+    (itemWithUnit as { default_purchase_unit: string }).default_purchase_unit,
+    "cx",
+  );
+  assert.equal(
+    (
+      catalogInput(
+        "products",
+        data({
+          name: "Fruta Goiaba",
+          category_id: randomUUID(),
+          requires_expiry: "true",
+          active: "true",
+          default_purchase_unit: "",
+        }),
+      ) as { default_purchase_unit: string | null }
+    ).default_purchase_unit,
+    null,
+  );
+  assert.throws(
+    () =>
+      catalogInput(
+        "products",
+        data({
+          name: "Fruta Goiaba",
+          category_id: randomUUID(),
+          requires_expiry: "true",
+          active: "true",
+          default_purchase_unit: "saco",
+        }),
+      ),
+    ValidationError,
+  );
   const pulp = catalogInput(
     "products",
     data({

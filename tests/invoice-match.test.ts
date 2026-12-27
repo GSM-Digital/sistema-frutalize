@@ -55,6 +55,7 @@ function variant(
     category_name: "Frutas recebidas",
     category_active: true,
     search_text: partial.product_name,
+    default_purchase_unit: null,
     ...partial,
   };
 }

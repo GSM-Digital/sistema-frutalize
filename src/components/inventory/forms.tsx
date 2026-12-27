@@ -9,7 +9,6 @@ import {
 } from "@/lib/inventory/invoice-match";
 import {
   applyExtractedInvoiceToReceipt,
-  preferredReceiptLocation,
   suggestedReceiptExpiry,
   type ExtractedInvoice,
   type ExtractedInvoiceSupplier,
@@ -45,6 +44,7 @@ import {
   defaultFrozenShelfLifeMonths,
   frozenShelfLifeMonths,
 } from "@/lib/inventory/shelf-life";
+import { applyReceiptItemChoice } from "@/lib/inventory/receipt-defaults";
 import { productionBoardArea } from "@/lib/navigation";
 import { ProductInputsFields } from "./product-inputs-fields";
 import { PaymentAccountFields } from "./payment-account-fields";
@@ -329,6 +329,7 @@ export function CatalogForm({
           "requires_expiry",
           "has_variants",
           "frozen_shelf_life_months",
+          "default_purchase_unit",
           "product_id",
           "category_id",
           "sku",
@@ -452,6 +453,21 @@ export function CatalogForm({
                 <option value="true">Sim</option>
                 <option value="false">Não</option>
               </Field>
+              {(catalogKind === "item" || catalogKind === "packaging") && (
+                <Field
+                  label="Unidade de compra padrão"
+                  name="default_purchase_unit"
+                  value={v("default_purchase_unit")}
+                  hint="Opcional. No recebimento, esta unidade é preenchida automaticamente e pode ser alterada."
+                >
+                  <option value="">Sem unidade padrão</option>
+                  {Object.entries(units).map(([key, label]) => (
+                    <option key={key} value={key}>
+                      {label}
+                    </option>
+                  ))}
+                </Field>
+              )}
               {isFinishedPulp ? (
                 <>
                   <input type="hidden" name="has_variants" value="true" />
@@ -941,6 +957,7 @@ export function ReceiptForm({
     contact_name: string;
     category_id: string;
     requires_expiry: string;
+    default_purchase_unit: string;
   } | null>(null);
   const [currentTimestamp, setCurrentTimestamp] = useState(() =>
     new Date(`${now}:00-03:00`).valueOf(),
@@ -1009,6 +1026,12 @@ export function ReceiptForm({
           category_name: category?.name ?? "",
           category_active: true,
           search_text: result.catalogName ?? "",
+          default_purchase_unit:
+            String(data.get("default_purchase_unit") ?? "").trim() === ""
+              ? null
+              : (String(
+                  data.get("default_purchase_unit"),
+                ) as InventoryVariant["default_purchase_unit"]),
         };
         setCreatedVariants((current) => [
           ...current.filter((item) => item.id !== variant.id),
@@ -1020,18 +1043,16 @@ export function ReceiptForm({
             current.map((item, itemIndex) =>
               itemIndex === target.index
                 ? {
-                    ...item,
-                    variant_id: variant.id,
-                    extracted_description: "",
-                    location_id:
-                      item.location_id ||
-                      preferredReceiptLocation(
-                        variant,
-                        options.locations.filter((location) => location.active),
+                    ...applyReceiptItemChoice({
+                      item,
+                      variantId: variant.id,
+                      variant,
+                      locations: options.locations.filter(
+                        (location) => location.active,
                       ),
-                    expires_on: variant.requires_expiry
-                      ? suggestedExpiry(receivedAt)
-                      : "",
+                      suggestedExpiry: suggestedExpiry(receivedAt),
+                    }),
+                    extracted_description: "",
                   }
                 : item,
             ),
@@ -1233,17 +1254,17 @@ export function ReceiptForm({
       manuallyEditedExpiry.current.delete(items[index].key);
     setItems((current) =>
       current.map((item, itemIndex) =>
-        itemIndex === index && item.variant_id !== variantId
+        itemIndex === index
           ? {
-              ...item,
-              variant_id: variantId,
-              extracted_description: "",
-              location_id:
-                item.location_id ||
-                preferredReceiptLocation(variant, locations),
-              expires_on: variant?.requires_expiry
-                ? suggestedExpiry(receivedAt)
-                : "",
+              ...applyReceiptItemChoice({
+                item,
+                variantId,
+                variant,
+                locations,
+                suggestedExpiry: suggestedExpiry(receivedAt),
+              }),
+              extracted_description:
+                item.variant_id === variantId ? item.extracted_description : "",
             }
           : item,
       ),
@@ -1314,6 +1335,7 @@ export function ReceiptForm({
       contact_name: unmatchedSupplier?.contact_name ?? "",
       category_id: "",
       requires_expiry: "false",
+      default_purchase_unit: "",
     });
     openPicker({ kind: "supplier" }, "new");
   };
@@ -1330,6 +1352,7 @@ export function ReceiptForm({
       requires_expiry: suggestedRequiresExpiry(category?.name)
         ? "true"
         : "false",
+      default_purchase_unit: items[index]?.unit ?? "",
     });
     openPicker({ kind: "item", index }, "new");
   };
@@ -2302,6 +2325,19 @@ export function ReceiptForm({
                     >
                       <option value="false">Não</option>
                       <option value="true">Sim</option>
+                    </Field>
+                    <Field
+                      label="Unidade de compra padrão"
+                      name="default_purchase_unit"
+                      value={pickerPrefill?.default_purchase_unit ?? ""}
+                      hint="Opcional. No recebimento, esta unidade é preenchida automaticamente e pode ser alterada."
+                    >
+                      <option value="">Sem unidade padrão</option>
+                      {Object.entries(units).map(([key, label]) => (
+                        <option key={key} value={key}>
+                          {label}
+                        </option>
+                      ))}
                     </Field>
                   </div>
                 </fieldset>

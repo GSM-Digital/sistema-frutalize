@@ -2385,7 +2385,6 @@ tbody tr:hover {
 }
 .receipt-picker-value {
   display: flex;
-  height: var(--receipt-control-height);
   min-height: var(--receipt-control-height);
   align-items: center;
   justify-content: space-between;
@@ -2394,6 +2393,13 @@ tbody tr:hover {
   border-radius: 0.7rem;
   background: var(--surface);
   padding: 0.6rem 0.65rem 0.6rem 0.9rem;
+}
+.receipt-picker-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  flex-shrink: 0;
 }
 .receipt-picker-value strong,
 .receipt-picker-value small {
@@ -2951,6 +2957,10 @@ tbody tr:hover {
     align-items: stretch;
     flex-direction: column;
     padding: 0.85rem;
+  }
+  .receipt-picker-actions {
+    width: 100%;
+    flex-direction: column;
   }
   .receipt-picker-trigger {
     width: 100%;

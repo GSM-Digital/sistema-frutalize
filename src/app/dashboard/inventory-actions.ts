@@ -2,9 +2,13 @@
 import { revalidatePath } from "next/cache";
 import { requireStaff } from "@/lib/auth";
 import {
-  extractInvoiceNumberFromImage,
+  extractInvoiceFromImage,
   invoiceExtractionErrorLog,
 } from "@/lib/inventory/extract-invoice-number";
+import {
+  invoiceHasUsefulData,
+  type ExtractedInvoice,
+} from "@/lib/inventory/invoice-receipt";
 import { receiptPhotoMaxBytes } from "@/lib/inventory/receipt-photo";
 import {
   externalDestinations,
@@ -68,6 +72,7 @@ export async function saveCatalog(
   const { supabase } = await requireStaff();
   let catalogId: string;
   let catalogName: string;
+  let catalogVariantId: string | undefined;
   try {
     const entity = enumField(data, "entity", [
       "products",
@@ -91,6 +96,15 @@ export async function saveCatalog(
     if (error) return failure(error, data);
     catalogId = id;
     catalogName = textField(data, "name", "Nome", 1, 120);
+    if (entity === "products") {
+      const { data: variant } = await supabase
+        .from("item_variants")
+        .select("id")
+        .eq("product_id", catalogId)
+        .eq("is_default", true)
+        .maybeSingle();
+      if (variant?.id) catalogVariantId = variant.id;
+    }
     if (entity === "products" && data.has("product_inputs")) {
       const { error: inputsError } = await supabase.rpc("save_product_inputs", {
         p_product_id: catalogId,
@@ -108,6 +122,7 @@ export async function saveCatalog(
     ...saved("Cadastro salvo. A alteração foi registrada no histórico."),
     catalogId,
     catalogName,
+    catalogVariantId,
   };
 }
 export async function receiveLot(
@@ -222,30 +237,38 @@ export async function removeInvoicePhoto(requestId: string, photoId: string) {
   return {};
 }
 
-export async function extractInvoiceNumber(
+export async function extractInvoice(
   data: FormData,
-): Promise<{ error: string } | { invoiceNumber: string }> {
+): Promise<{ error: string } | { invoice: ExtractedInvoice }> {
   await requireStaff();
   const photo = await readJpegPhoto(data.get("photo"));
   if ("error" in photo) return photo;
   try {
-    const invoiceNumber = await extractInvoiceNumberFromImage(
+    const invoice = await extractInvoiceFromImage(
       new Uint8Array(await photo.file.arrayBuffer()),
     );
-    if (!invoiceNumber)
+    if (!invoiceHasUsefulData(invoice))
       console.error("[invoice] extract empty", {
         bytes: photo.file.size,
       });
-    return { invoiceNumber };
+    return { invoice };
   } catch (error) {
     console.error("[invoice] extract failed", invoiceExtractionErrorLog(error));
     const message =
       error instanceof Error &&
       error.message === "A leitura automática da nota está indisponível."
         ? error.message
-        : "Não foi possível ler o número da nota. Digite manualmente.";
+        : "Não foi possível ler a nota. Preencha os campos manualmente.";
     return { error: message };
   }
+}
+
+export async function extractInvoiceNumber(
+  data: FormData,
+): Promise<{ error: string } | { invoiceNumber: string }> {
+  const extracted = await extractInvoice(data);
+  if ("error" in extracted) return extracted;
+  return { invoiceNumber: extracted.invoice.invoice_number };
 }
 
 export async function removeReceiptPhoto(requestId: string, photoId: string) {

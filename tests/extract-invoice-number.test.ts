@@ -3,6 +3,7 @@ import test from "node:test";
 import { APICallError, NoObjectGeneratedError } from "ai";
 import { defaultModels, geminiFallbackModel } from "../src/lib/agent/provider";
 import {
+  extractInvoiceFromImage,
   extractInvoiceNumberFromImage,
   invoiceExtractionErrorLog,
   invoiceExtractionGenerateOptions,
@@ -193,6 +194,37 @@ test("invoice extraction falls back to plain text when structured output is empt
   );
   assert.equal(invoiceNumber, "000482911");
   assert.deepEqual(calls, [true, false]);
+});
+
+test("invoice photo reading extracts supplier, items and totals", async (t) => {
+  restoreEnv(t, ["GOOGLE_GENERATIVE_AI_API_KEY", "LLM_MODEL", "LLM_PROVIDER"]);
+  process.env.GOOGLE_GENERATIVE_AI_API_KEY = "test-key";
+  delete process.env.LLM_MODEL;
+  delete process.env.LLM_PROVIDER;
+
+  const invoice = await extractInvoiceFromImage(jpegBytes, async () => ({
+    output: {
+      invoice_number: "NFC-e n 000482911",
+      issued_on: "20/12/2026",
+      supplier_name: "Sítio Boa Fruta",
+      supplier_cnpj: "04.252.011/0001-10",
+      items: [
+        {
+          description: "Tamarindo",
+          quantity: "18,5",
+          unit: "KG",
+          total: "74,00",
+        },
+      ],
+      total: "74,00",
+    },
+  }));
+
+  assert.equal(invoice.invoice_number, "000482911");
+  assert.equal(invoice.issued_on, "2026-12-20");
+  assert.equal(invoice.supplier.name, "Sítio Boa Fruta");
+  assert.equal(invoice.items[0]?.description, "Tamarindo");
+  assert.equal(invoice.items[0]?.quantity, "18,5");
 });
 
 test("invoiceNumberFromModelText reads JSON numbers and labeled text", () => {

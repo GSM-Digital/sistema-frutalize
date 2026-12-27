@@ -3,12 +3,13 @@
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import {
-  extractInvoiceNumber,
+  extractInvoice,
   removeInvoicePhoto,
   uploadInvoicePhoto,
 } from "@/app/dashboard/inventory-actions";
 import { PhotoCapture } from "@/components/inventory/photo-capture";
-import { invoiceNumbersMatch } from "@/lib/inventory/invoice-number";
+import { invoiceHasUsefulData } from "@/lib/inventory/invoice-receipt";
+import type { ExtractedInvoice } from "@/lib/inventory/invoice-receipt";
 import {
   invoicePhotoJpegQuality,
   invoicePhotoMaxEdge,
@@ -18,21 +19,15 @@ import {
 export function InvoicePhoto({
   requestId,
   photoId,
-  reference,
   uploading,
-  pendingNumber,
   onPhotoChange,
-  onPendingNumber,
-  onConfirmNumber,
+  onExtracted,
 }: {
   requestId: string;
   photoId: string;
-  reference: string;
   uploading: boolean;
-  pendingNumber: string;
   onPhotoChange: (photoId: string, uploading: boolean) => void;
-  onPendingNumber: (value: string) => void;
-  onConfirmNumber: (value: string) => void;
+  onExtracted: (invoice: ExtractedInvoice) => void;
 }) {
   const [preview, setPreview] = useState("");
   const previewRef = useRef("");
@@ -40,7 +35,7 @@ export function InvoicePhoto({
   const busyRef = useRef(false);
   const [error, setError] = useState("");
   const [reading, setReading] = useState(false);
-  const confirmInput = useRef<HTMLInputElement>(null);
+  const [filled, setFilled] = useState(false);
 
   useEffect(() => {
     photoIdRef.current = photoId;
@@ -56,7 +51,7 @@ export function InvoicePhoto({
     if (!file || busyRef.current) return;
     busyRef.current = true;
     setError("");
-    onPendingNumber("");
+    setFilled(false);
     onPhotoChange(photoIdRef.current, true);
     try {
       let prepared: Blob;
@@ -95,18 +90,19 @@ export function InvoicePhoto({
       setReading(true);
       const extractData = new FormData();
       extractData.set("photo", prepared, "nota-fiscal.jpg");
-      const extracted = await extractInvoiceNumber(extractData);
+      const extracted = await extractInvoice(extractData);
       if ("error" in extracted) {
         setError(extracted.error);
         return;
       }
-      if (!extracted.invoiceNumber) {
+      if (!invoiceHasUsefulData(extracted.invoice)) {
         setError(
-          "Não foi possível ler o número da nota. Digite o número manualmente.",
+          "Não foi possível ler os dados da nota. Preencha os campos manualmente.",
         );
         return;
       }
-      onPendingNumber(extracted.invoiceNumber);
+      onExtracted(extracted.invoice);
+      setFilled(true);
     } catch {
       setError("Não foi possível adicionar a foto. Escolha um JPG ou PNG.");
     } finally {
@@ -120,6 +116,7 @@ export function InvoicePhoto({
     if (!photoIdRef.current || busyRef.current) return;
     busyRef.current = true;
     setError("");
+    setFilled(false);
     onPhotoChange(photoIdRef.current, true);
     try {
       const result = await removeInvoicePhoto(requestId, photoIdRef.current);
@@ -131,7 +128,6 @@ export function InvoicePhoto({
       previewRef.current = "";
       setPreview("");
       photoIdRef.current = "";
-      onPendingNumber("");
       onPhotoChange("", false);
     } finally {
       busyRef.current = false;
@@ -173,54 +169,15 @@ export function InvoicePhoto({
       )}
       <small className="text-muted" role="status">
         {reading
-          ? "Lendo o número da nota na foto…"
+          ? "Lendo a nota e preenchendo o recebimento…"
           : uploading
             ? "Processando foto da nota"
-            : photoId
-              ? "Foto da nota anexada. Confirme o número antes de registrar."
-              : "Tire uma foto da nota para ler o número, ou digite manualmente."}
+            : filled
+              ? "Dados da nota preenchidos. Revise os campos antes de registrar."
+              : photoId
+                ? "Foto da nota anexada. Confira os campos preenchidos."
+                : "Tire uma foto da nota para preencher o recebimento, ou digite manualmente."}
       </small>
-      {pendingNumber && (
-        <div className="notice receipt-invoice-confirm" role="status">
-          <p>
-            Confirmar número da NF: <strong>{pendingNumber}</strong>
-          </p>
-          <label className="sr-only" htmlFor="invoice-number-confirm">
-            Ajustar número da nota fiscal
-          </label>
-          <input
-            key={pendingNumber}
-            ref={confirmInput}
-            id="invoice-number-confirm"
-            maxLength={80}
-            defaultValue={pendingNumber}
-          />
-          <div className="receipt-invoice-confirm-actions">
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={() => {
-                const value = confirmInput.current?.value.trim() ?? "";
-                if (value) onConfirmNumber(value);
-              }}
-            >
-              Confirmar número
-            </button>
-            <button
-              type="button"
-              className="btn btn-secondary"
-              onClick={() => onPendingNumber("")}
-            >
-              Digitar manualmente
-            </button>
-          </div>
-          {reference && !invoiceNumbersMatch(reference, pendingNumber) && (
-            <p className="muted text-sm">
-              O campo atual será substituído somente depois da confirmação.
-            </p>
-          )}
-        </div>
-      )}
       {error && (
         <small className="form-error" role="alert">
           {error}

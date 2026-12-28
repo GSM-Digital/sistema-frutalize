@@ -73,4 +73,5 @@ test("a próxima batida segue a sequência do dia", () => {
     ]),
     null,
   );
+  assert.equal(nextTimeClockEntryType(["entrada", "saida"]), null);
 });

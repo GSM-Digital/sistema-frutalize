@@ -19,10 +19,14 @@ export function saoPauloDate(now: Date = new Date()): string {
   }).format(now);
 }
 
-function addCalendarDays(dateYmd: string, days: number): string {
+export function addSaoPauloCalendarDays(dateYmd: string, days: number): string {
   const [year, month, day] = dateYmd.split("-").map(Number);
   const next = new Date(Date.UTC(year, month - 1, day + days));
   return next.toISOString().slice(0, 10);
+}
+
+function addCalendarDays(dateYmd: string, days: number): string {
+  return addSaoPauloCalendarDays(dateYmd, days);
 }
 
 /**

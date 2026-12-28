@@ -383,6 +383,50 @@ textarea {
 .time-clock-desktop-table {
   display: none;
 }
+.time-clock-punch-options {
+  display: grid;
+  gap: 0.5rem;
+}
+.time-clock-punch-options .btn {
+  width: 100%;
+  min-height: 46px;
+}
+.time-clock-camera {
+  display: grid;
+  gap: 0.75rem;
+}
+.time-clock-camera-preview {
+  width: 100%;
+  max-width: 24rem;
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
+  border-radius: 0.75rem;
+  background: #111;
+}
+.time-clock-camera-preview.is-mirrored {
+  transform: scaleX(-1);
+}
+.time-clock-camera-preview.is-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+.time-clock-camera-actions {
+  display: grid;
+  gap: 0.5rem;
+}
+.time-clock-camera-actions .btn {
+  width: 100%;
+  min-height: 46px;
+}
+@media (min-width: 480px) {
+  .time-clock-punch-options,
+  .time-clock-camera-actions {
+    grid-template-columns: 1fr 1fr;
+  }
+}
 @media (min-width: 768px) {
   .time-clock-mobile-list {
     display: none;

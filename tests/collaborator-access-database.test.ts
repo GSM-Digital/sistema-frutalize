@@ -41,7 +41,7 @@ async function bootDatabase() {
   return db;
 }
 
-test("o colaborador lê estoque e esteira, e o gestor continua sem o painel administrativo", async (t) => {
+test("o colaborador lê estoque e esteira, e o gestor recebe, despacha e cadastra sem financeiro", async (t) => {
   const db = await bootDatabase();
   t.after(() => db.close());
   const admin = randomUUID();
@@ -90,11 +90,45 @@ test("o colaborador lê estoque e esteira, e o gestor continua sem o painel admi
   const managerRead = await db.query<{ can_read_inventory: boolean }>(
     "select public.can_read_inventory() as can_read_inventory",
   );
-  assert.equal(managerRead.rows[0]?.can_read_inventory, false);
+  assert.equal(managerRead.rows[0]?.can_read_inventory, true);
+  const managerReceive = await db.query<{ can_receive_merchandise: boolean }>(
+    "select public.can_receive_merchandise() as can_receive_merchandise",
+  );
+  assert.equal(managerReceive.rows[0]?.can_receive_merchandise, true);
+  const managerCatalog = await db.query<{ can_manage_stock_catalog: boolean }>(
+    "select public.can_manage_stock_catalog() as can_manage_stock_catalog",
+  );
+  assert.equal(managerCatalog.rows[0]?.can_manage_stock_catalog, true);
+  const managerBoard = await db.query<{ production_board_snapshot: unknown }>(
+    "select public.production_board_snapshot() as production_board_snapshot",
+  );
+  assert.equal(
+    typeof managerBoard.rows[0]?.production_board_snapshot,
+    "object",
+  );
+  const customers = await db.query("select id from public.customers limit 1");
+  assert.equal(Array.isArray(customers.rows), true);
+  await db.query(
+    "select public.save_catalog('suppliers', null, '{\"name\":\"Sítio Horizonte\"}'::jsonb, 'cadastro do gestor')",
+  );
   await assert.rejects(
-    db.query("select public.production_board_snapshot()"),
+    db.query(
+      'select public.save_catalog(\'financial_accounts\', null, \'{"name":"Caixa gestor","kind":"cash"}\'::jsonb, \'conta bloqueada\')',
+    ),
     /Acesso não autorizado|não autorizado/i,
   );
+  await assert.rejects(
+    db.query("select public.operations_snapshot('finance')"),
+    /Acesso não autorizado|não autorizado/i,
+  );
+  await assert.rejects(
+    db.query("select public.operations_snapshot('staff')"),
+    /Acesso não autorizado|não autorizado/i,
+  );
+  const financeRows = await db.query(
+    "select id from public.finance_cost_settings",
+  );
+  assert.equal(financeRows.rows.length, 0);
 
   await asUser(admin);
   const adminBoard = await db.query<{ production_board_snapshot: unknown }>(

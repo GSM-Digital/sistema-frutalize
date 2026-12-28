@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   canAccessCollaboratorPath,
+  canAccessManagerPath,
   followStaffRedirects,
   postLoginPath,
   staffHomePath,
@@ -44,17 +45,49 @@ const collaboratorBlocked = [
   "/gestao/staff",
 ];
 
-test("a home do colaborador é o Início e o login não volta ao terminal", () => {
+const managerAllowed = [
+  ...collaboratorAllowed,
+  "/dashboard/recebimentos/novo",
+  "/dashboard/despachos/novo",
+  "/dashboard/cadastros",
+  "/dashboard/cadastros/itens",
+  "/dashboard/cadastros/produtos",
+  "/dashboard/cadastros/embalagens",
+  "/dashboard/cadastros/fornecedores",
+  "/dashboard/cadastros/clientes",
+  "/dashboard/cadastros/apresentacoes",
+];
+
+const managerBlocked = [
+  "/dashboard/financeiro",
+  "/dashboard/cadastros/contas",
+  "/dashboard/cadastros/locais",
+  "/dashboard/cadastros/categorias",
+  "/dashboard/gestao/staff",
+  "/dashboard/suporte",
+  "/dashboard/assistente/equipe",
+  "/dashboard/movimentacoes",
+  "/dashboard/producao",
+  "/gestao",
+  "/gestao/staff",
+];
+
+test("a home do colaborador e do gestor é o Início e o login não volta ao terminal", () => {
   assert.equal(staffHomePath("collaborator"), "/dashboard");
   assert.equal(staffHomePath("admin"), "/dashboard");
-  assert.equal(staffHomePath("manager"), "/terminal");
+  assert.equal(staffHomePath("manager"), "/dashboard");
   assert.equal(postLoginPath("collaborator", "/dashboard"), "/dashboard");
   assert.equal(postLoginPath("collaborator", "/terminal"), "/dashboard");
   assert.equal(
     postLoginPath("collaborator", "/terminal/assistente"),
     "/dashboard/assistente",
   );
-  assert.equal(postLoginPath("manager", "/dashboard"), "/terminal");
+  assert.equal(postLoginPath("manager", "/dashboard"), "/dashboard");
+  assert.equal(postLoginPath("manager", "/terminal"), "/dashboard");
+  assert.equal(
+    postLoginPath("manager", "/dashboard/recebimentos/novo"),
+    "/dashboard/recebimentos/novo",
+  );
   assert.equal(postLoginPath("admin", "/dashboard"), "/dashboard");
 });
 
@@ -95,9 +128,13 @@ test("admin e gestor mantêm as homes estáveis sem ciclo", () => {
     followStaffRedirects("admin", "/terminal").path,
     "/dashboard/assistente",
   );
-  assert.equal(staffPathRedirect("manager", "/terminal"), null);
   assert.equal(staffPathRedirect("manager", "/dashboard"), null);
   assert.equal(followStaffRedirects("manager", "/terminal").loop, false);
+  assert.equal(followStaffRedirects("manager", "/terminal").path, "/dashboard");
+  assert.equal(
+    followStaffRedirects("manager", "/terminal/assistente").path,
+    "/dashboard/assistente",
+  );
 });
 
 test("o colaborador vê só Início, Liza, Esteira, Ponto e Estoque", () => {
@@ -105,13 +142,17 @@ test("o colaborador vê só Início, Liza, Esteira, Ponto e Estoque", () => {
     dashboardNavGroups("collaborator").flatMap(({ links }) =>
       links.map(({ label }) => label),
     ),
-    ["Início", "Liza", "Esteira de produção", "Ponto", "Estoque"],
+    ["Início", "Ponto", "Liza", "Esteira de produção", "Estoque"],
+  );
+  assert.deepEqual(
+    dashboardNavGroups("collaborator").map(({ label }) => label),
+    ["Geral", "Operação", "Estoque"],
   );
   assert.deepEqual(
     dashboardHomeGroups("collaborator").flatMap(({ links }) =>
       links.map(({ label }) => label),
     ),
-    ["Esteira de produção", "Ponto", "Estoque"],
+    ["Ponto", "Esteira de produção", "Estoque"],
   );
   assert.deepEqual(
     mobileBarItems("collaborator").map(({ label }) => label),
@@ -122,7 +163,63 @@ test("o colaborador vê só Início, Liza, Esteira, Ponto e Estoque", () => {
       .flatMap(({ links }) => links)
       .some(({ label }) => label === "Financeiro"),
   );
-  assert.deepEqual(dashboardNavGroups("manager"), []);
+});
+
+test("o gestor vê o conjunto do colaborador mais recebimento, despacho e cadastros operacionais", () => {
+  assert.deepEqual(
+    dashboardNavGroups("manager").flatMap(({ links }) =>
+      links.map(({ label }) => label),
+    ),
+    [
+      "Início",
+      "Ponto",
+      "Liza",
+      "Receber mercadoria",
+      "Esteira de produção",
+      "Despachar mercadoria",
+      "Estoque",
+      "Itens cadastrados",
+      "Produtos cadastrados",
+      "Embalagens cadastradas",
+      "Fornecedores cadastrados",
+      "Clientes cadastrados",
+    ],
+  );
+  assert.deepEqual(
+    dashboardHomeGroups("manager").flatMap(({ links }) =>
+      links.map(({ label }) => label),
+    ),
+    [
+      "Ponto",
+      "Receber mercadoria",
+      "Esteira de produção",
+      "Despachar mercadoria",
+      "Estoque",
+      "Itens cadastrados",
+      "Produtos cadastrados",
+      "Embalagens cadastradas",
+      "Fornecedores cadastrados",
+      "Clientes cadastrados",
+    ],
+  );
+  assert.equal(
+    dashboardNavGroups("manager")
+      .flatMap(({ links }) => links)
+      .some(({ label }) =>
+        ["Financeiro", "Contas e pagamentos", "Usuários", "Suporte"].includes(
+          label,
+        ),
+      ),
+    false,
+  );
+  assert.deepEqual(
+    dashboardNavGroups("manager").map(({ label }) => label),
+    ["Geral", "Operação", "Estoque", "Cadastros de estoque"],
+  );
+  assert.deepEqual(
+    mobileBarItems("manager").map(({ label }) => label),
+    ["Início", "Menu", "Liza"],
+  );
 });
 
 test("rotas bloqueadas do colaborador voltam ao Início e as permitidas abrem", () => {
@@ -138,5 +235,18 @@ test("rotas bloqueadas do colaborador voltam ao Início e as permitidas abrem", 
   }
   for (const path of collaboratorBlocked) {
     assert.equal(staffPathRedirect("admin", path), null, path);
+  }
+});
+
+test("rotas bloqueadas do gestor voltam ao Início e as permitidas abrem", () => {
+  for (const path of managerAllowed) {
+    assert.equal(canAccessManagerPath(path), true, path);
+    assert.equal(staffPathRedirect("manager", path), null, path);
+  }
+  for (const path of managerBlocked) {
+    assert.equal(canAccessManagerPath(path), false, path);
+    const destination = staffPathRedirect("manager", path);
+    assert.equal(destination, "/dashboard", path);
+    assert.equal(followStaffRedirects("manager", path).loop, false, path);
   }
 });

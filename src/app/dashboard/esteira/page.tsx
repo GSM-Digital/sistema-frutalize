@@ -17,7 +17,8 @@ export default async function ProductionBoardPage({
 }) {
   const access = await getDashboardAccess();
   if (access.status !== "ready") return null;
-  const isAdmin = access.member.role === "admin";
+  const canReceive =
+    access.member.role === "admin" || access.member.role === "manager";
 
   const [board, catalog, search] = await Promise.all([
     access.supabase.rpc("production_board_snapshot"),
@@ -36,7 +37,7 @@ export default async function ProductionBoardPage({
         <Link className="btn btn-secondary" href={stockArea.href}>
           {stockArea.label}
         </Link>
-        {isAdmin && (
+        {canReceive && (
           <Link className="btn btn-primary" href="/dashboard/recebimentos/novo">
             ＋ Novo recebimento
           </Link>

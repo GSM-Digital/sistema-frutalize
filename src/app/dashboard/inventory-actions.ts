@@ -1,6 +1,12 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { requireDashboardAccess, requireStaff } from "@/lib/auth";
+import {
+  requireCatalogAccess,
+  requireDashboardAccess,
+  requireReceivingDispatchAccess,
+  requireStaff,
+} from "@/lib/auth";
+import { canManageStockCatalog } from "@/lib/access-control";
 import {
   extractInvoiceFromImage,
   invoiceExtractionErrorLog,
@@ -72,7 +78,8 @@ export async function saveCatalog(
   _previous: ActionState,
   data: FormData,
 ): Promise<ActionState> {
-  const { supabase } = await requireStaff();
+  const access = await requireCatalogAccess();
+  const { supabase } = access;
   let catalogId: string;
   let catalogName: string;
   let catalogVariantId: string | undefined;
@@ -87,6 +94,20 @@ export async function saveCatalog(
       "financial_accounts",
       "payment_methods",
     ] as const);
+    if (
+      access.member.role === "manager" &&
+      !["products", "variants", "suppliers", "customers"].includes(entity)
+    )
+      throw new ValidationError(
+        "Seu acesso permite cadastrar itens, produtos, embalagens, fornecedores e clientes.",
+      );
+    if (
+      access.member.role !== "admin" &&
+      !canManageStockCatalog(access.member.role)
+    )
+      throw new ValidationError(
+        "Seu acesso não permite alterar estes cadastros.",
+      );
     const values = catalogInput(entity, data);
     const { data: id, error } = await supabase.rpc("save_catalog", {
       p_entity: entity,
@@ -132,7 +153,7 @@ export async function receiveLot(
   _previous: ActionState,
   data: FormData,
 ): Promise<ActionState> {
-  const { supabase } = await requireStaff();
+  const { supabase } = await requireReceivingDispatchAccess();
   let lotId: string;
   try {
     const { data: id, error } = await supabase.rpc(
@@ -203,7 +224,7 @@ async function readJpegPhoto(
 export async function uploadInvoicePhoto(
   data: FormData,
 ): Promise<{ error: string } | { photoId: string }> {
-  const { supabase, user } = await requireStaff();
+  const { supabase, user } = await requireReceivingDispatchAccess();
   const requestId = data.get("request_id");
   const photo = await readJpegPhoto(data.get("photo"));
   if ("error" in photo) return photo;
@@ -228,7 +249,7 @@ export async function uploadInvoicePhoto(
 }
 
 export async function removeInvoicePhoto(requestId: string, photoId: string) {
-  const { supabase, user } = await requireStaff();
+  const { supabase, user } = await requireReceivingDispatchAccess();
   if (!isUuid(requestId) || !isUuid(photoId))
     return { error: "Foto inválida para exclusão." };
   const path = `invoice/${user.id}/${requestId.toLowerCase()}/${photoId.toLowerCase()}.jpg`;
@@ -243,7 +264,7 @@ export async function removeInvoicePhoto(requestId: string, photoId: string) {
 export async function extractInvoice(
   data: FormData,
 ): Promise<{ error: string } | { invoice: ExtractedInvoice }> {
-  await requireStaff();
+  await requireReceivingDispatchAccess();
   const photo = await readJpegPhoto(data.get("photo"));
   if ("error" in photo) return photo;
   try {
@@ -291,7 +312,7 @@ export async function receiveDelivery(
   _previous: ActionState,
   data: FormData,
 ): Promise<ActionState> {
-  const { supabase } = await requireStaff();
+  const { supabase } = await requireReceivingDispatchAccess();
   let receiptId: string;
   try {
     const { data: id, error } = await supabase.rpc(

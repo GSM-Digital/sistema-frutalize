@@ -130,7 +130,7 @@ export function LotsTable({
   }
 
   return (
-    <>
+    <div data-tour="stock-lots">
       <div className="lots-selection-bar">
         <button
           type="button"
@@ -474,6 +474,6 @@ export function LotsTable({
           </tbody>
         </table>
       </div>
-    </>
+    </div>
   );
 }

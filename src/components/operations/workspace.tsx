@@ -1113,7 +1113,7 @@ export function OperationsWorkspace({
   documentBasePath?: string;
 }) {
   return (
-    <div className="layout-stack">
+    <div className="layout-stack" data-tour="staff-workspace">
       {module === "finance" && (
         <FinanceOverview
           snapshot={snapshot}

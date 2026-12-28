@@ -18,7 +18,7 @@ export function PageHeading({
   children?: React.ReactNode;
 }) {
   return (
-    <div className="page-heading">
+    <div className="page-heading" data-tour="page-heading">
       <div>
         <h1>{title}</h1>
       </div>

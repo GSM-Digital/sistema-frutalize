@@ -415,6 +415,7 @@ export function FinanceBoard({
       <section
         className="finance-indicators"
         aria-label="Indicadores financeiros"
+        data-tour="finance-indicators"
       >
         <Link
           className={`finance-indicator finance-indicator-saldo${filters.kind === "todos" ? " is-active" : ""}`}
@@ -484,6 +485,7 @@ export function FinanceBoard({
         ref={statementRef}
         id="finance-extrato"
         className="finance-statement"
+        data-tour="finance-statement"
       >
         <Panel
           title="Extrato"

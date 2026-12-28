@@ -136,6 +136,7 @@ export function FilterForm({
     <form
       ref={form}
       className={className}
+      data-tour="page-filters"
       action={action}
       method="get"
       aria-label={label}

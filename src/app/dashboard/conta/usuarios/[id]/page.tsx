@@ -11,6 +11,8 @@ import { teamNavigationLink } from "@/lib/navigation";
 import { StaffActivity } from "./staff-activity";
 import { shortDate } from "@/lib/inventory/format";
 import { passwordHelp } from "@/lib/password";
+import { canRegenerateFirstAccessLink } from "@/lib/invite-share";
+import { PendingInviteLink } from "@/components/pending-invite-link";
 import {
   saveMemberEmail,
   saveMemberPassword,
@@ -106,6 +108,9 @@ export default async function UserAccountPage({
           </div>
         </dl>
       </section>
+      {onboarding && canRegenerateFirstAccessLink(onboarding.completedAt) && (
+        <PendingInviteLink userId={user.id} displayName={user.display_name} />
+      )}
       <StaffActivity userId={user.id} search={search} />
       <section className="panel panel-inset account-panel">
         <h2>Editar cadastro</h2>

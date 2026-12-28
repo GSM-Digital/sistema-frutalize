@@ -14,6 +14,7 @@ import {
   inspectStaffInvite,
 } from "@/lib/invite-status";
 import { inviteSubmissionAllowed } from "@/lib/invite";
+import { parseInviteOtpType, type InviteOtpType } from "@/lib/invite-share";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -51,14 +52,17 @@ async function activeSession() {
   };
 }
 
-export async function acceptInvite(token: string) {
+export async function acceptInvite(
+  token: string,
+  otpType: InviteOtpType = "invite",
+) {
   const inviteOpen = await inspectStaffInvite(token);
   if (!inviteSubmissionAllowed({ token, inviteOpen }))
     redirect(`${invitePath}?erro=1`);
   const client = await createClient();
   const { data, error } = await client.auth.verifyOtp({
     token_hash: token,
-    type: "invite",
+    type: parseInviteOtpType(otpType),
   });
   if (error || !data.user) redirect(`${invitePath}?erro=1`);
   const { data: member, error: membershipError } = await client

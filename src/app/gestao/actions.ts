@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getAccess, requireProductionStaff } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { invitePath } from "@/lib/onboarding";
+import { issueStaffInviteLink } from "@/lib/invite-issue";
 import { registerStaffInvite } from "@/lib/invite-status";
 import { parseOperation } from "@/lib/operations/validation";
 import { isUuid, ValidationError } from "@/lib/inventory/validation";
@@ -128,10 +128,6 @@ export async function submitOperation(form: FormData): Promise<OperationState> {
   }
 }
 
-export async function inviteMember(form: FormData): Promise<OperationState> {
-  return provisionMember(form, "email");
-}
-
 export async function removeStaffMember(
   form: FormData,
 ): Promise<OperationState> {
@@ -185,13 +181,6 @@ export async function removeStaffMember(
 export async function createInviteLink(
   form: FormData,
 ): Promise<OperationState> {
-  return provisionMember(form, "link");
-}
-
-async function provisionMember(
-  form: FormData,
-  delivery: "email" | "link",
-): Promise<OperationState> {
   const { supabase, member } = await requireProductionStaff();
   const role = String(form.get("role"));
   if (
@@ -204,7 +193,7 @@ async function provisionMember(
   if (!provider)
     return {
       error:
-        "O envio de convite precisa ser configurado pelo administrador do sistema.",
+        "A criação de convite precisa ser configurada pelo administrador do sistema.",
     };
   const email = normalizeEmail(String(form.get("email") ?? ""));
   const name = String(form.get("display_name") ?? "").trim();
@@ -230,51 +219,25 @@ async function provisionMember(
     reason.length > 240
   )
     return { error: "Confira nome, e-mail e motivo do convite." };
-  const base = process.env.APP_ORIGIN;
-  if (!base || !/^https:\/\/[a-z0-9.-]+(?::\d+)?$/i.test(base))
-    return {
-      error: "O endereço seguro do primeiro acesso precisa ser configurado.",
-    };
-  const options = {
-    redirectTo: `${base}/auth/confirm`,
-    data: { display_name: name },
-  };
   // An invite link is a one-time credential; return it only to the authorized
   // manager who created it. No password or PIN is created for the new user.
-  let userId: string;
-  let inviteLink: string | undefined;
-  if (delivery === "link") {
-    const { data, error } = await provider.auth.admin.generateLink({
-      type: "invite",
-      email,
-      options,
-    });
-    if (error || !data.user || !data.properties.hashed_token)
-      return {
-        error: "Não foi possível criar o link. Confira o e-mail informado.",
-      };
-    userId = data.user.id;
-    const url = new URL(invitePath, base);
-    url.searchParams.set("token_hash", data.properties.hashed_token);
-    inviteLink = url.toString();
-  } else {
-    const { data, error } = await provider.auth.admin.inviteUserByEmail(
-      email,
-      options,
-    );
-    if (error || !data.user)
-      return {
-        error:
-          "O convite não foi confirmado pelo provedor. Confira o usuário no Supabase Auth antes de tentar novamente.",
-      };
-    userId = data.user.id;
-  }
+  const issued = await issueStaffInviteLink(provider, {
+    email,
+    displayName: name,
+  });
+  if ("error" in issued)
+    return {
+      error:
+        issued.error === "origin"
+          ? "O endereço seguro do primeiro acesso precisa ser configurado."
+          : "Não foi possível criar o link. Confira o e-mail informado.",
+    };
   const { error: linkError } = await supabase.rpc("operations_command", {
     p_command_id: command,
     p_module: "staff",
     p_action: "save",
     p_data: {
-      user_id: userId,
+      user_id: issued.userId,
       display_name: name,
       role,
       reason,
@@ -286,26 +249,19 @@ async function provisionMember(
     return {
       error:
         "Convite criado, mas o vínculo não foi concluído. Vincule o usuário existente no cadastro de equipe antes de liberar seu acesso.",
-      id: userId,
+      id: issued.userId,
     };
-  if (delivery === "link" && inviteLink) {
-    const token = new URL(inviteLink).searchParams.get("token_hash");
-    if (token) {
-      const registered = await registerStaffInvite(userId, token);
-      if (registered.error)
-        console.warn("[convite] Link criado sem registro local de uso único", {
-          userId,
-        });
-    }
-  }
+  const registered = await registerStaffInvite(issued.userId, issued.tokenHash);
+  if (registered.error)
+    console.warn("[convite] Link criado sem registro local de uso único", {
+      userId: issued.userId,
+    });
   revalidatePath("/gestao/staff");
   revalidatePath("/dashboard/gestao/staff");
   return {
     success:
-      delivery === "email"
-        ? "Convite enviado. A pessoa definirá sua senha e PIN no primeiro acesso."
-        : "Link criado. Compartilhe-o apenas com a pessoa convidada; ele dá acesso à configuração inicial da conta.",
-    inviteLink,
+      "Link criado. Copie ou compartilhe no WhatsApp apenas com a pessoa convidada.",
+    inviteLink: issued.inviteLink,
   };
 }
 

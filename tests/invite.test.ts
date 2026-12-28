@@ -116,7 +116,7 @@ test("a página do convite só abre o cadastro enquanto o link ainda vale", () =
     );
     assert.equal(
       closed.nextHref,
-      session.authenticated ? "/terminal" : "/login",
+      session.authenticated ? "/dashboard" : "/login",
     );
   }
 

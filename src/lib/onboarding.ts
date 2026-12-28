@@ -8,6 +8,7 @@ export const inviteToken = z.string().regex(/^[a-z0-9_-]{32,160}$/i);
 
 export const onboardingPasswordHelp = passwordHelp;
 export const validOnboardingPassword = validPassword;
+export const onboardingPasswordMismatch = "As senhas estão diferentes.";
 
 export const onboardingQuestions = [
   {
@@ -35,6 +36,32 @@ export const onboardingQuestions = [
     maxLength: 10,
   },
 ] as const;
+
+export const onboardingPasswordStep = {
+  field: "password",
+  label: "Senha",
+  confirmationLabel: "Confirmar senha",
+  prompt: "Crie a senha que você vai usar para entrar.",
+  help: onboardingPasswordHelp,
+  secret: true,
+  maxLength: 128,
+} as const;
+
+export const onboardingSteps = [
+  ...onboardingQuestions,
+  onboardingPasswordStep,
+] as const;
+
+export const onboardingStepCount = onboardingSteps.length;
+
+export function validateOnboardingPassword(
+  password: string,
+  confirmation: string,
+) {
+  if (!validOnboardingPassword(password)) return onboardingPasswordHelp;
+  if (password !== confirmation) return onboardingPasswordMismatch;
+  return null;
+}
 
 export const onboardingBirthDate = z.iso
   .date("Informe uma data de nascimento válida.")

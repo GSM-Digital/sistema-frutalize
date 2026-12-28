@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
   type FormEvent,
+  type KeyboardEvent,
 } from "react";
 import { flushSync } from "react-dom";
 import { ErrorAlert } from "@/components/feedback/error-alert";
@@ -19,38 +20,19 @@ import { shortDate } from "@/lib/inventory/format";
 import { businessDate } from "@/lib/inventory/validation";
 import {
   defaultOnboardingProfile,
-  onboardingPasswordHelp,
-  onboardingQuestions,
-  validOnboardingPassword,
+  onboardingPasswordStep,
+  onboardingSteps,
   validateOnboardingAnswer,
+  validateOnboardingPassword,
 } from "@/lib/onboarding";
 
-const credentialQuestions = [
-  {
-    field: "password",
-    label: "Senha",
-    prompt: "Crie a senha que você vai usar para entrar.",
-    help: onboardingPasswordHelp,
-    secret: true,
-    maxLength: 128,
-  },
-  {
-    field: "confirmation",
-    label: "Confirme a senha",
-    prompt: "Digite a mesma senha mais uma vez.",
-    secret: true,
-    maxLength: 128,
-  },
-] as const;
-
-const questions = [...onboardingQuestions, ...credentialQuestions];
+const questions = onboardingSteps;
 const autocomplete = {
   first_name: "given-name",
   last_name: "family-name",
   phone: "tel",
   birth_date: "bday",
   password: "new-password",
-  confirmation: "new-password",
 };
 
 export function OnboardingWizard({
@@ -75,16 +57,18 @@ export function OnboardingWizard({
   }));
   const [step, setStep] = useState(0);
   const [error, setError] = useState("");
-  const [visible, setVisible] = useState(false);
+  const [passwordVisible, setPasswordVisible] = useState(false);
+  const [confirmationVisible, setConfirmationVisible] = useState(false);
   const [result, finish, pending] = useActionState(finishOnboarding, null);
   const [dismissedResult, setDismissedResult] = useState<typeof result>(null);
   const content = useRef<HTMLElement>(null);
   const transcript = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLInputElement>(null);
+  const confirmationField = useRef<HTMLInputElement>(null);
   const followLatest = useRef(true);
   const question = questions[step];
   const { field: answerKey } = question;
-  const isSecret = "secret" in question;
+  const isPasswordStep = answerKey === onboardingPasswordStep.field;
   const isLast = step === questions.length - 1;
   const message =
     error ||
@@ -143,24 +127,29 @@ export function OnboardingWizard({
     flushSync(() => {
       setError("");
       setDismissedResult(result);
-      setVisible(false);
+      setPasswordVisible(false);
+      setConfirmationVisible(false);
       setStep(next);
     });
     field.current?.focus({ preventScroll: true });
   }
 
   function validateAnswer() {
-    const value = answers[answerKey];
-    switch (answerKey) {
-      case "password":
-        return validOnboardingPassword(value) ? null : onboardingPasswordHelp;
-      case "confirmation":
-        return value === answers.password
-          ? null
-          : "As senhas estão diferentes.";
-      default:
-        return validateOnboardingAnswer(answerKey, value);
+    if (answerKey === "password")
+      return validateOnboardingPassword(answers.password, answers.confirmation);
+    return validateOnboardingAnswer(answerKey, answers[answerKey]);
+  }
+
+  function focusInvalidField() {
+    if (
+      isPasswordStep &&
+      answers.password &&
+      answers.password !== answers.confirmation
+    ) {
+      confirmationField.current?.focus({ preventScroll: true });
+      return;
     }
+    field.current?.focus({ preventScroll: true });
   }
 
   function advance(event: FormEvent<HTMLFormElement>) {
@@ -169,7 +158,7 @@ export function OnboardingWizard({
     const failure = validateAnswer();
     if (failure) {
       setError(failure);
-      field.current?.focus({ preventScroll: true });
+      focusInvalidField();
       return;
     }
     if (!isLast) {
@@ -178,10 +167,27 @@ export function OnboardingWizard({
     }
 
     setError("");
-    setVisible(false);
+    setPasswordVisible(false);
+    setConfirmationVisible(false);
     const data = new FormData();
     for (const [key, value] of Object.entries(answers)) data.set(key, value);
     startTransition(() => finish(data));
+  }
+
+  function clearFeedback() {
+    if (error) setError("");
+    if (message && result) setDismissedResult(result);
+  }
+
+  function updateAnswer(key: keyof typeof answers, value: string) {
+    setAnswers({ ...answers, [key]: value });
+    clearFeedback();
+  }
+
+  function focusConfirmation(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    confirmationField.current?.focus({ preventScroll: true });
   }
 
   return (
@@ -260,78 +266,148 @@ export function OnboardingWizard({
             <p id="onboarding-question">{question.prompt}</p>
           </div>
         </div>
-        <label className="sr-only" htmlFor="onboarding-answer">
-          {question.label}
-        </label>
-        <div className="onboarding-answer-field">
-          <input
-            ref={field}
-            key={answerKey}
-            id="onboarding-answer"
-            name={answerKey}
-            className={
-              isSecret
-                ? "onboarding-answer-input onboarding-secret"
-                : "onboarding-answer-input"
-            }
-            value={answers[answerKey]}
-            onChange={(event) => {
-              const next =
-                answerKey === "phone"
-                  ? applyMask("phone", event.target.value)
-                  : event.target.value;
-              setAnswers({ ...answers, [answerKey]: next });
-              if (error) setError("");
-              if (message && result) setDismissedResult(result);
-            }}
-            type={
-              isSecret
-                ? visible
-                  ? "text"
-                  : "password"
-                : answerKey === "birth_date"
-                  ? "date"
-                  : answerKey === "phone"
-                    ? "tel"
-                    : "text"
-            }
-            enterKeyHint={isLast ? "done" : "next"}
-            placeholder={
-              answerKey === "phone"
-                ? "(00) 00000-0000"
-                : answerKey === "birth_date"
-                  ? undefined
-                  : question.label
-            }
-            max={answerKey === "birth_date" ? businessDate() : undefined}
-            min={answerKey === "birth_date" ? "1900-01-01" : undefined}
-            inputMode={answerKey === "phone" ? "tel" : undefined}
-            autoComplete={autocomplete[answerKey]}
-            autoCapitalize={isSecret ? "none" : undefined}
-            spellCheck={isSecret ? false : undefined}
-            maxLength={question.maxLength}
-            disabled={pending}
-            required
-            aria-describedby={[
-              "onboarding-question",
-              "help" in question && "onboarding-help",
-              message && "onboarding-error",
-            ]
-              .filter(Boolean)
-              .join(" ")}
-          />
-          {isSecret && (
-            <SecretVisibilityToggle
-              inputId="onboarding-answer"
-              label="resposta"
-              visible={visible}
-              onToggle={() => setVisible(!visible)}
-            />
-          )}
-        </div>
-        {"help" in question && (
+        {isPasswordStep ? (
+          <div className="onboarding-secret-fields">
+            <div className="onboarding-secret-field">
+              <label
+                className="onboarding-field-label"
+                htmlFor="onboarding-answer"
+              >
+                {onboardingPasswordStep.label}
+              </label>
+              <div className="onboarding-answer-field">
+                <input
+                  ref={field}
+                  id="onboarding-answer"
+                  name="password"
+                  className="onboarding-answer-input onboarding-secret"
+                  value={answers.password}
+                  onChange={(event) =>
+                    updateAnswer("password", event.target.value)
+                  }
+                  onKeyDown={focusConfirmation}
+                  type={passwordVisible ? "text" : "password"}
+                  enterKeyHint="next"
+                  placeholder={onboardingPasswordStep.label}
+                  autoComplete="new-password"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  maxLength={onboardingPasswordStep.maxLength}
+                  disabled={pending}
+                  required
+                  aria-describedby={[
+                    "onboarding-question",
+                    "onboarding-help",
+                    message && "onboarding-error",
+                  ]
+                    .filter(Boolean)
+                    .join(" ")}
+                />
+                <SecretVisibilityToggle
+                  inputId="onboarding-answer"
+                  label="senha"
+                  visible={passwordVisible}
+                  onToggle={() => setPasswordVisible(!passwordVisible)}
+                />
+              </div>
+            </div>
+            <div className="onboarding-secret-field">
+              <label
+                className="onboarding-field-label"
+                htmlFor="onboarding-confirmation"
+              >
+                {onboardingPasswordStep.confirmationLabel}
+              </label>
+              <div className="onboarding-answer-field">
+                <input
+                  ref={confirmationField}
+                  id="onboarding-confirmation"
+                  name="confirmation"
+                  className="onboarding-answer-input onboarding-secret"
+                  value={answers.confirmation}
+                  onChange={(event) =>
+                    updateAnswer("confirmation", event.target.value)
+                  }
+                  type={confirmationVisible ? "text" : "password"}
+                  enterKeyHint="done"
+                  placeholder={onboardingPasswordStep.confirmationLabel}
+                  autoComplete="new-password"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  maxLength={onboardingPasswordStep.maxLength}
+                  disabled={pending}
+                  required
+                  aria-describedby={[
+                    "onboarding-question",
+                    message && "onboarding-error",
+                  ]
+                    .filter(Boolean)
+                    .join(" ")}
+                />
+                <SecretVisibilityToggle
+                  inputId="onboarding-confirmation"
+                  label="confirmação da senha"
+                  visible={confirmationVisible}
+                  onToggle={() => setConfirmationVisible(!confirmationVisible)}
+                />
+              </div>
+            </div>
+          </div>
+        ) : (
+          <>
+            <label className="sr-only" htmlFor="onboarding-answer">
+              {question.label}
+            </label>
+            <div className="onboarding-answer-field">
+              <input
+                ref={field}
+                key={answerKey}
+                id="onboarding-answer"
+                name={answerKey}
+                className="onboarding-answer-input"
+                value={answers[answerKey]}
+                onChange={(event) => {
+                  const next =
+                    answerKey === "phone"
+                      ? applyMask("phone", event.target.value)
+                      : event.target.value;
+                  updateAnswer(answerKey, next);
+                }}
+                type={
+                  answerKey === "birth_date"
+                    ? "date"
+                    : answerKey === "phone"
+                      ? "tel"
+                      : "text"
+                }
+                enterKeyHint={isLast ? "done" : "next"}
+                placeholder={
+                  answerKey === "phone"
+                    ? "(00) 00000-0000"
+                    : answerKey === "birth_date"
+                      ? undefined
+                      : question.label
+                }
+                max={answerKey === "birth_date" ? businessDate() : undefined}
+                min={answerKey === "birth_date" ? "1900-01-01" : undefined}
+                inputMode={answerKey === "phone" ? "tel" : undefined}
+                autoComplete={autocomplete[answerKey]}
+                maxLength={question.maxLength}
+                disabled={pending}
+                required
+                aria-describedby={[
+                  "onboarding-question",
+                  message && "onboarding-error",
+                ]
+                  .filter(Boolean)
+                  .join(" ")}
+              />
+            </div>
+          </>
+        )}
+        {isPasswordStep && (
           <p className="muted text-xs" id="onboarding-help">
-            {question.help}
+            {onboardingPasswordStep.help}
           </p>
         )}
         {message && (

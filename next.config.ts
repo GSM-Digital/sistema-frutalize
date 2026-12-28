@@ -27,7 +27,7 @@ const securityHeaders = [
     key: "Permissions-Policy",
     // A política do documento também vale ao abrir o Assistente via navegação cliente.
     value:
-      "camera=(self), geolocation=(), microphone=(self), payment=(), usb=()",
+      "camera=(self), geolocation=(self), microphone=(self), payment=(), usb=()",
   },
   {
     key: "Strict-Transport-Security",

@@ -7,7 +7,6 @@ import {
   overviewStepsForRole,
   pageGuideForPath,
   pageKeyFromPath,
-  welcomeTextForRole,
 } from "../src/lib/tour/guides";
 import {
   mergeTourState,

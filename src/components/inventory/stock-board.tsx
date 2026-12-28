@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { moveProductionCard } from "@/app/dashboard/esteira/actions";
 import { Icon } from "@/components/inventory/icon";
+import { ErrorAlert } from "@/components/feedback/error-alert";
 import { ReceiptPhoto } from "@/components/inventory/receipt-photo";
 import {
   SealerStampBlock,
@@ -771,9 +772,11 @@ export function StockBoard({
               </fieldset>
             )}
             {message && (
-              <p className="notice" role="alert">
-                {message}
-              </p>
+              <ErrorAlert
+                className="notice"
+                message={message}
+                action="movimentar lote na esteira"
+              />
             )}
             <footer>
               <button

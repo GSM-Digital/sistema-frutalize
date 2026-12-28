@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { ErrorAlert } from "@/components/feedback/error-alert";
 import { useEffect, useRef, useState } from "react";
 import {
   removeReceiptPhoto,
@@ -158,9 +159,11 @@ export function ReceiptPhoto({
             : emptyHint}
       </small>
       {error && (
-        <small className="form-error" role="alert">
-          {error}
-        </small>
+        <ErrorAlert
+          className="form-error"
+          message={error}
+          action="enviar foto do recebimento"
+        />
       )}
     </div>
   );

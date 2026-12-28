@@ -1,7 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { requireStaff } from "@/lib/auth";
+import { requireDashboardAccess } from "@/lib/auth";
 import {
   formatPhone,
   isValidEmail,
@@ -15,26 +15,33 @@ const accountError = (message: string) =>
   redirect(`${accountPath}?erro=${encodeURIComponent(message)}`);
 
 export async function saveAccountProfile(form: FormData) {
-  const { supabase, user } = await requireStaff();
+  const access = await requireDashboardAccess();
+  const { supabase, user } = access;
   const name = String(form.get("display_name") ?? "").trim();
-  const role = String(form.get("role") ?? "");
+  const role =
+    access.member.role === "admin"
+      ? String(form.get("role") ?? "")
+      : access.member.role;
   if (
     name.length < 2 ||
     name.length > 120 ||
     !["admin", "manager", "collaborator"].includes(role)
   )
     accountError("Confira o nome e o perfil selecionado.");
-  const { error } = await supabase.rpc("operations_command", {
-    p_command_id: crypto.randomUUID(),
-    p_module: "staff",
-    p_action: "save",
-    p_data: {
-      user_id: user.id,
-      display_name: name,
-      role,
-      reason: "Atualização dos dados da própria conta",
-    },
-  });
+  const { error } =
+    access.member.role === "admin"
+      ? await supabase.rpc("operations_command", {
+          p_command_id: crypto.randomUUID(),
+          p_module: "staff",
+          p_action: "save",
+          p_data: {
+            user_id: user.id,
+            display_name: name,
+            role,
+            reason: "Atualização dos dados da própria conta",
+          },
+        })
+      : await supabase.rpc("update_own_display_name", { p_name: name });
   if (error)
     accountError(
       error.message.includes("administrador ativo")
@@ -45,7 +52,7 @@ export async function saveAccountProfile(form: FormData) {
 }
 
 export async function saveAccountPhone(form: FormData) {
-  const { supabase } = await requireStaff();
+  const { supabase } = await requireDashboardAccess();
   const phoneRaw = String(form.get("phone") ?? "").trim();
   if (phoneRaw && !isValidPhone(phoneRaw))
     accountError("Confira o telefone informado.");
@@ -56,7 +63,7 @@ export async function saveAccountPhone(form: FormData) {
 }
 
 export async function requestAccountEmailChange(form: FormData) {
-  const { supabase, user } = await requireStaff();
+  const { supabase, user } = await requireDashboardAccess();
   const email = normalizeEmail(String(form.get("email") ?? ""));
   if (!isValidEmail(email)) accountError("Informe um e-mail válido.");
   if (email === user.email?.toLowerCase())
@@ -77,7 +84,7 @@ export async function requestAccountEmailChange(form: FormData) {
 }
 
 export async function changePassword(form: FormData) {
-  const access = await requireStaff();
+  const access = await requireDashboardAccess();
   const current = form.get("current_password");
   const password = form.get("password");
   if (
@@ -104,7 +111,7 @@ export async function changePassword(form: FormData) {
 }
 
 export async function resetAccountPassword() {
-  const access = await requireStaff();
+  const access = await requireDashboardAccess();
   const email = access.user.email;
   const base = process.env.APP_ORIGIN;
   if (!email || !base || !/^https:\/\/[a-z0-9.-]+(?::\d+)?$/i.test(base))

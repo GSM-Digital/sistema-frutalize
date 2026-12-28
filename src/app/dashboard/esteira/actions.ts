@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { getAccess } from "@/lib/auth";
+import { getDashboardAccess } from "@/lib/auth";
 import {
   parseSealerStamp,
   type SealerStamp,
@@ -44,11 +44,11 @@ export async function moveProductionCard(
   },
   form?: FormData,
 ) {
-  const access = await getAccess();
+  const access = await getDashboardAccess();
   if (access.status !== "ready")
     return {
       error:
-        "Seu acesso não permite movimentar lotes na esteira. Entre novamente como administrador.",
+        "Seu acesso não permite movimentar lotes na esteira. Entre novamente.",
       stamp: null,
     };
   if (

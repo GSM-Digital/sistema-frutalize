@@ -56,6 +56,8 @@ export function supportSearchFilter(pattern: string) {
     `author_email.ilike.${quoted}`,
     `source_path.ilike.${quoted}`,
     `resolution_note.ilike.${quoted}`,
+    `error_context->>error_message.ilike.${quoted}`,
+    `error_context->>action.ilike.${quoted}`,
   ].join(",");
 }
 

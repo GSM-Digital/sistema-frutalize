@@ -8,11 +8,33 @@ import {
   timeClockEntryTypes,
   validateTimeClockRadius,
 } from "@/lib/time-clock/geo";
+import { saoPauloDate, saoPauloDayRange } from "@/lib/time-clock/reminder";
 
 async function requireClockStaff() {
   const access = await getProductionAccess();
   if (access.status !== "ready") throw new Error("Acesso não autorizado.");
   return access;
+}
+
+export async function getTodayClockInStatus() {
+  const date = saoPauloDate();
+  const access = await getAccess();
+  if (access.status !== "ready")
+    return { ok: false as const, date, clockedIn: false };
+
+  const { startIso, endIso } = saoPauloDayRange(date);
+  const { data, error } = await access.supabase
+    .from("time_clock_entries")
+    .select("id")
+    .eq("staff_member_id", access.user.id)
+    .eq("entry_type", "entrada")
+    .gte("recorded_at", startIso)
+    .lt("recorded_at", endIso)
+    .limit(1)
+    .maybeSingle();
+
+  if (error) return { ok: false as const, date, clockedIn: false };
+  return { ok: true as const, date, clockedIn: Boolean(data) };
 }
 
 export async function uploadTimeClockPhoto(data: FormData) {

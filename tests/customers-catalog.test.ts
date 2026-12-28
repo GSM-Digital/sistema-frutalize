@@ -101,10 +101,22 @@ test("Clientes cadastrados fica abaixo de Fornecedores no menu e na Início", ()
     ) + 1,
   );
 
-  for (const role of ["manager", "operator", "", null]) {
+  for (const role of ["operator", "", null]) {
     assert.deepEqual(dashboardHomeGroups(role), []);
     assert.deepEqual(dashboardNavGroups(role), []);
   }
+  assert.equal(
+    dashboardNavGroups("manager")
+      .flatMap(({ links }) => links)
+      .some(({ label }) => label === "Clientes cadastrados"),
+    true,
+  );
+  assert.equal(
+    dashboardNavGroups("manager")
+      .flatMap(({ links }) => links)
+      .some(({ label }) => label === "Contas e pagamentos"),
+    false,
+  );
   assert.equal(
     dashboardNavGroups("collaborator")
       .flatMap(({ links }) => links)

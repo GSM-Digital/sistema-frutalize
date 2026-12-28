@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireStaff } from "@/lib/auth";
+import { requireReceivingDispatchAccess } from "@/lib/auth";
 import type { ActionState } from "@/lib/inventory/types";
 import { dispatchInput, ValidationError } from "@/lib/inventory/validation";
 import { saveFailureMessage } from "@/lib/errors/user-message";
@@ -38,7 +38,7 @@ export async function dispatchMerchandise(
   _previous: ActionState,
   data: FormData,
 ): Promise<ActionState> {
-  const { supabase } = await requireStaff();
+  const { supabase } = await requireReceivingDispatchAccess();
   let dispatchId: string;
   try {
     const { data: id, error } = await supabase.rpc(

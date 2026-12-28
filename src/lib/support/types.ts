@@ -39,7 +39,7 @@ export const supportBucket = "frutalize-support";
 export const supportImageLimit = 3.5 * 1024 * 1024;
 
 export function canManageSupport(role?: string | null) {
-  return role === "admin" || role === "manager";
+  return role === "admin";
 }
 
 export function isSupportQueueStatus(

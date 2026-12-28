@@ -230,8 +230,25 @@ test("a Início agrupa os cards nas mesmas seções do menu, sem o próprio Iní
 });
 
 test("a Início e o menu omitem seções vazias e atalhos sem permissão", () => {
-  assert.deepEqual(dashboardHomeGroups("manager"), []);
-  assert.deepEqual(dashboardNavGroups("manager"), []);
+  assert.deepEqual(
+    dashboardNavGroups("manager").flatMap(({ links }) =>
+      links.map(({ label }) => label),
+    ),
+    [
+      "Início",
+      "Liza",
+      "Receber mercadoria",
+      "Esteira de produção",
+      "Ponto",
+      "Despachar mercadoria",
+      "Estoque",
+      "Itens cadastrados",
+      "Produtos cadastrados",
+      "Embalagens cadastradas",
+      "Fornecedores cadastrados",
+      "Clientes cadastrados",
+    ],
+  );
   assert.deepEqual(dashboardHomeGroups(null), []);
   assert.deepEqual(
     dashboardNavGroups("collaborator").flatMap(({ links }) =>
@@ -435,9 +452,13 @@ test("exibe os três atalhos em ordem para o papel liberado pelo dashboard", () 
       ["Liza", "bot", "/dashboard/assistente"],
     ],
   );
-  for (const role of ["manager", "operator", "", null]) {
+  for (const role of ["operator", "", null]) {
     assert.deepEqual(mobileBarItems(role), []);
   }
+  assert.deepEqual(
+    mobileBarItems("manager").map(({ label }) => label),
+    ["Início", "Menu", "Liza"],
+  );
   assert.deepEqual(
     mobileBarItems("collaborator").map(({ label, href }) => [label, href]),
     [

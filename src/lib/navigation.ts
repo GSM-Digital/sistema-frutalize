@@ -1,10 +1,17 @@
 import type { IconName } from "@/components/inventory/icon";
 
-/** Papéis que enxergam o dashboard. O layout libera admin e colaborador. */
+/** Papéis que enxergam o dashboard. O layout libera admin, gestor e colaborador. */
 export const dashboardNavRoles = ["admin"] as const;
 
-/** Áreas operacionais liberadas também para o colaborador. */
-export const collaboratorNavRoles = ["admin", "collaborator"] as const;
+/** Áreas operacionais liberadas também para gestor e colaborador. */
+export const collaboratorNavRoles = [
+  "admin",
+  "manager",
+  "collaborator",
+] as const;
+
+/** Recebimento, despacho e cadastros operacionais do gestor. */
+export const managerNavRoles = ["admin", "manager"] as const;
 
 export type DashboardNavLink = {
   href: string;
@@ -66,6 +73,7 @@ const receivingArea = {
   shortLabel: "Receber",
   icon: "receive",
   description: "Registre a entrada de frutas, embalagens e outros materiais.",
+  roles: managerNavRoles,
 } as const;
 
 export const dispatchArea = {
@@ -75,6 +83,7 @@ export const dispatchArea = {
   icon: "dispatch",
   description:
     "Envie polpas prontas ao cliente, baixe o estoque e registre a venda.",
+  roles: managerNavRoles,
 } as const;
 
 export const financeArea = {
@@ -118,6 +127,7 @@ export const stockItemsNavigationLink = {
   shortLabel: "Itens",
   icon: "product",
   description: "Cadastre frutas, insumos e materiais comprados para o estoque.",
+  roles: managerNavRoles,
 } as const;
 
 export const stockProductsNavigationLink = {
@@ -127,6 +137,7 @@ export const stockProductsNavigationLink = {
   icon: "sale",
   description:
     "Cadastre as polpas prontas, com embalagem, validade e ficha técnica.",
+  roles: managerNavRoles,
 } as const;
 
 export const stockPackagingNavigationLink = {
@@ -136,6 +147,7 @@ export const stockPackagingNavigationLink = {
   icon: "variant",
   description:
     "Cadastre pacotes, caixas e sacolas usados no estoque e na produção.",
+  roles: managerNavRoles,
 } as const;
 
 export const stockSuppliersNavigationLink = {
@@ -145,6 +157,7 @@ export const stockSuppliersNavigationLink = {
   icon: "supplier",
   description:
     "Cadastre e consulte os fornecedores usados no recebimento de mercadorias.",
+  roles: managerNavRoles,
 } as const;
 
 export const stockCustomersNavigationLink = {
@@ -154,6 +167,7 @@ export const stockCustomersNavigationLink = {
   icon: "customer",
   description:
     "Cadastre e consulte os clientes usados no despacho de mercadorias.",
+  roles: managerNavRoles,
 } as const;
 
 export const stockAccountsNavigationLink = {
@@ -296,9 +310,10 @@ const mobileBar: MobileBarItem[] = [
   },
 ];
 
-/** Segue a liberação do layout do dashboard para admin e colaborador. */
+/** Segue a liberação do layout do dashboard para admin, gestor e colaborador. */
 export function mobileBarItems(role?: string | null): MobileBarItem[] {
-  if (role !== "admin" && role !== "collaborator") return [];
+  if (role !== "admin" && role !== "manager" && role !== "collaborator")
+    return [];
   return mobileBar.map((item) => ({ ...item }));
 }
 

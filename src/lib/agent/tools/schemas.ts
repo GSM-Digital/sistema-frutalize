@@ -148,6 +148,7 @@ export type MoveStockInput = z.infer<typeof moveStockSchema>;
 export const saveCatalogSchema = z.object({
   entity: z.enum([
     "suppliers",
+    "customers",
     "locations",
     "categories",
     "products",

@@ -262,6 +262,22 @@ export async function salvarCatalogo(
       },
     };
   }
+  if (
+    ctx.member.role === "manager" &&
+    !["products", "variants", "suppliers", "customers"].includes(input.entity)
+  ) {
+    return {
+      ok: false,
+      status: "failed" as const,
+      error:
+        "Seu acesso permite cadastrar itens, produtos, embalagens, fornecedores e clientes.",
+      card: {
+        title: "Cadastro não permitido",
+        lines: [],
+        needsPin: false,
+      },
+    };
+  }
   return submit(
     ctx,
     mode,

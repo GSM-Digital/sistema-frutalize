@@ -108,9 +108,9 @@ test("a consulta de convite reconhece e-mail já ativo, pendente ou bloqueado", 
   assert.equal((await status("email-invalido")).status, "invalid");
 
   await asUser(manager);
-  assert.equal(
-    (await status("barretosantosthiago@gmail.com")).status,
-    "active_staff",
+  await assert.rejects(
+    () => status("livre@empresa.com"),
+    /não permite convidar/,
   );
 
   await asUser(collaborator);

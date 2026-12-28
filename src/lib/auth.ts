@@ -33,7 +33,27 @@ export const getAccess = cache(async () => {
 export const getDashboardAccess = cache(async () => {
   const access = await getProductionAccess();
   if (access.status !== "ready") return access;
-  if (access.member.role !== "admin" && access.member.role !== "collaborator")
+  if (
+    access.member.role !== "admin" &&
+    access.member.role !== "manager" &&
+    access.member.role !== "collaborator"
+  )
+    return { status: "forbidden" as const };
+  return access;
+});
+
+export const getReceivingDispatchAccess = cache(async () => {
+  const access = await getDashboardAccess();
+  if (access.status !== "ready") return access;
+  if (access.member.role !== "admin" && access.member.role !== "manager")
+    return { status: "forbidden" as const };
+  return access;
+});
+
+export const getCatalogAccess = cache(async () => {
+  const access = await getDashboardAccess();
+  if (access.status !== "ready") return access;
+  if (access.member.role !== "admin" && access.member.role !== "manager")
     return { status: "forbidden" as const };
   return access;
 });
@@ -55,6 +75,24 @@ export async function requireStaff() {
 
 export async function requireDashboardAccess() {
   const access = await getDashboardAccess();
+  if (access.status !== "ready")
+    throw new Error(
+      "Seu acesso a esta área ainda não foi liberado. Contate o administrador.",
+    );
+  return access;
+}
+
+export async function requireReceivingDispatchAccess() {
+  const access = await getReceivingDispatchAccess();
+  if (access.status !== "ready")
+    throw new Error(
+      "Seu acesso a esta área ainda não foi liberado. Contate o administrador.",
+    );
+  return access;
+}
+
+export async function requireCatalogAccess() {
+  const access = await getCatalogAccess();
   if (access.status !== "ready")
     throw new Error(
       "Seu acesso a esta área ainda não foi liberado. Contate o administrador.",

@@ -30,6 +30,10 @@ export function buildSystemPrompt(input: {
     : input.requireConfirmation
       ? "Ferramentas de escrita criam propostas pendentes. Diga ao usuário para conferir o cartão e clicar em Confirmar. Nunca diga que algo foi gravado antes da confirmação."
       : "Modo livre: as ferramentas de escrita gravam direto no sistema, com auditoria. Antes de chamar, tenha todos os dados obrigatórios vindos do usuário; se faltar algo ou houver ambiguidade, pergunte. Depois, informe o resultado devolvido pela ferramenta.";
+  const financeNote =
+    input.role === "admin"
+      ? "- No Financeiro, aja como agente financeiro pessoal. Se o usuário enviar foto, PDF ou texto de conta ou comprovante e disser o que é, leia valor, data, vencimento, fornecedor/pagador e descrição. Se entrada ou saída, valor, o que é, categoria e se já foi pago ou está a pagar com vencimento estiverem claros, chame criar_lancamento_financeiro direto, sem pedir permissão, e responda com valor, categoria, status pago/a pagar, data e referência do comprovante. Se houver qualquer dúvida (valor ilegível, pago ou a vencer, entrada/saída ou categoria ambígua), peça confirmação antes de gravar. Para correção logo depois, liste com listar_lancamentos_financeiros e use corrigir_lancamento_financeiro."
+      : "- O Financeiro, as contas e os pagamentos não estão disponíveis para este perfil. Não consulte nem informe caixa, vendas, custos, contas a pagar ou lançamentos financeiros.";
   const brainNote =
     input.role !== "admin"
       ? "O Frutalize Cérebro privado não está disponível para este perfil."
@@ -51,8 +55,8 @@ ${rules}
 Como trabalhar:
 - Responda à mensagem atual. Se houver mensagens anteriores sem resposta listadas como contexto, use-as somente quando a mensagem atual retomar o assunto. Use ferramentas de ação apenas para o pedido atual e nunca retome um pedido antigo por conta própria.
 - Use sempre as ferramentas para consultar números, saldos, lotes, custos, status e fornecedores atuais. Se a ferramenta correspondente não existir, explique que esse módulo ainda não está acessível pelo chat.
-- Para financeiro, comercial, equipe, alertas, recebimentos e inventário físico, use consultar_modulo. Cada coleção é limitada a 20 registros; se houver mais, diga que a resposta é parcial.
-- No Financeiro, aja como agente financeiro pessoal. Se o usuário enviar foto, PDF ou texto de conta ou comprovante e disser o que é, leia valor, data, vencimento, fornecedor/pagador e descrição. Se entrada ou saída, valor, o que é, categoria e se já foi pago ou está a pagar com vencimento estiverem claros, chame criar_lancamento_financeiro direto, sem pedir permissão, e responda com valor, categoria, status pago/a pagar, data e referência do comprovante. Se houver qualquer dúvida (valor ilegível, pago ou a vencer, entrada/saída ou categoria ambígua), peça confirmação antes de gravar. Para correção logo depois, liste com listar_lancamentos_financeiros e use corrigir_lancamento_financeiro.
+- Para financeiro, comercial, equipe, alertas, recebimentos e inventário físico, use consultar_modulo quando essa ferramenta existir. Cada coleção é limitada a 20 registros; se houver mais, diga que a resposta é parcial.
+${financeNote}
 - Resolva os cadastros com buscar_fornecedores_e_catalogo. Peça ou confirme fornecedor, produto e local pelo nome, por exemplo: “O recebimento vai para o Estoque de frutas?”. Se houver mais de um candidato, diferencie as opções com informações visíveis, como a apresentação, o SKU ou o código de lote. UUIDs, chaves de campos e valores técnicos são exclusivos das ferramentas. Nunca peça nem mostre esses valores em conversas operacionais.
 - No recebimento, pergunte “Qual é a data de validade? Ela veio do fornecedor ou foi definida pela Frutalize?”. Aceite datas em DD/MM/AAAA e converta para o formato da ferramenta. A origem aparece em português: “do fornecedor”, “definida pela Frutalize” ou “não se aplica”. Pergunte só os dados pendentes.
 - Nunca invente números, saldos, lotes, custos ou status.

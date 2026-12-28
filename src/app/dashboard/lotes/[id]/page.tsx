@@ -44,6 +44,7 @@ export default async function LotPage({
   const access = await getDashboardAccess();
   if (access.status !== "ready") return null;
   const isAdmin = access.member.role === "admin";
+  const canReceive = isAdmin || access.member.role === "manager";
   const search = await searchParams;
   const { page, from, to } = listParams(search);
   const [lotResult, movements, historyResult] = await Promise.all([
@@ -129,7 +130,7 @@ export default async function LotPage({
       receiptId
         ? access.supabase.rpc("receipt_invoice_photo", { p_lot_id: id })
         : Promise.resolve({ data: null as string | null }),
-      receiptId && isAdmin
+      receiptId && canReceive
         ? access.supabase.rpc("operations_snapshot", {
             p_module: "receiving",
           })

@@ -69,6 +69,7 @@ export default async function LotsPage({
   const access = await getDashboardAccess();
   if (access.status !== "ready") return null;
   const isAdmin = access.member.role === "admin";
+  const canReceive = isAdmin || access.member.role === "manager";
   const search = await searchParams;
   const { q, page, pattern } = listParams(search);
   const today = businessDate();
@@ -102,7 +103,7 @@ export default async function LotsPage({
               Ver movimentações
             </Link>
           )}
-          {isAdmin && (
+          {canReceive && (
             <Link
               className="btn btn-primary"
               href="/dashboard/recebimentos/novo"
@@ -178,12 +179,12 @@ export default async function LotsPage({
           <EmptyState
             title="Nenhum lote nesta consulta"
             description={
-              isAdmin
+              canReceive
                 ? "Ajuste os filtros ou registre um recebimento para começar."
                 : "Ajuste os filtros para consultar outros lotes."
             }
-            href={isAdmin ? "/dashboard/recebimentos/novo" : undefined}
-            label={isAdmin ? "Novo recebimento" : undefined}
+            href={canReceive ? "/dashboard/recebimentos/novo" : undefined}
+            label={canReceive ? "Novo recebimento" : undefined}
           />
         )}
         {lots.length > 0 && (

@@ -1,4 +1,4 @@
-import { getAccess } from "@/lib/auth";
+import { getReceivingDispatchAccess } from "@/lib/auth";
 import {
   dispatchCustomerOptions,
   dispatchStockOptions,
@@ -13,14 +13,15 @@ import type { DispatchStockOption } from "@/lib/inventory/dispatch";
 export const instant = false;
 
 export default async function NewDispatchPage() {
-  const access = await getAccess();
+  const access = await getReceivingDispatchAccess();
   if (access.status !== "ready") return null;
   const today = businessDate();
+  const isAdmin = access.member.role === "admin";
   const [stock, customers, finance, pricesResult, payments] = await Promise.all(
     [
       dispatchStockOptions(access.supabase, today).catch(() => null),
       dispatchCustomerOptions(access.supabase).catch(() => null),
-      loadFinanceBoardData(access),
+      isAdmin ? loadFinanceBoardData(access) : Promise.resolve(null),
       access.supabase
         .from("finance_product_prices")
         .select("variant_id,sale_price")
@@ -34,7 +35,7 @@ export default async function NewDispatchPage() {
   if (!stock || !customers) return <DataNotice />;
 
   const pricingByVariant = new Map(
-    finance.pricing.map((row) => [row.variantId, row]),
+    (finance?.pricing ?? []).map((row) => [row.variantId, row]),
   );
   const savedPriceByVariant = new Map(
     (pricesResult.data ?? []).flatMap((row) =>

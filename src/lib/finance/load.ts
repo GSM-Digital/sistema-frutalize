@@ -1,4 +1,4 @@
-import type { getAccess } from "@/lib/auth";
+import type { getAccess, getReceivingDispatchAccess } from "@/lib/auth";
 import { finishedPulpCategory } from "@/lib/inventory/catalog";
 import {
   effectiveTargetMarginPct,
@@ -22,7 +22,8 @@ import { resolveProvider } from "@/lib/agent/provider";
 import { businessDate } from "@/lib/inventory/validation";
 
 type ReadyAccess = Extract<
-  Awaited<ReturnType<typeof getAccess>>,
+  | Awaited<ReturnType<typeof getAccess>>
+  | Awaited<ReturnType<typeof getReceivingDispatchAccess>>,
   { status: "ready" }
 >;
 

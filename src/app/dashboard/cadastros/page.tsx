@@ -1,6 +1,9 @@
 import Link from "next/link";
 import { Icon, type IconName } from "@/components/inventory/icon";
 import { PageHeading } from "@/components/inventory/ui";
+import { getCatalogAccess } from "@/lib/auth";
+
+export const instant = false;
 
 const catalogs: {
   title: string;
@@ -73,7 +76,21 @@ const catalogs: {
   },
 ];
 
-export default function CatalogsPage() {
+export default async function CatalogsPage() {
+  const access = await getCatalogAccess();
+  if (access.status !== "ready") return null;
+  const visibleCatalogs =
+    access.member.role === "manager"
+      ? catalogs.filter((catalog) =>
+          [
+            "/dashboard/cadastros/itens",
+            "/dashboard/cadastros/produtos",
+            "/dashboard/cadastros/embalagens",
+            "/dashboard/cadastros/fornecedores",
+            "/dashboard/cadastros/clientes",
+          ].includes(catalog.href),
+        )
+      : catalogs;
   return (
     <>
       <PageHeading
@@ -82,7 +99,7 @@ export default function CatalogsPage() {
         description="Prepare as informações usadas no recebimento, no estoque e nos próximos módulos."
       />
       <section className="catalog-hub" aria-label="Tipos de cadastro">
-        {catalogs.map((catalog) => (
+        {visibleCatalogs.map((catalog) => (
           <Link
             className="catalog-hub-card"
             href={catalog.href}

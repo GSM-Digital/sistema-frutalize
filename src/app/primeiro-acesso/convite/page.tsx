@@ -5,6 +5,7 @@ import { SubmitButton } from "@/components/submit-button";
 import { agentName } from "@/lib/agent/system-prompt";
 import { inviteLandingModel, type InviteSession } from "@/lib/invite";
 import { inspectStaffInvite } from "@/lib/invite-status";
+import { parseInviteOtpType } from "@/lib/invite-share";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/server";
 import { acceptInvite } from "../actions";
@@ -37,10 +38,11 @@ async function inviteSession(): Promise<InviteSession> {
 export default async function InviteLanding({
   searchParams,
 }: {
-  searchParams: Promise<{ token_hash?: string; erro?: string }>;
+  searchParams: Promise<{ token_hash?: string; tipo?: string; erro?: string }>;
 }) {
   await connection();
-  const { token_hash, erro } = await searchParams;
+  const { token_hash, tipo, erro } = await searchParams;
+  const otpType = parseInviteOtpType(tipo);
   const inviteOpen = token_hash ? await inspectStaffInvite(token_hash) : false;
   const session = await inviteSession();
   const view = inviteLandingModel({
@@ -74,7 +76,7 @@ export default async function InviteLanding({
         </div>
         {view.open && token_hash ? (
           <form
-            action={acceptInvite.bind(null, token_hash)}
+            action={acceptInvite.bind(null, token_hash, otpType)}
             className="onboarding-landing-action"
           >
             <SubmitButton>Começar cadastro</SubmitButton>

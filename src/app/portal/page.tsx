@@ -1,4 +1,5 @@
 import { ReportTrigger } from "@/components/support/report-dialog";
+import { ErrorAlert } from "@/components/feedback/error-alert";
 import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
@@ -33,10 +34,11 @@ export default async function CustomerPortal() {
         </div>
       </header>
       {error || !data ? (
-        <p role="alert" className="notice">
-          Seu acesso ao portal ainda não foi vinculado a um cliente ativo.
-          Contate a Frutalize.
-        </p>
+        <ErrorAlert
+          className="notice"
+          message="Seu acesso ao portal ainda não foi vinculado a um cliente ativo. Contate a Frutalize."
+          action="consultar pedidos no portal"
+        />
       ) : (
         <SnapshotTables
           snapshot={data as Snapshot}

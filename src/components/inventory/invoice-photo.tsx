@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { ErrorAlert } from "@/components/feedback/error-alert";
 import { useEffect, useRef, useState } from "react";
 import {
   extractInvoice,
@@ -179,9 +180,11 @@ export function InvoicePhoto({
                 : "Tire uma foto da nota para preencher o recebimento, ou digite manualmente."}
       </small>
       {error && (
-        <small className="form-error" role="alert">
-          {error}
-        </small>
+        <ErrorAlert
+          className="form-error"
+          message={error}
+          action="ler a foto da nota"
+        />
       )}
     </div>
   );

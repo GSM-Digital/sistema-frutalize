@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { ErrorAlert } from "@/components/feedback/error-alert";
 import { useId, useRef, useState } from "react";
 
 export function ReceiptPhotoViewer({
@@ -83,9 +84,11 @@ export function ReceiptPhotoViewer({
           </p>
         )}
         {status === "failed" && (
-          <p className="notice mt-4" role="alert">
-            Não foi possível abrir a foto. Feche e tente novamente.
-          </p>
+          <ErrorAlert
+            className="notice mt-4"
+            message="Não foi possível abrir a foto. Feche e tente novamente."
+            action="abrir foto do recebimento"
+          />
         )}
         {(status === "loading" || status === "ready") && (
           <Image

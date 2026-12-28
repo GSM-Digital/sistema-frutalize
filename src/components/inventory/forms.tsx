@@ -1,5 +1,6 @@
 "use client";
 import { useOverlayFocus } from "@/components/use-overlay-focus";
+import { ErrorAlert } from "@/components/feedback/error-alert";
 import { EditForm } from "@/components/edit-form";
 import { InvoicePhoto } from "./invoice-photo";
 import { ReceiptPhoto } from "./receipt-photo";
@@ -161,9 +162,7 @@ function Result({ state }: { state: ActionState }) {
   return (
     <>
       {state.error && (
-        <p role="alert" className="form-error">
-          {state.error}
-        </p>
+        <ErrorAlert message={state.error} action="salvar o formulário" />
       )}
       {state.success && (
         <p role="status" className="form-success">
@@ -2102,9 +2101,7 @@ export function ReceiptForm({
           </div>
         </section>
         {state.error && (
-          <p role="alert" className="form-error">
-            {state.error}
-          </p>
+          <ErrorAlert message={state.error} action="registrar o recebimento" />
         )}
       </form>
 

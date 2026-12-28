@@ -1,6 +1,7 @@
 "use client";
 
 import { useOverlayFocus } from "@/components/use-overlay-focus";
+import { ErrorAlert } from "@/components/feedback/error-alert";
 import Link from "next/link";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { dispatchMerchandise } from "@/app/dashboard/despachos/actions";
@@ -910,9 +911,7 @@ export function DispatchForm({
           </div>
         </section>
         {state.error && (
-          <p role="alert" className="form-error">
-            {state.error}
-          </p>
+          <ErrorAlert message={state.error} action="registrar despacho" />
         )}
       </form>
 

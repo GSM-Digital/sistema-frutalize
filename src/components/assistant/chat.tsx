@@ -12,6 +12,7 @@ import {
   type FormEvent,
 } from "react";
 import { Icon } from "@/components/inventory/icon";
+import { ErrorAlert } from "@/components/feedback/error-alert";
 import type { ReminderDraft } from "@/lib/agent/reminders";
 import {
   buildUserMessage,
@@ -174,9 +175,11 @@ function ActionCard({
           : actionLabels[current.status]}
       </p>
       {current.error && (
-        <p className="mt-2 text-sm text-danger" role="alert">
-          {current.error}
-        </p>
+        <ErrorAlert
+          className="mt-2 text-sm text-danger"
+          message={current.error}
+          action="executar ação do assistente"
+        />
       )}
       {current.status === "pending" && current.actionId && (
         <form
@@ -276,9 +279,11 @@ function CodeDraftCard({ action }: { action: AgentAction }) {
         </details>
       ))}
       {error && (
-        <p className="text-sm text-danger" role="alert">
-          {error}
-        </p>
+        <ErrorAlert
+          className="text-sm text-danger"
+          message={error}
+          action="publicar alteração pelo assistente"
+        />
       )}
       {url && (
         <Link
@@ -732,9 +737,11 @@ export function AssistantChat({
             }}
           >
             {historyError && (
-              <p className="text-sm text-danger" role="alert">
-                {historyError}
-              </p>
+              <ErrorAlert
+                className="text-sm text-danger"
+                message={historyError}
+                action="carregar conversa do assistente"
+              />
             )}
             {loadingHistory && (
               <p className="muted" role="status">
@@ -831,9 +838,11 @@ export function AssistantChat({
                     </div>
                   )}
                   {turn.error && (
-                    <p className="text-sm text-danger" role="alert">
-                      {turn.error}
-                    </p>
+                    <ErrorAlert
+                      className="text-sm text-danger"
+                      message={turn.error}
+                      action="enviar mensagem ao assistente"
+                    />
                   )}
                 </div>
               </Fragment>
@@ -893,11 +902,11 @@ export function AssistantChat({
               </ul>
             )}
             {attachmentErrors.length > 0 && (
-              <ul className="text-sm text-danger" role="alert">
-                {attachmentErrors.map((error, index) => (
-                  <li key={index}>{error}</li>
-                ))}
-              </ul>
+              <ErrorAlert
+                className="text-sm text-danger"
+                message={attachmentErrors.join(" ")}
+                action="anexar arquivo no assistente"
+              />
             )}
             {voice.notice && (
               <div className="flex flex-wrap items-center gap-x-2 text-sm">

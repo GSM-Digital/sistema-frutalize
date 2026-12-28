@@ -121,14 +121,14 @@ export async function recordTimeClock(input: {
         error:
           error.code === "P0001"
             ? error.message
-            : "Não foi possível registrar o ponto. Tente novamente.",
+            : "Não foi possível registrar o ponto. Confira a foto, a localização e tente novamente.",
       };
   } catch (error) {
     return {
       error:
         error instanceof ValidationError
           ? error.message
-          : "Não foi possível registrar o ponto. Tente novamente.",
+          : "Não foi possível registrar o ponto. Confira a foto, a localização e tente novamente.",
     };
   }
   revalidatePath("/dashboard/ponto");
@@ -142,7 +142,11 @@ export async function saveTimeClockSettings(input: {
   radiusMeters: number;
 }) {
   const access = await getAccess();
-  if (access.status !== "ready") return { error: "Acesso não autorizado." };
+  if (access.status !== "ready")
+    return {
+      error:
+        "Somente administradores podem alterar a configuração do ponto. Entre novamente.",
+    };
   const { error } = await access.supabase.rpc("save_time_clock_settings", {
     p_data: {
       location_name: input.locationName,

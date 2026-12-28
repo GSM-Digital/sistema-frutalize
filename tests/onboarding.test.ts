@@ -1,14 +1,22 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { AuthApiError, type UserAttributes } from "@supabase/supabase-js";
 import {
   defaultOnboardingProfile,
   inviteToken,
+  onboardingPasswordMismatch,
   onboardingProfileFromForm,
+  onboardingStepCount,
+  onboardingSteps,
   validOnboardingPassword,
   validateOnboardingAnswer,
+  validateOnboardingPassword,
 } from "../src/lib/onboarding";
 import { savePendingOnboardingAuth } from "../src/lib/onboarding-auth";
+
+const source = (path: string) =>
+  readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
 test("o cadastro aceita dados pessoais e ignora a função, o setor e o perfil do formulário", () => {
   const form = new FormData();
@@ -39,6 +47,35 @@ test("usa a mesma regra de senha na etapa guiada e no servidor", () => {
   assert.equal(validOnboardingPassword("Exemplo1!"), true);
   for (const password of ["1234567", "abcdefg", "a".repeat(129)])
     assert.equal(validOnboardingPassword(password), false);
+});
+
+test("o primeiro acesso guiado pede senha e confirmação na mesma etapa", () => {
+  assert.equal(onboardingStepCount, 5);
+  assert.equal(onboardingSteps.length, 5);
+  assert.equal(onboardingSteps.at(-1)?.field, "password");
+  assert.equal(
+    onboardingSteps.filter((step) => step.field === "password").length,
+    1,
+  );
+  assert.equal(validateOnboardingPassword("Exemplo1!", "Exemplo1!"), null);
+  assert.equal(
+    validateOnboardingPassword("1234567", "1234567"),
+    "Mínimo de 8 caracteres.",
+  );
+  assert.equal(
+    validateOnboardingPassword("Exemplo1!", "OutraSenha"),
+    onboardingPasswordMismatch,
+  );
+  assert.equal(onboardingPasswordMismatch, "As senhas estão diferentes.");
+
+  const wizard = source("src/components/onboarding/wizard.tsx");
+  assert.match(wizard, /Etapa \{step \+ 1\} de \{questions\.length\}/);
+  assert.match(wizard, /onboardingPasswordStep\.label/);
+  assert.match(wizard, /onboardingPasswordStep\.confirmationLabel/);
+  assert.match(wizard, /id="onboarding-confirmation"/);
+  assert.match(wizard, /validateOnboardingPassword/);
+  assert.doesNotMatch(wizard, /Digite a mesma senha mais uma vez/);
+  assert.doesNotMatch(wizard, /credentialQuestions/);
 });
 
 test("retoma o primeiro acesso com a senha já gravada e termina de salvar o perfil", async () => {

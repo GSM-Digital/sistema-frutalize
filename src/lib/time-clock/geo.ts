@@ -105,10 +105,9 @@ export function validateTimeClockRadius(input: {
 export function nextTimeClockEntryType(
   todayTypes: readonly TimeClockEntryType[],
 ): TimeClockEntryType | null {
-  const sequence = timeClockEntryTypes;
-  if (!todayTypes.length) return "entrada";
-  const last = todayTypes[todayTypes.length - 1];
-  const index = sequence.indexOf(last);
-  if (index < 0 || index === sequence.length - 1) return null;
-  return sequence[index + 1];
+  if (todayTypes.includes("saida")) return null;
+  if (!todayTypes.includes("entrada")) return "entrada";
+  if (!todayTypes.includes("saida_intervalo")) return "saida_intervalo";
+  if (!todayTypes.includes("volta_intervalo")) return "volta_intervalo";
+  return "saida";
 }

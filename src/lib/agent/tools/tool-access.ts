@@ -10,15 +10,15 @@ export const toolAccess: Record<string, readonly AgentRole[]> = {
   consultar_status_producao_preparo: ["admin", "manager", "collaborator"],
   consultar_saldos_estoque: ["admin"],
   consultar_lotes_a_vencer: ["admin"],
-  buscar_fornecedores_e_catalogo: ["admin"],
+  buscar_fornecedores_e_catalogo: ["admin", "manager"],
   consultar_visao_geral: ["admin"],
   consultar_modulo: ["admin"],
   criar_lancamento_financeiro: ["admin"],
   listar_lancamentos_financeiros: ["admin"],
   corrigir_lancamento_financeiro: ["admin"],
-  receber_mercadoria: ["admin"],
+  receber_mercadoria: ["admin", "manager"],
   movimentar_estoque: ["admin"],
-  salvar_catalogo: ["admin"],
+  salvar_catalogo: ["admin", "manager"],
   preparar_fruta: ["admin", "manager", "collaborator"],
 };
 

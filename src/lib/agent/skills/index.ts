@@ -13,7 +13,7 @@ export const agentSkills = {
     when: "Dar entrada em fruta, embalagem ou material recebido de fornecedor.",
     tool: "receber_mercadoria",
     steps: [
-      "Papel exigido hoje: administrador (can_manage_inventory).",
+      "Papel exigido hoje: administrador ou gestor.",
       "Colete fornecedor, referência (nota ou identificação da entrega) e, por item: produto/variante, local, quantidade, unidade, preço total em reais e validade quando aplicável.",
       "Confirme os nomes com o usuário e resolva os identificadores apenas nas ferramentas. Use uma busca por tipo: o nome da fruta filtra os itens, o nome do fornecedor filtra os fornecedores e o nome do local filtra os locais. Se o fornecedor ainda não foi informado, pergunte o nome. Para opções parecidas, liste os nomes legíveis.",
       "Aceite a validade em DD/MM/AAAA. Para frutas, sugira cinco dias após o recebimento e peça confirmação ou alteração antes de registrar. A validade é definida pela Frutalize; não pergunte a origem.",

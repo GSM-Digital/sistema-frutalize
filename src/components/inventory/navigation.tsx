@@ -164,12 +164,11 @@ export function Navigation({ account }: { account: AccountMenuProfile }) {
       <nav className="main-nav" aria-label="Menu principal">
         {sidebarGroups.map(({ label, links }) => (
           <div
-            key={label}
+            key={links[0]?.href ?? label}
             className="nav-section"
             role="group"
             aria-label={label}
           >
-            <p className="nav-section-title">{label}</p>
             <div className="nav-section-items">
               {links.map((item) => (
                 <Link
@@ -344,8 +343,12 @@ export function Navigation({ account }: { account: AccountMenuProfile }) {
           </div>
           <nav className="mobile-nav-panel-links" aria-label="Áreas do sistema">
             {sidebarGroups.map(({ label, links }) => (
-              <div key={label} className="mobile-nav-panel-group">
-                <p className="mobile-nav-panel-group-label">{label}</p>
+              <div
+                key={links[0]?.href ?? label}
+                className="mobile-nav-panel-group"
+                role="group"
+                aria-label={label}
+              >
                 {links.map((item) => (
                   <Link
                     key={item.href}

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import {
   applyStreamEvent,
@@ -353,6 +354,53 @@ test("o menu lateral separa os atalhos gerais, operação, cadastros, suporte e 
       ],
       ["Suporte", ["Suporte"]],
       ["Equipe", ["Usuários"]],
+    ],
+  );
+});
+
+test("o menu desktop e o Menu móvel separam os grupos só com divisória, sem título", () => {
+  const navigation = readFileSync(
+    new URL("../src/components/inventory/navigation.tsx", import.meta.url),
+    "utf8",
+  );
+  const styles = readFileSync(
+    new URL("../src/app/globals.css", import.meta.url),
+    "utf8",
+  );
+  assert.doesNotMatch(navigation, /nav-section-title/);
+  assert.doesNotMatch(navigation, /mobile-nav-panel-group-label/);
+  assert.doesNotMatch(navigation, />\s*\{label\}\s*</);
+  assert.match(styles, /\.main-nav \.nav-section \+ \.nav-section::before/);
+  assert.match(styles, /\.mobile-nav-panel-group \+ \.mobile-nav-panel-group/);
+  for (const role of ["admin", "manager", "collaborator"]) {
+    const groups = dashboardNavGroups(role);
+    assert.ok(groups.length > 0, role);
+    assert.ok(
+      groups.every((group) => group.links.length > 0),
+      `${role} não pode deixar grupo vazio, para não duplicar divisória`,
+    );
+  }
+  assert.deepEqual(
+    dashboardNavGroups("collaborator").map(({ links }) =>
+      links.map(({ label }) => label),
+    ),
+    [["Início", "Ponto", "Liza"], ["Esteira de produção"], ["Estoque"]],
+  );
+  assert.deepEqual(
+    dashboardNavGroups("manager").map(({ links }) =>
+      links.map(({ label }) => label),
+    ),
+    [
+      ["Início", "Ponto", "Liza"],
+      ["Receber mercadoria", "Esteira de produção", "Despachar mercadoria"],
+      ["Estoque"],
+      [
+        "Itens cadastrados",
+        "Produtos cadastrados",
+        "Embalagens cadastradas",
+        "Fornecedores cadastrados",
+        "Clientes cadastrados",
+      ],
     ],
   );
 });

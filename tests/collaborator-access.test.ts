@@ -142,13 +142,17 @@ test("o colaborador vê só Início, Liza, Esteira, Ponto e Estoque", () => {
     dashboardNavGroups("collaborator").flatMap(({ links }) =>
       links.map(({ label }) => label),
     ),
-    ["Início", "Liza", "Esteira de produção", "Ponto", "Estoque"],
+    ["Início", "Ponto", "Liza", "Esteira de produção", "Estoque"],
+  );
+  assert.deepEqual(
+    dashboardNavGroups("collaborator").map(({ label }) => label),
+    ["Geral", "Operação", "Estoque"],
   );
   assert.deepEqual(
     dashboardHomeGroups("collaborator").flatMap(({ links }) =>
       links.map(({ label }) => label),
     ),
-    ["Esteira de produção", "Ponto", "Estoque"],
+    ["Ponto", "Esteira de produção", "Estoque"],
   );
   assert.deepEqual(
     mobileBarItems("collaborator").map(({ label }) => label),
@@ -168,10 +172,10 @@ test("o gestor vê o conjunto do colaborador mais recebimento, despacho e cadast
     ),
     [
       "Início",
+      "Ponto",
       "Liza",
       "Receber mercadoria",
       "Esteira de produção",
-      "Ponto",
       "Despachar mercadoria",
       "Estoque",
       "Itens cadastrados",
@@ -186,9 +190,9 @@ test("o gestor vê o conjunto do colaborador mais recebimento, despacho e cadast
       links.map(({ label }) => label),
     ),
     [
+      "Ponto",
       "Receber mercadoria",
       "Esteira de produção",
-      "Ponto",
       "Despachar mercadoria",
       "Estoque",
       "Itens cadastrados",
@@ -207,6 +211,10 @@ test("o gestor vê o conjunto do colaborador mais recebimento, despacho e cadast
         ),
       ),
     false,
+  );
+  assert.deepEqual(
+    dashboardNavGroups("manager").map(({ label }) => label),
+    ["Geral", "Operação", "Estoque", "Cadastros de estoque"],
   );
   assert.deepEqual(
     mobileBarItems("manager").map(({ label }) => label),

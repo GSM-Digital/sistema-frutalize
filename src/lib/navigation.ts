@@ -202,12 +202,13 @@ export const dashboardSidebarGroups = [
         icon: "overview",
         roles: collaboratorNavRoles,
       },
+      timeClockArea,
       assistantArea,
     ],
   },
   {
     label: "Operação",
-    links: [receivingArea, productionBoardArea, timeClockArea, dispatchArea],
+    links: [receivingArea, productionBoardArea, dispatchArea],
   },
   {
     label: "Estoque e financeiro",
@@ -239,15 +240,33 @@ function linkVisibleForRole(link: DashboardNavLink, role?: string | null) {
   return Boolean(role && allowed.includes(role));
 }
 
+function groupLabelForVisibleLinks(
+  label: string,
+  links: readonly DashboardNavLink[],
+) {
+  if (label !== "Estoque e financeiro") return label;
+  const hasStock = links.some((link) => link.href === stockArea.href);
+  const hasFinance = links.some((link) => link.href === financeArea.href);
+  if (hasStock && hasFinance) return "Estoque e financeiro";
+  if (hasStock) return "Estoque";
+  if (hasFinance) return "Financeiro";
+  return label;
+}
+
 function groupsWithVisibleLinks(
   groups: readonly DashboardNavGroup[],
   role?: string | null,
 ): DashboardNavGroup[] {
   return groups
-    .map((group) => ({
-      label: group.label,
-      links: group.links.filter((link) => linkVisibleForRole(link, role)),
-    }))
+    .map((group) => {
+      const links = group.links.filter((link) =>
+        linkVisibleForRole(link, role),
+      );
+      return {
+        label: groupLabelForVisibleLinks(group.label, links),
+        links,
+      };
+    })
     .filter((group) => group.links.length > 0);
 }
 

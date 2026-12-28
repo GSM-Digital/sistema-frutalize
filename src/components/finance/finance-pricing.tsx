@@ -10,6 +10,7 @@ import {
 } from "@/app/dashboard/financeiro/actions";
 import { suggestCostSettings } from "@/app/dashboard/financeiro/suggest-costs";
 import { Icon } from "@/components/inventory/icon";
+import { ErrorAlert } from "@/components/feedback/error-alert";
 import { MaskedInput } from "@/components/masked-input";
 import { money } from "@/lib/inventory/format";
 import { finishedPulpPackagingLabel } from "@/lib/inventory/finished-pulp";
@@ -654,9 +655,11 @@ export function FinancePricing({
           </Link>
         </div>
         {state.error && (
-          <p className="text-sm text-danger" role="alert">
-            {state.error}
-          </p>
+          <ErrorAlert
+            className="text-sm text-danger"
+            message={state.error}
+            action="salvar preço ou premissas de custo"
+          />
         )}
         {state.success && (
           <p className="notice" role="status">

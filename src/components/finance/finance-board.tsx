@@ -9,6 +9,7 @@ import {
   type FinanceActionState,
 } from "@/app/dashboard/financeiro/actions";
 import { PaymentAccountFields } from "@/components/inventory/payment-account-fields";
+import { ErrorAlert } from "@/components/feedback/error-alert";
 import { financeAccountBalanceGridClass } from "@/lib/finance/account-balance-layout";
 import {
   type FinancialAccountOption,
@@ -915,9 +916,11 @@ export function FinanceBoard({
       </div>
 
       {state.error && (
-        <p className="notice no-print" role="alert">
-          {state.error}
-        </p>
+        <ErrorAlert
+          className="notice no-print"
+          message={state.error}
+          action="atualizar o financeiro"
+        />
       )}
       {state.success && (
         <p className="notice no-print" role="status">
@@ -975,9 +978,11 @@ export function FinanceBoard({
               onMethodChange={setSettleMethod}
             />
             {state.error && (
-              <p className="text-sm text-danger" role="alert">
-                {state.error}
-              </p>
+              <ErrorAlert
+                className="text-sm text-danger"
+                message={state.error}
+                action="registrar lançamento financeiro"
+              />
             )}
             <div className="finance-dialog-actions">
               <button
@@ -1096,9 +1101,11 @@ export function FinanceBoard({
               </label>
             )}
             {state.error && (
-              <p className="text-sm text-danger" role="alert">
-                {state.error}
-              </p>
+              <ErrorAlert
+                className="text-sm text-danger"
+                message={state.error}
+                action="registrar lançamento financeiro"
+              />
             )}
             <div className="finance-dialog-actions">
               <button

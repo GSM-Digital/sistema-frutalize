@@ -7,6 +7,7 @@ import {
   type ConfigurationResult,
 } from "@/app/terminal/actions";
 import { SubmitButton } from "@/components/submit-button";
+import { ErrorAlert } from "@/components/feedback/error-alert";
 import { dateTime, quantity } from "@/lib/inventory/format";
 import type { ProductionConfiguration } from "@/lib/production/ui-types";
 
@@ -82,9 +83,10 @@ function ActionForm({
       <input type="hidden" name="kind" value={kind} />
       {children}
       {state.error && (
-        <p className="form-error" role="alert">
-          {state.error}
-        </p>
+        <ErrorAlert
+          message={state.error}
+          action="salvar configuração de produção"
+        />
       )}
       {state.success && (
         <p className="form-success" role="status">

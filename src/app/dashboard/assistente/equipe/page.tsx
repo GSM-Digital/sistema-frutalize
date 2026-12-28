@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { getAccess } from "@/lib/auth";
+import { ErrorAlert } from "@/components/feedback/error-alert";
 
 export const instant = false;
 
@@ -15,7 +16,12 @@ export default async function TeamAssistantHistory() {
     .order("updated_at", { ascending: false })
     .limit(100);
   if (error)
-    return <p role="alert">Não foi possível carregar o histórico da equipe.</p>;
+    return (
+      <ErrorAlert
+        message="Não foi possível carregar o histórico da equipe. Atualize a página e tente novamente."
+        action="consultar histórico do assistente da equipe"
+      />
+    );
   const userIds = sessions.map(({ user_id }) => user_id);
   const { data: members } = userIds.length
     ? await admin

@@ -3,6 +3,11 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import {
+  buildErrorReportDescription,
+  isSupportSourcePath,
+  parseSupportErrorContext,
+} from "@/lib/support/error-context";
+import {
   reportCategories,
   supportBucket,
   supportImageLimit,
@@ -36,21 +41,66 @@ export async function sendReport(
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return { error: "Entre novamente para enviar o relato." };
-  const category = String(form.get("category")) as SupportReport["category"];
-  const description = String(form.get("description") ?? "").trim();
+
+  const rawContext = form.get("error_context");
+  let parsedContext = null;
+  if (typeof rawContext === "string" && rawContext.trim()) {
+    try {
+      parsedContext = parseSupportErrorContext(JSON.parse(rawContext));
+    } catch {
+      return {
+        error:
+          "Não foi possível ler os detalhes do erro. Feche o relato e tente novamente.",
+      };
+    }
+    if (!parsedContext)
+      return {
+        error:
+          "Os detalhes do erro estão incompletos. Feche o relato e tente novamente.",
+      };
+  }
+
+  const category = (
+    parsedContext ? "problem" : String(form.get("category"))
+  ) as SupportReport["category"];
+  const comment = String(form.get("description") ?? "").trim();
+  const description = parsedContext
+    ? buildErrorReportDescription(parsedContext, comment)
+    : comment;
   if (
     !Object.hasOwn(reportCategories, category) ||
     !description ||
     description.length > 4000
   )
-    return { error: "Escolha um tipo de relato e escreva a descrição." };
+    return {
+      error: parsedContext
+        ? "O comentário passou do limite de 4000 caracteres."
+        : "Escolha um tipo de relato e escreva a descrição.",
+    };
+
   const path = form.get("source_path");
   const sourcePath =
-    typeof path === "string" &&
-    path.length <= 500 &&
-    /^\/(dashboard|terminal|gestao|portal)(\/[a-zA-Z0-9_-]+)*\/?$/.test(path)
-      ? path
-      : null;
+    typeof path === "string" && isSupportSourcePath(path) ? path : null;
+
+  const { data: member } = await supabase
+    .from("staff_members")
+    .select("display_name, role")
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+  const errorContext = parsedContext
+    ? {
+        ...parsedContext,
+        path: sourcePath ?? parsedContext.path,
+        actor: {
+          id: user.id,
+          name: member?.display_name ?? parsedContext.actor?.name,
+          email: user.email ?? parsedContext.actor?.email,
+          role: member?.role ?? parsedContext.actor?.role,
+        },
+      }
+    : null;
+
   const files = form
     .getAll("images")
     .filter((file): file is File => file instanceof File && file.size > 0);
@@ -85,7 +135,10 @@ export async function sendReport(
       await bucket.remove(
         [...attachments, name].map((item) => `${folder}/${item}`),
       );
-      return { error: "Não foi possível anexar as imagens. Tente novamente." };
+      return {
+        error:
+          "Não foi possível anexar as imagens. Confira o formato e o tamanho e tente novamente.",
+      };
     }
     attachments.push(name);
   }
@@ -95,11 +148,20 @@ export async function sendReport(
     description,
     attachments,
     source_path: sourcePath,
+    error_context: errorContext,
   });
   if (error) {
     if (attachments.length)
       await bucket.remove(attachments.map((name) => `${folder}/${name}`));
-    return { error: "Não foi possível confirmar o envio do relato." };
+    if (error.code === "42501")
+      return {
+        error:
+          "Seu acesso não permite enviar este relato. Entre novamente e tente de novo.",
+      };
+    return {
+      error:
+        "Não foi possível confirmar o envio do relato. Tente novamente em instantes.",
+    };
   }
   revalidatePath("/dashboard/suporte");
   return { success: true };

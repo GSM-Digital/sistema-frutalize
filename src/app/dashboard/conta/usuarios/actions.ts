@@ -133,7 +133,10 @@ export async function saveMemberEmail(form: FormData) {
     return fail(id, "A administração do login precisa ser configurada.");
   const { error } = await provider.auth.admin.updateUserById(id, { email });
   if (error)
-    fail(id, "Não foi possível alterar o e-mail. Confira se já está em uso.");
+    fail(
+      id,
+      "Não foi possível alterar o e-mail. Confira se o endereço é válido e se já está em uso por outra pessoa.",
+    );
   await recordAuthChange(id, "email");
   done(id, "E-mail atualizado.");
 }

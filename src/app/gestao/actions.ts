@@ -8,7 +8,15 @@ import { invitePath } from "@/lib/onboarding";
 import { registerStaffInvite } from "@/lib/invite-status";
 import { parseOperation } from "@/lib/operations/validation";
 import { isUuid, ValidationError } from "@/lib/inventory/validation";
-import { isValidEmail, normalizeEmail } from "@/lib/formatters";
+import { normalizeEmail } from "@/lib/formatters";
+import { databaseUserMessage } from "@/lib/errors/user-message";
+import {
+  inviteAuthErrorMessage,
+  inviteEmailStatusMessage,
+  inviteFormIssueMessage,
+  validateInviteForm,
+  type InviteEmailLookup,
+} from "@/lib/staff/invite-errors";
 import type { Json } from "@/lib/inventory/types";
 
 export type OperationState = {
@@ -21,21 +29,7 @@ export type OperationState = {
 function failed(error: unknown): OperationState {
   if (error instanceof ValidationError) return { error: error.message };
   if (error && typeof error === "object" && "code" in error) {
-    if (error.code === "42501")
-      return { error: "Seu acesso não permite esta operação." };
-    if (error.code === "P0001" && "message" in error)
-      return { error: String(error.message).slice(0, 350) };
-    if (
-      ["23514", "23502", "23503", "22P02", "22007", "22008"].includes(
-        String(error.code),
-      )
-    )
-      return { error: "Confira os valores, datas e vínculos informados." };
-    if (error.code === "23505")
-      return {
-        error:
-          "Esta referência já foi registrada. Confira o histórico antes de repetir.",
-      };
+    return { error: databaseUserMessage(error) };
   }
   return {
     error:
@@ -136,12 +130,19 @@ export async function removeStaffMember(
   form: FormData,
 ): Promise<OperationState> {
   const access = await getAccess();
-  if (access.status !== "ready") return { error: "Acesso não autorizado." };
+  if (access.status !== "ready")
+    return {
+      error:
+        "Seu acesso não permite excluir usuários. Entre novamente como administrador.",
+    };
 
   const userId = form.get("user_id");
   const confirmationName = form.get("first_name");
   if (!isUuid(userId) || form.get("confirm") !== "on")
-    return { error: "Confirme qual usuário deseja excluir." };
+    return {
+      error:
+        "Marque a confirmação e informe a pessoa que deseja excluir antes de continuar.",
+    };
   if (
     typeof confirmationName !== "string" ||
     !confirmationName.trim() ||
@@ -151,7 +152,10 @@ export async function removeStaffMember(
 
   const provider = createAdminClient();
   if (!provider)
-    return { error: "A administração do login precisa ser configurada." };
+    return {
+      error:
+        "A exclusão de login ainda não foi configurada. Peça ao administrador do sistema para concluir essa configuração.",
+    };
 
   const { supabase, user } = access;
   const { error } = await supabase.rpc("remove_staff_access", {
@@ -194,46 +198,50 @@ async function provisionMember(
 ): Promise<OperationState> {
   const { supabase, member } = await requireProductionStaff();
   const role = String(form.get("role"));
-  if (
-    !["admin", "manager"].includes(member.role) ||
-    !["admin", "manager", "collaborator"].includes(role) ||
-    (member.role !== "admin" && role === "admin")
-  )
-    return { error: "Papel não permitido." };
+  const email = normalizeEmail(String(form.get("email") ?? ""));
+  const name = String(form.get("display_name") ?? "").trim();
+  const department = form.get("department");
+  const jobTitle = form.get("job_title");
+  const reason = String(form.get("reason") ?? "").trim();
+  const command = form.get("command_id");
+  const issue = validateInviteForm({
+    email,
+    name,
+    department,
+    jobTitle,
+    reason,
+    actorRole: member.role,
+    invitedRole: role,
+    commandId: command,
+    isUuid,
+  });
+  if (issue) return { error: inviteFormIssueMessage(issue) };
+  const departmentName = String(department).trim();
+  const jobTitleName = String(jobTitle).trim();
+  const commandId = String(command);
   const provider = createAdminClient();
   if (!provider)
     return {
       error:
         "O envio de convite precisa ser configurado pelo administrador do sistema.",
     };
-  const email = normalizeEmail(String(form.get("email") ?? ""));
-  const name = String(form.get("display_name") ?? "").trim();
-  const department = form.get("department");
-  const jobTitle = form.get("job_title");
-  if (
-    typeof department !== "string" ||
-    !department.trim() ||
-    department.trim().length > 80 ||
-    typeof jobTitle !== "string" ||
-    !jobTitle.trim() ||
-    jobTitle.trim().length > 80
-  )
-    return { error: "Informe a função e o setor com até 80 caracteres cada." };
-  const reason = String(form.get("reason") ?? "").trim();
-  const command = form.get("command_id");
-  if (
-    !isUuid(command) ||
-    !isValidEmail(email) ||
-    name.length < 2 ||
-    name.length > 120 ||
-    ((member.role !== "admin" || reason.length > 0) && reason.length < 3) ||
-    reason.length > 240
-  )
-    return { error: "Confira nome, e-mail e motivo do convite." };
+  const { data: emailStatus, error: emailStatusError } = await supabase.rpc(
+    "staff_invite_email_status",
+    { p_email: email },
+  );
+  if (emailStatusError) {
+    if (emailStatusError.code === "42501")
+      return { error: inviteFormIssueMessage("role") };
+  } else if (emailStatus && typeof emailStatus === "object") {
+    const lookup = emailStatus as InviteEmailLookup;
+    const taken = inviteEmailStatusMessage(lookup);
+    if (taken) return { error: taken };
+  }
   const base = process.env.APP_ORIGIN;
   if (!base || !/^https:\/\/[a-z0-9.-]+(?::\d+)?$/i.test(base))
     return {
-      error: "O endereço seguro do primeiro acesso precisa ser configurado.",
+      error:
+        "O endereço seguro do primeiro acesso ainda não foi configurado. Peça ao administrador do sistema para concluir essa configuração.",
     };
   const options = {
     redirectTo: `${base}/auth/confirm`,
@@ -250,9 +258,7 @@ async function provisionMember(
       options,
     });
     if (error || !data.user || !data.properties.hashed_token)
-      return {
-        error: "Não foi possível criar o link. Confira o e-mail informado.",
-      };
+      return { error: inviteAuthErrorMessage(error, "link") };
     userId = data.user.id;
     const url = new URL(invitePath, base);
     url.searchParams.set("token_hash", data.properties.hashed_token);
@@ -263,14 +269,11 @@ async function provisionMember(
       options,
     );
     if (error || !data.user)
-      return {
-        error:
-          "O convite não foi confirmado pelo provedor. Confira o usuário no Supabase Auth antes de tentar novamente.",
-      };
+      return { error: inviteAuthErrorMessage(error, "email") };
     userId = data.user.id;
   }
   const { error: linkError } = await supabase.rpc("operations_command", {
-    p_command_id: command,
+    p_command_id: commandId,
     p_module: "staff",
     p_action: "save",
     p_data: {
@@ -278,8 +281,8 @@ async function provisionMember(
       display_name: name,
       role,
       reason,
-      department: department.trim(),
-      job_title: jobTitle.trim(),
+      department: departmentName,
+      job_title: jobTitleName,
     },
   });
   if (linkError)
@@ -311,7 +314,10 @@ async function provisionMember(
 
 export async function uploadReceipt(form: FormData): Promise<OperationState> {
   const { supabase, user, member } = await requireProductionStaff();
-  if (member.role !== "admin") return { error: "Acesso não autorizado." };
+  if (member.role !== "admin")
+    return {
+      error: "Somente administradores podem anexar documentos ao recebimento.",
+    };
   const file = form.get("file");
   const receipt = form.get("receipt_id");
   const command = form.get("command_id");

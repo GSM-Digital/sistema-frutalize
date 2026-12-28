@@ -30,7 +30,7 @@ function databaseMessage(error: { code?: string; message?: string }) {
     return "Seu acesso não permite esta operação. Entre novamente ou chame o responsável.";
   if (error.code === "P0001")
     return error.message ?? "A operação foi recusada. Confira os dados.";
-  return "Não foi possível concluir a operação. Atualize o estado e tente novamente.";
+  return "Não foi possível concluir a operação. Atualize o estado da ordem e tente novamente. Se o problema continuar, reporte o problema.";
 }
 
 export async function loadTerminalSnapshot() {

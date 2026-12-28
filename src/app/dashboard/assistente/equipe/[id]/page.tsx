@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { ReplyMarkdown } from "@/components/assistant/reply-markdown";
 import { agentName } from "@/lib/agent/system-prompt";
 import { getAccess } from "@/lib/auth";
+import { ErrorAlert } from "@/components/feedback/error-alert";
 import { isUuid } from "@/lib/inventory/validation";
 
 export const instant = false;
@@ -42,7 +43,13 @@ export default async function TeamConversation({
     .limit(81);
   if (before) query = query.lt("created_at", before);
   const { data, error } = await query;
-  if (error) return <p role="alert">Não foi possível carregar as mensagens.</p>;
+  if (error)
+    return (
+      <ErrorAlert
+        message="Não foi possível carregar as mensagens desta conversa. Atualize a página e tente novamente."
+        action="consultar conversa da equipe"
+      />
+    );
   const hasMore = data.length > 80;
   const messages = data.slice(0, 80).reverse();
   const name = agentName();

@@ -10,6 +10,7 @@ import {
   type FormEvent,
 } from "react";
 import { flushSync } from "react-dom";
+import { ErrorAlert } from "@/components/feedback/error-alert";
 import { finishOnboarding } from "@/app/primeiro-acesso/actions";
 import { Icon } from "@/components/inventory/icon";
 import { SecretVisibilityToggle } from "@/components/secret-visibility-toggle";
@@ -334,9 +335,11 @@ export function OnboardingWizard({
           </p>
         )}
         {message && (
-          <p id="onboarding-error" role="alert" className="text-sm text-danger">
-            {message}
-          </p>
+          <ErrorAlert
+            className="text-sm text-danger"
+            message={message}
+            action="concluir o primeiro acesso"
+          />
         )}
         <div className="onboarding-buttons">
           {step > 0 && (

@@ -1,4 +1,5 @@
 import { getAccess } from "@/lib/auth";
+import { ErrorAlert } from "@/components/feedback/error-alert";
 import { PreparationAdministration } from "@/components/production/preparation-administration";
 import type { PreparationSnapshot } from "@/lib/preparation/types";
 
@@ -10,10 +11,11 @@ export default async function PreparationAdministrationPage() {
   const { data, error } = await access.supabase.rpc("preparation_snapshot");
   if (error || !data || typeof data !== "object" || Array.isArray(data))
     return (
-      <section className="notice">
-        Não foi possível carregar o preparo de frutas. Verifique a atualização
-        do banco.
-      </section>
+      <ErrorAlert
+        className="notice"
+        message="Não foi possível carregar o preparo de frutas. Atualize a página. Se o problema continuar, reporte o problema."
+        action="carregar o preparo de frutas"
+      />
     );
   return (
     <main className="page-inset">

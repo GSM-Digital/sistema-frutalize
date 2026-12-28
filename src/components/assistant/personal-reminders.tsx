@@ -9,6 +9,7 @@ import {
   type FormEvent,
   type Ref,
 } from "react";
+import { ErrorAlert } from "@/components/feedback/error-alert";
 import {
   reminderTimeZone,
   type ReminderDraft,
@@ -319,9 +320,11 @@ export function PersonalReminders({ ref }: { ref: Ref<ReminderPanel> }) {
           </button>
         </header>
         {error && (
-          <p className="mb-3 text-sm text-danger" role="alert">
-            {error}
-          </p>
+          <ErrorAlert
+            className="mb-3 text-sm text-danger"
+            message={error}
+            action="salvar rotina pessoal"
+          />
         )}
         {saved && (
           <p className="mb-3 text-sm text-brand" role="status">
@@ -379,9 +382,11 @@ export function PersonalReminders({ ref }: { ref: Ref<ReminderPanel> }) {
               </button>
             </div>
             {loadError && (
-              <p role="alert" className="text-sm text-danger">
-                {loadError}
-              </p>
+              <ErrorAlert
+                className="text-sm text-danger"
+                message={loadError}
+                action="carregar rotinas pessoais"
+              />
             )}
             {!loaded && (
               <p className="muted text-sm" role="status">

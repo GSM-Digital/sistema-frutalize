@@ -67,7 +67,12 @@ export async function requestAccountEmailChange(form: FormData) {
       ? { emailRedirectTo: `${base}/auth/email-confirm` }
       : undefined;
   const { error } = await supabase.auth.updateUser({ email }, options);
-  if (error) accountError("Não foi possível solicitar a alteração do e-mail.");
+  if (error)
+    accountError(
+      error.message.toLowerCase().includes("already")
+        ? "Este e-mail já está em uso. Informe outro endereço."
+        : "Não foi possível solicitar a alteração do e-mail. Tente novamente.",
+    );
   redirect(`${accountPath}?email=1`);
 }
 

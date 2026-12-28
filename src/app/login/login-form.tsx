@@ -5,6 +5,7 @@ import Script from "next/script";
 
 import { SecretVisibilityToggle } from "@/components/secret-visibility-toggle";
 import { SubmitButton } from "@/components/submit-button";
+import { ErrorAlert } from "@/components/feedback/error-alert";
 import { isValidEmail, normalizeEmail } from "@/lib/formatters";
 import { login } from "./actions";
 
@@ -106,12 +107,12 @@ export function LoginForm({
         </p>
       )}
       {error && (
-        <p
-          role="alert"
+        <ErrorAlert
           className="rounded-xl border border-danger-line bg-danger-bg px-4 py-3 text-sm text-danger"
-        >
-          {error.slice(0, 240)}
-        </p>
+          message={error.slice(0, 240)}
+          action="entrar no sistema"
+          reportable={false}
+        />
       )}
 
       {turnstile.enabled && turnstile.ready && challengeUnlocked && (

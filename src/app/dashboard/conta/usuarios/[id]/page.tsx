@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Icon } from "@/components/inventory/icon";
 import { EditForm } from "@/components/edit-form";
+import { ErrorAlert } from "@/components/feedback/error-alert";
 import { MaskedInput } from "@/components/masked-input";
 import { displayPhone, formatPhone } from "@/lib/formatters";
 import { SubmitButton } from "@/components/submit-button";
@@ -42,9 +43,11 @@ export default async function UserAccountPage({
       </Link>
       <h1>{user.display_name}</h1>
       {typeof erro === "string" && erro && (
-        <p className="notice" role="alert">
-          {erro.slice(0, 240)}
-        </p>
+        <ErrorAlert
+          className="notice"
+          message={erro.slice(0, 240)}
+          action="atualizar cadastro da equipe"
+        />
       )}
       {typeof ok === "string" && ok && (
         <p className="account-success" role="status">

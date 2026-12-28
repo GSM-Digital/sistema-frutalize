@@ -113,7 +113,7 @@ export async function finishOnboarding(
       error:
         error.code === "weak_password"
           ? "A senha escolhida foi recusada. Volte à etapa da senha e escolha outra."
-          : "Não foi possível salvar os dados do cadastro. Tente concluir novamente.",
+          : "Não foi possível salvar os dados do cadastro. Confira as respostas e tente concluir novamente.",
     };
   }
 

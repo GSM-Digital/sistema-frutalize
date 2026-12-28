@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getAccess } from "@/lib/auth";
 import { DataNotice, PageHeading } from "@/components/inventory/ui";
+import { ErrorAlert } from "@/components/feedback/error-alert";
 import { DashboardOperations } from "@/components/production/dashboard-operations";
 import { terminalSnapshot } from "@/lib/production/ui-types";
 import { isUuid } from "@/lib/inventory/validation";
@@ -43,9 +44,11 @@ export default async function NewProductionPage({
         </Link>
       </PageHeading>
       {invalidSelection ? (
-        <div className="notice" role="alert">
-          A seleção de lotes mudou ou não está disponível para uma mesma fruta.
-          Volte ao estoque e selecione novamente.
+        <div className="notice">
+          <ErrorAlert
+            message="A seleção de lotes mudou ou não está disponível para uma mesma fruta. Volte ao estoque e selecione novamente."
+            action="criar ordem de produção"
+          />
           <Link className="text-link ml-2" href="/dashboard/lotes">
             Voltar ao estoque
           </Link>

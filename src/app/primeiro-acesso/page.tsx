@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { setPassword } from "./actions";
 import { SubmitButton } from "@/components/submit-button";
+import { ErrorAlert } from "@/components/feedback/error-alert";
 import { OnboardingShell } from "@/components/onboarding/shell";
 import { OnboardingWizard } from "@/components/onboarding/wizard";
 import { agentName } from "@/lib/agent/system-prompt";
@@ -88,9 +89,11 @@ export default async function FirstAccess({
             />
           </label>
           {erro && (
-            <p role="alert" className="text-danger">
-              {erro.slice(0, 200)}
-            </p>
+            <ErrorAlert
+              className="text-danger"
+              message={erro.slice(0, 200)}
+              action="salvar a senha do primeiro acesso"
+            />
           )}
           <SubmitButton>Salvar senha e entrar novamente</SubmitButton>
         </form>

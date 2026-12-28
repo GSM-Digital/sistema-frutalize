@@ -8,6 +8,7 @@ import {
   uploadTimeClockPhoto,
 } from "@/app/dashboard/ponto/actions";
 import { PhotoCapture } from "@/components/inventory/photo-capture";
+import { ErrorAlert } from "@/components/feedback/error-alert";
 import { preparePhoto } from "@/lib/inventory/prepare-photo";
 import { dateTime } from "@/lib/inventory/format";
 import {
@@ -76,6 +77,15 @@ export function TimeClockPanel({
   const [previewUrl, setPreviewUrl] = useState("");
   const [photoFile, setPhotoFile] = useState<Blob | null>(null);
   const [message, setMessage] = useState("");
+  const [messageError, setMessageError] = useState(false);
+  function showError(text: string) {
+    setMessage(text);
+    setMessageError(true);
+  }
+  function showStatus(text: string) {
+    setMessage(text);
+    setMessageError(false);
+  }
   const [busy, setBusy] = useState(false);
   const [filterStaff, setFilterStaff] = useState("");
   const [filterType, setFilterType] = useState("");
@@ -114,23 +124,23 @@ export function TimeClockPanel({
       if (previewUrl) URL.revokeObjectURL(previewUrl);
       setPhotoFile(prepared);
       setPreviewUrl(URL.createObjectURL(prepared));
-      setMessage("");
+      showStatus("");
     } catch {
-      setMessage("Não foi possível ler a foto. Escolha um JPG ou PNG.");
+      showError("Não foi possível ler a foto. Escolha um JPG ou PNG.");
     }
   }
 
   async function punch() {
     if (preview) {
-      setMessage("A prévia local não registra ponto.");
+      showStatus("A prévia local não registra ponto.");
       return;
     }
     if (!photoFile) {
-      setMessage("A foto é obrigatória para bater o ponto.");
+      showError("A foto é obrigatória para bater o ponto.");
       return;
     }
     setBusy(true);
-    setMessage("");
+    showStatus("");
     try {
       const position = await readPosition();
       const check = validateTimeClockRadius({
@@ -142,7 +152,7 @@ export function TimeClockPanel({
         locationName: settings.location_name,
       });
       if (!check.ok) {
-        setMessage(check.message);
+        showError(check.message);
         return;
       }
       const requestId = crypto.randomUUID();
@@ -151,7 +161,7 @@ export function TimeClockPanel({
       data.set("photo", photoFile, "ponto.jpg");
       const uploaded = await uploadTimeClockPhoto(data);
       if (uploaded.error || !uploaded.photoUrl) {
-        setMessage(uploaded.error ?? "Não foi possível enviar a foto.");
+        showError(uploaded.error ?? "Não foi possível enviar a foto.");
         return;
       }
       const result = await recordTimeClock({
@@ -165,16 +175,16 @@ export function TimeClockPanel({
         photoUrl: uploaded.photoUrl,
       });
       if (result.error) {
-        setMessage(result.error);
+        showError(result.error);
         return;
       }
       setPhotoFile(null);
       if (previewUrl) URL.revokeObjectURL(previewUrl);
       setPreviewUrl("");
-      setMessage(result.success ?? "Ponto registrado.");
+      showStatus(result.success ?? "Ponto registrado.");
       window.location.reload();
     } catch {
-      setMessage(
+      showError(
         "Não foi possível obter a localização. Ative o GPS e permita o acesso para bater o ponto.",
       );
     } finally {
@@ -184,14 +194,14 @@ export function TimeClockPanel({
 
   async function calibrateHere() {
     setBusy(true);
-    setMessage("");
+    showStatus("");
     try {
       const position = await readPosition();
       setLatitude(String(position.coords.latitude));
       setLongitude(String(position.coords.longitude));
-      setMessage("Localização atual preenchida. Salve para calibrar o ponto.");
+      showStatus("Localização atual preenchida. Salve para calibrar o ponto.");
     } catch {
-      setMessage(
+      showError(
         "Não foi possível obter a localização atual. Ative o GPS e tente de novo.",
       );
     } finally {
@@ -201,18 +211,19 @@ export function TimeClockPanel({
 
   async function saveSettings() {
     if (preview) {
-      setMessage("A prévia local não grava a configuração.");
+      showStatus("A prévia local não grava a configuração.");
       return;
     }
     setBusy(true);
-    setMessage("");
+    showStatus("");
     const result = await saveTimeClockSettings({
       locationName,
       latitude: latitude.trim() ? Number(latitude) : null,
       longitude: longitude.trim() ? Number(longitude) : null,
       radiusMeters: Number(radius) || defaultTimeClockRadiusMeters,
     });
-    setMessage(result.error ?? result.success ?? "");
+    if (result.error) showError(result.error);
+    else showStatus(result.success ?? "");
     setBusy(false);
     if (!result.error) window.location.reload();
   }
@@ -293,11 +304,18 @@ export function TimeClockPanel({
                 : "Tire a foto na hora da batida."}
             </small>
           </div>
-          {message && (
-            <p className="notice" role="alert">
-              {message}
-            </p>
-          )}
+          {message &&
+            (messageError ? (
+              <ErrorAlert
+                className="notice"
+                message={message}
+                action="bater o ponto"
+              />
+            ) : (
+              <p className="notice" role="status">
+                {message}
+              </p>
+            ))}
           <button
             type="button"
             className="btn btn-primary"

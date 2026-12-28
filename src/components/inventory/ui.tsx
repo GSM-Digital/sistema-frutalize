@@ -7,6 +7,7 @@ import type {
 import { movementKinds } from "@/lib/inventory/types";
 import { dateTime, quantity } from "@/lib/inventory/format";
 import { displayLotCode } from "@/lib/inventory/lot-display";
+import { ErrorAlert } from "@/components/feedback/error-alert";
 
 export function PageHeading({
   title,
@@ -73,12 +74,13 @@ export function EmptyState({
 }
 export function DataNotice() {
   return (
-    <div className="notice" role="alert">
+    <div className="notice">
       <h2 className="font-semibold">Não foi possível consultar o estoque</h2>
-      <p className="mt-2 text-sm leading-6">
-        Os dados estão temporariamente indisponíveis. Atualize a página ou entre
-        em contato com o administrador.
-      </p>
+      <ErrorAlert
+        className="mt-2 text-sm leading-6"
+        message="Os dados do estoque estão temporariamente indisponíveis. Atualize a página ou entre em contato com o administrador."
+        action="consultar o estoque"
+      />
       <Link className="text-link mt-3 inline-block" href="/dashboard">
         Voltar à visão geral
       </Link>

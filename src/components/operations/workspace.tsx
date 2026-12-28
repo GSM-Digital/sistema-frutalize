@@ -18,6 +18,7 @@ import {
 } from "@/lib/operations/forms";
 import type { Json } from "@/lib/inventory/types";
 import type { OperationsModule } from "@/lib/operations/types";
+import { ErrorAlert } from "@/components/feedback/error-alert";
 import { MaskedInput } from "@/components/masked-input";
 import { displayMoneyBr } from "@/lib/formatters";
 import { money } from "@/lib/inventory/format";
@@ -340,15 +341,18 @@ function CommandForm({
           )}
         </fieldset>
         {uncertain && (
-          <p role="alert" className="notice">
-            A confirmação está pendente. Os campos estão bloqueados para que a
-            consulta seja reenviada com a mesma intenção.
-          </p>
+          <ErrorAlert
+            className="notice"
+            message="A confirmação está pendente. Os campos estão bloqueados para que a consulta seja reenviada com a mesma intenção."
+            action={definition.title}
+          />
         )}
         {state.error && (
-          <p role="alert" className="text-sm text-danger">
-            {state.error}
-          </p>
+          <ErrorAlert
+            className="text-sm text-danger"
+            message={state.error}
+            action={definition.title}
+          />
         )}
         {state.success && (
           <p role="status" className="notice">
@@ -475,10 +479,13 @@ function SpecialForm({
           </label>
         )}
         {state.error && (
-          <p role="alert" className="text-danger sm:col-span-2">
-            {state.error}
-            {state.id && ` Referência para vínculo: ${state.id}`}
-          </p>
+          <ErrorAlert
+            className="text-danger sm:col-span-2"
+            message={`${state.error}${state.id ? ` Referência para vínculo: ${state.id}` : ""}`}
+            action={
+              kind === "invite" ? "criar convite" : "anexar documento privado"
+            }
+          />
         )}
         {state.success && (
           <p role="status" className="notice sm:col-span-2">
@@ -931,9 +938,11 @@ function StaffRemovalDialog({
           Confirmo a exclusão desta conta.
         </label>
         {error && (
-          <p className="text-sm text-danger" role="alert">
-            {error}
-          </p>
+          <ErrorAlert
+            className="text-sm text-danger"
+            message={error}
+            action="excluir usuário"
+          />
         )}
         <div className="flex flex-wrap justify-end gap-2">
           <button

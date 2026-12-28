@@ -74,6 +74,8 @@ test("a busca textual escapa aspas e cobre os campos do chamado", () => {
       'author_email.ilike."%\\"lote\\"%"',
       'source_path.ilike."%\\"lote\\"%"',
       'resolution_note.ilike."%\\"lote\\"%"',
+      'error_context->>error_message.ilike."%\\"lote\\"%"',
+      'error_context->>action.ilike."%\\"lote\\"%"',
     ].join(","),
   );
   assert.equal(

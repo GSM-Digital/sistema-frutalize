@@ -1,5 +1,6 @@
 import { StaffPresence } from "@/components/staff-presence";
 import { ReportTrigger } from "@/components/support/report-dialog";
+import { ErrorAlert } from "@/components/feedback/error-alert";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
@@ -131,11 +132,15 @@ export async function ManagementPage({
         </div>
       </div>
       {error || !snapshot ? (
-        <div className="notice" role="alert">
-          {error?.code === "42501"
-            ? "Seu papel não permite consultar este módulo."
-            : "O módulo está indisponível. Confira a conexão e a preparação do banco antes de operar."}
-        </div>
+        <ErrorAlert
+          className="notice"
+          message={
+            error?.code === "42501"
+              ? "Seu papel não permite consultar este módulo."
+              : "O módulo está indisponível. Confira a conexão e a preparação do banco antes de operar."
+          }
+          action="consultar módulo de gestão"
+        />
       ) : (
         <OperationsWorkspace
           module={selectedModule}

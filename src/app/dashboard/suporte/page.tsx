@@ -3,6 +3,9 @@ import { FilterForm } from "@/components/filter-form";
 import { EditForm } from "@/components/edit-form";
 import { PageHeading, Pagination } from "@/components/inventory/ui";
 import { ReportTrigger } from "@/components/support/report-dialog";
+import { ErrorAlert } from "@/components/feedback/error-alert";
+import { formatSupportErrorContext } from "@/lib/support/error-context";
+import { SupportErrorContext } from "@/components/support/error-context-panel";
 import { getAccess } from "@/lib/auth";
 import { dateTime } from "@/lib/inventory/format";
 import type { SearchParams } from "@/lib/inventory/types";
@@ -168,14 +171,17 @@ export default async function SupportPage({
         </p>
       )}
       {params.erro && (
-        <p className="form-error" role="alert">
-          Não foi possível atualizar o chamado.
-        </p>
+        <ErrorAlert
+          message="Não foi possível atualizar o chamado. Confira a situação e a nota de resolução e tente novamente."
+          action="atualizar chamado de suporte"
+        />
       )}
       {error || countError ? (
-        <p className="notice" role="alert">
-          Não foi possível consultar os relatos.
-        </p>
+        <ErrorAlert
+          className="notice"
+          message="Não foi possível consultar os relatos. Atualize a página e tente novamente."
+          action="consultar a fila de suporte"
+        />
       ) : (
         <section className="space-y-3" aria-label="Relatos recebidos">
           {reports.length === 0 && (
@@ -225,6 +231,11 @@ export default async function SupportPage({
               <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">
                 {report.description}
               </p>
+              {report.error_context && (
+                <SupportErrorContext
+                  value={formatSupportErrorContext(report.error_context)}
+                />
+              )}
               {report.resolution_note && (
                 <p className="support-resolution">
                   <strong>Resolução:</strong> {report.resolution_note}

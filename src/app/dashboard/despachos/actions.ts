@@ -4,15 +4,17 @@ import { revalidatePath } from "next/cache";
 import { requireStaff } from "@/lib/auth";
 import type { ActionState } from "@/lib/inventory/types";
 import { dispatchInput, ValidationError } from "@/lib/inventory/validation";
+import { saveFailureMessage } from "@/lib/errors/user-message";
 
 function failure(error: unknown, data: FormData): ActionState {
-  let message = "Não foi possível salvar. Tente novamente em instantes.";
+  let message = saveFailureMessage(error, "registrar este despacho");
   if (error instanceof ValidationError) message = error.message;
   else if (error && typeof error === "object" && "code" in error) {
     if (error.code === "P0001" && "message" in error)
       message = String(error.message);
     else if (error.code === "42501")
-      message = "Você não tem permissão para esta operação.";
+      message =
+        "Seu acesso não permite registrar despachos. Entre novamente ou peça ajuda a um administrador.";
     else if (
       ["23514", "23502", "22003", "23503", "22P02"].includes(String(error.code))
     )

@@ -5544,3 +5544,71 @@ tbody tr:hover {
     display: none !important;
   }
 }
+
+.clock-reminder-overlay {
+  position: fixed;
+  z-index: 1000;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow-y: auto;
+  padding: max(1rem, env(safe-area-inset-top))
+    max(1rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom))
+    max(1rem, env(safe-area-inset-left));
+  background: rgb(8 14 10 / 0.72);
+}
+.clock-reminder-dialog {
+  width: min(26.5rem, 100%);
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: var(--surface);
+  color: var(--foreground);
+  box-shadow: 0 24px 70px rgb(8 14 10 / 0.35);
+  padding: clamp(1.25rem, 3vw, 1.75rem);
+}
+.clock-reminder-dialog:focus {
+  outline: none;
+}
+.clock-reminder-dialog:focus-visible {
+  outline: 3px solid var(--brand);
+  outline-offset: 3px;
+}
+.clock-reminder-icon {
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  margin-bottom: 0.9rem;
+  border-radius: 0.85rem;
+  background: var(--brand-soft);
+  color: var(--brand);
+}
+.clock-reminder-dialog h2 {
+  margin: 0;
+  color: var(--foreground);
+  font-size: 1.35rem;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+.clock-reminder-dialog p {
+  margin: 0.65rem 0 0;
+  color: var(--muted);
+  line-height: 1.55;
+}
+.clock-reminder-actions {
+  display: grid;
+  gap: 0.65rem;
+  margin-top: 1.35rem;
+}
+.clock-reminder-actions .btn {
+  width: 100%;
+  min-height: 46px;
+}
+@media (min-width: 480px) {
+  .clock-reminder-actions {
+    grid-template-columns: 1fr 1fr;
+  }
+  .clock-reminder-actions .btn-primary {
+    order: 2;
+  }
+}

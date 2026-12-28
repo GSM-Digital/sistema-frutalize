@@ -341,11 +341,24 @@ export function Navigation({ account }: { account: AccountMenuProfile }) {
               Menu
             </p>
           </div>
-          <AccountMenu
-            account={account}
-            onClose={() => setMenuOpen(false)}
-            showManagementLinks
-          />
+          <nav className="mobile-nav-panel-links" aria-label="Áreas do sistema">
+            {sidebarGroups.map(({ label, links }) => (
+              <div key={label} className="mobile-nav-panel-group">
+                <p className="mobile-nav-panel-group-label">{label}</p>
+                {links.map((item) => (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    aria-current={isActive(item.href) ? "page" : undefined}
+                    onClick={() => setMenuOpen(false)}
+                  >
+                    {item.label}
+                  </Link>
+                ))}
+              </div>
+            ))}
+          </nav>
+          <AccountMenu account={account} onClose={() => setMenuOpen(false)} />
         </div>
       </div>
     </>

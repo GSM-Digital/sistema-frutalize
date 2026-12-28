@@ -96,6 +96,7 @@ test("lotes de fornecedor e preparo mantêm o lote do datador quando ele existe"
       receivedBy: "Ana",
     },
   );
+  assert.equal(valueOf(supplier, "Quem recebeu"), "Ana");
   assert.equal(valueOf(supplier, "Lote do datador"), "L 0004");
   assert.equal(
     labels(supplier).includes(productionProcessSealerLotLabel),

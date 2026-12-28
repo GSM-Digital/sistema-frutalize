@@ -2655,6 +2655,29 @@ export function CompleteProductionForm({
               value={v("quantity")}
             />
           )}
+          <Field
+            label="Embalagens descartadas (desperdício)"
+            name="discarded_packaging"
+            required
+            inputMode="numeric"
+            value={v("discarded_packaging", "0")}
+            hint="Saquinhos estragados ou molhados. A baixa soma produzidos e descartados."
+          />
+          <Field
+            label="Pacotes com 10 unidades de 100g"
+            name="bundle_packaging_quantity"
+            required
+            inputMode="numeric"
+            value={v("bundle_packaging_quantity", "0")}
+            hint="Quantidade ajustável do pacote grande. A sugestão é o total produzido dividido por 10."
+          />
+          <Field
+            label="Pacotes de 10 unidades descartados"
+            name="discarded_bundle_packaging"
+            required
+            inputMode="numeric"
+            value={v("discarded_bundle_packaging", "0")}
+          />
           {terminalMode ? (
             <>
               <input type="hidden" name="unit" value="un" />

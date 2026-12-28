@@ -47,6 +47,7 @@ function previewLot(
     preparation_batch_id: null,
     remaining_weight_kg: values.quantity ?? 8,
     search_text: values.product_name,
+    received_by_name: "Ana Recebimento",
     ...values,
   };
 }

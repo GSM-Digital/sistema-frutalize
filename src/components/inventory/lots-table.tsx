@@ -335,6 +335,12 @@ export function LotsTable({
                     </dd>
                     <LotBadge lot={lot} today={today} />
                   </div>
+                  {lot.origin === "supplier" && (
+                    <div>
+                      <dt>Quem recebeu</dt>
+                      <dd>{lot.received_by_name?.trim() || "Não informado"}</dd>
+                    </div>
+                  )}
                 </dl>
               </div>
             </li>

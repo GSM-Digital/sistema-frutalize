@@ -25,10 +25,11 @@ import {
   suggestedFrozenExpiry,
 } from "@/lib/inventory/shelf-life";
 import { matchingFinishedPulpPackaging } from "@/lib/inventory/finished-pulp";
+import { recipeForProduction } from "@/lib/inventory/product-inputs";
 import {
-  plannedInputConsumption,
-  recipeForProduction,
-} from "@/lib/inventory/product-inputs";
+  plannedPackagingConsumption,
+  suggestedBundleQuantity,
+} from "@/lib/inventory/packaging-consumption";
 import type { ProductionInputNeed } from "@/lib/inventory/types";
 import {
   showSealerStampOnBoardCard,
@@ -99,6 +100,10 @@ export function StockBoard({
   const [clock, setClock] = useState(data.server_time);
   const [packagingId, setPackagingId] = useState("");
   const [producedQuantity, setProducedQuantity] = useState("");
+  const [discardedPackaging, setDiscardedPackaging] = useState("0");
+  const [bundleQuantity, setBundleQuantity] = useState("0");
+  const [bundleTouched, setBundleTouched] = useState(false);
+  const [discardedBundles, setDiscardedBundles] = useState("0");
   const [message, setMessage] = useState<string | null>(null);
   const [dragging, setDragging] = useState<Dragged | null>(null);
   const [highlight, setHighlight] = useState<string | null>(null);
@@ -143,14 +148,25 @@ export function StockBoard({
         )
       : null);
   const producedCount = Number(producedQuantity);
+  const discardedCount = Number(discardedPackaging);
+  const bundleCount = Number(bundleQuantity);
+  const discardedBundleCount = Number(discardedBundles);
+  const recipe = packaging
+    ? recipeForProduction(productInputs, packaging.productId, packaging.id)
+    : [];
   const missingInputs =
     packaging != null &&
     Number.isFinite(producedCount) &&
     producedCount > 0 &&
-    plannedInputConsumption(
-      recipeForProduction(productInputs, packaging.productId, packaging.id),
-      producedCount,
-    ).some((item) => item.needed > item.available);
+    plannedPackagingConsumption({
+      producedUnits: producedCount,
+      discardedPackaging: Number.isFinite(discardedCount) ? discardedCount : 0,
+      bundleQuantity: Number.isFinite(bundleCount) ? bundleCount : 0,
+      discardedBundles: Number.isFinite(discardedBundleCount)
+        ? discardedBundleCount
+        : 0,
+      recipes: recipe,
+    }).some((item) => item.needed > item.available);
   const [photoIds, setPhotoIds] = useState<string[]>([]);
   const [photoUploading, setPhotoUploading] = useState(false);
   const [preparedWeight, setPreparedWeight] = useState("");
@@ -601,9 +617,14 @@ export function StockBoard({
                       maxLength={9}
                       required
                       value={producedQuantity}
-                      onChange={(event) =>
-                        setProducedQuantity(event.target.value)
-                      }
+                      onChange={(event) => {
+                        const next = event.target.value;
+                        setProducedQuantity(next);
+                        if (!bundleTouched)
+                          setBundleQuantity(
+                            String(suggestedBundleQuantity(Number(next))),
+                          );
+                      }}
                     />
                   </div>
                   <div className="field">
@@ -657,14 +678,79 @@ export function StockBoard({
                     </p>
                   )}
                 </div>
+                <div className={styles.fields}>
+                  <div className="field">
+                    <label htmlFor="board-discarded-packaging">
+                      Embalagens descartadas (desperdício)
+                    </label>
+                    <input
+                      id="board-discarded-packaging"
+                      name="discarded_packaging"
+                      inputMode="numeric"
+                      pattern="[0-9]*"
+                      maxLength={9}
+                      required
+                      value={discardedPackaging}
+                      onChange={(event) =>
+                        setDiscardedPackaging(event.target.value)
+                      }
+                    />
+                    <p className="muted text-sm">
+                      Saquinhos estragados ou molhados no envase. Entram na
+                      baixa junto com os pacotes produzidos.
+                    </p>
+                  </div>
+                  <div className="field">
+                    <label htmlFor="board-bundle-packaging">
+                      Pacotes com 10 unidades de 100g
+                    </label>
+                    <input
+                      id="board-bundle-packaging"
+                      name="bundle_packaging_quantity"
+                      inputMode="numeric"
+                      pattern="[0-9]*"
+                      maxLength={9}
+                      required
+                      value={bundleQuantity}
+                      onChange={(event) => {
+                        setBundleTouched(true);
+                        setBundleQuantity(event.target.value);
+                      }}
+                    />
+                    <p className="muted text-sm">
+                      Sugestão: {suggestedBundleQuantity(producedCount || 0)}{" "}
+                      pacote
+                      {suggestedBundleQuantity(producedCount || 0) === 1
+                        ? ""
+                        : "s"}{" "}
+                      para {producedCount || 0} unidades.
+                    </p>
+                  </div>
+                  <div className="field">
+                    <label htmlFor="board-discarded-bundles">
+                      Pacotes de 10 unidades descartados
+                    </label>
+                    <input
+                      id="board-discarded-bundles"
+                      name="discarded_bundle_packaging"
+                      inputMode="numeric"
+                      pattern="[0-9]*"
+                      maxLength={9}
+                      required
+                      value={discardedBundles}
+                      onChange={(event) =>
+                        setDiscardedBundles(event.target.value)
+                      }
+                    />
+                  </div>
+                </div>
                 {packaging && (
                   <ProductionInputsPreview
-                    recipes={recipeForProduction(
-                      productInputs,
-                      packaging.productId,
-                      packaging.id,
-                    )}
+                    recipes={recipe}
                     quantity={Number(producedQuantity)}
+                    discardedPackaging={Number(discardedPackaging) || 0}
+                    bundleQuantity={Number(bundleQuantity) || 0}
+                    discardedBundles={Number(discardedBundles) || 0}
                   />
                 )}
                 <details>
@@ -735,15 +821,24 @@ export function StockBoard({
 function ProductionInputsPreview({
   recipes,
   quantity,
+  discardedPackaging,
+  bundleQuantity,
+  discardedBundles,
 }: {
   recipes: ProductionInputNeed[];
   quantity: number;
+  discardedPackaging: number;
+  bundleQuantity: number;
+  discardedBundles: number;
 }) {
   if (!recipes.length) return null;
-  const planned = plannedInputConsumption(
+  const planned = plannedPackagingConsumption({
+    producedUnits: Number.isFinite(quantity) && quantity > 0 ? quantity : 0,
+    discardedPackaging,
+    bundleQuantity,
+    discardedBundles,
     recipes,
-    Number.isFinite(quantity) && quantity > 0 ? quantity : 0,
-  );
+  });
   const missing = planned.some(
     (item) => quantity > 0 && item.needed > item.available,
   );
@@ -759,6 +854,9 @@ function ProductionInputsPreview({
             {quantity > 0
               ? quantityInWordsSafe(item.needed, item.unit)
               : `${item.quantityPerUnit} por unidade`}
+            {item.discarded
+              ? ` · ${item.used} usadas · ${item.discarded} descartadas`
+              : ""}
             {" · "}
             disponível {quantityInWordsSafe(item.available, item.unit)}
           </li>

@@ -146,7 +146,10 @@ export default async function LotPage({
   const invoiceKind = invoiceAttachment
     ? invoiceFileKind(invoiceAttachment)
     : null;
-  const receivedBy = receiptAudit?.data?.actor_name?.trim() || "Não informado";
+  const receivedBy =
+    lot.received_by_name?.trim() ||
+    receiptAudit?.data?.actor_name?.trim() ||
+    "Não informado";
   const today = businessDate();
   const details = lotTraceabilityDetails(lot, {
     sealerLotCode,

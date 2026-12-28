@@ -9,13 +9,13 @@
   --card-inset: 1rem;
   --item-gap: 0.75rem;
   --control-inset: 0.875rem;
-  --dark-text: #e6eee5;
-  --dark-muted: #adbdaa;
+  --dark-text: #f2f7f1;
+  --dark-muted: #d0dccb;
   --dark-accent: #9bd6a8;
-  --dark-surface: #18221a;
-  --dark-raised: #202c22;
-  --dark-selected: #293b2c;
-  --dark-line: #394a3b;
+  --dark-surface: #1c281e;
+  --dark-raised: #27352a;
+  --dark-selected: #314433;
+  --dark-line: #6d8470;
   --dark-danger-text: #ffb4a9;
   --dark-danger-bg: #3d2523;
   --dark-danger-line: #70413b;
@@ -25,14 +25,18 @@
   --dark-info-text: #adcaff;
   --dark-info-bg: #24334b;
 
-  --background: light-dark(#f5f7f2, #101712);
-  --foreground: light-dark(#172117, var(--dark-text));
+  --background: light-dark(#e7ece3, #0b110d);
+  --foreground: light-dark(#121a12, var(--dark-text));
   --surface: light-dark(#fff, var(--dark-surface));
-  --brand: light-dark(#236b3c, var(--dark-accent));
-  --brand-dark: light-dark(#164a2a, var(--dark-accent));
+  --brand: light-dark(#1b5a32, var(--dark-accent));
+  --brand-dark: light-dark(#123f24, var(--dark-accent));
   --brand-soft: light-dark(#e8f3e9, var(--dark-selected));
-  --line: light-dark(#dfe6dc, var(--dark-line));
-  --muted: light-dark(#667166, var(--dark-muted));
+  --line: light-dark(#8f9d8b, var(--dark-line));
+  --muted: light-dark(#3f4a3e, var(--dark-muted));
+  --border: var(--line);
+  --input: light-dark(#7f8d7b, #7f9784);
+  --card: var(--surface);
+  --muted-foreground: var(--muted);
 }
 
 :root[data-theme="dark"]:not(:has([data-terminal-page])) {
@@ -329,6 +333,58 @@ textarea {
   justify-content: center;
   font-size: 1.1rem;
   line-height: 1;
+}
+.mobile-nav-panel-links {
+  display: grid;
+  gap: 0.85rem;
+  padding: 0.35rem 0 0.75rem;
+}
+.mobile-nav-panel-group {
+  display: grid;
+  gap: 0.15rem;
+}
+.mobile-nav-panel-group-label {
+  margin: 0 0 0.2rem;
+  color: var(--muted);
+  font-size: 0.7rem;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.mobile-nav-panel-group a {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  padding: 0.45rem 0.15rem;
+  color: var(--foreground);
+  text-decoration: none;
+  border-bottom: 1px solid var(--line);
+}
+.time-clock-mobile-list {
+  display: grid;
+  gap: 0.75rem;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.time-clock-mobile-card {
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.85rem;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  background: var(--surface);
+}
+.time-clock-desktop-table {
+  display: none;
+}
+@media (min-width: 768px) {
+  .time-clock-mobile-list {
+    display: none;
+  }
+  .time-clock-desktop-table {
+    display: block;
+  }
 }
 .sidebar-footer {
   margin-top: auto;
@@ -1378,9 +1434,9 @@ a.module-card:hover {
 }
 .lot-mobile-details dt {
   margin-bottom: 0.3rem;
-  color: light-dark(#839078, var(--dark-muted));
-  font-size: 0.65rem;
-  font-weight: 550;
+  color: light-dark(#3f4a3e, var(--dark-muted));
+  font-size: 0.7rem;
+  font-weight: 650;
 }
 .lot-mobile-details dd {
   color: light-dark(#40503a, var(--dark-text));
@@ -2194,7 +2250,7 @@ tbody tr:hover {
   width: 100%;
   min-width: 0;
   min-height: 44px;
-  border: 1px solid light-dark(#d5ddd2, var(--dark-line));
+  border: 1px solid var(--input);
   border-radius: 0.6rem;
   background: var(--surface);
   color: light-dark(#273327, var(--dark-text));
@@ -2207,13 +2263,13 @@ tbody tr:hover {
 .field input:hover,
 .field select:hover,
 .field textarea:hover {
-  border-color: light-dark(#b7c4b5, var(--dark-line));
+  border-color: light-dark(#5f6d5c, #9bb39f);
 }
 .field p {
   margin-top: 0.45rem;
   font-size: 0.675rem;
   line-height: 1.7;
-  color: light-dark(#839078, var(--dark-muted));
+  color: light-dark(#3f4a3e, var(--dark-muted));
 }
 .form-error,
 .form-success {
@@ -2628,8 +2684,9 @@ tbody tr:hover {
   padding: var(--panel-inset);
 }
 .details-grid dt {
-  color: light-dark(#839078, var(--dark-muted));
-  font-size: 0.65rem;
+  color: light-dark(#3f4a3e, var(--dark-muted));
+  font-size: 0.7rem;
+  font-weight: 650;
   margin-bottom: 0.4rem;
 }
 .details-grid dd {

@@ -44,6 +44,21 @@ export default async function VisualizarPage({
         <Link className="btn btn-secondary" href="/visualizar/preparo">
           Terminal · preparo
         </Link>
+        <Link className="btn btn-secondary" href="/visualizar/ponto">
+          Ponto
+        </Link>
+        <Link className="btn btn-secondary" href="/visualizar/estoque">
+          Estoque
+        </Link>
+        <Link className="btn btn-secondary" href="/visualizar/lote">
+          Detalhe do lote
+        </Link>
+        <Link className="btn btn-secondary" href="/visualizar/esteira">
+          Esteira
+        </Link>
+        <Link className="btn btn-secondary" href="/visualizar/embalagens">
+          Embalagens
+        </Link>
         <span className="self-center text-sm text-muted">
           Dados fictícios, sem conexão com o banco. Ações desativadas.
         </span>

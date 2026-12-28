@@ -45,6 +45,15 @@ export const productionBoardArea = {
   description: "Mova os lotes entre as etapas, do estoque ao congelamento.",
 } as const;
 
+export const timeClockArea = {
+  href: "/dashboard/ponto",
+  label: "Ponto",
+  shortLabel: "Ponto",
+  icon: "clock",
+  description:
+    "Registre a entrada e a saída com localização e foto na Frutalize.",
+} as const;
+
 const receivingArea = {
   href: "/dashboard/recebimentos/novo",
   label: "Receber mercadoria",
@@ -176,7 +185,7 @@ export const dashboardSidebarGroups = [
   },
   {
     label: "Operação",
-    links: [receivingArea, productionBoardArea, dispatchArea],
+    links: [receivingArea, productionBoardArea, timeClockArea, dispatchArea],
   },
   {
     label: "Estoque e financeiro",

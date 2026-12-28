@@ -25,6 +25,7 @@ export function lotTraceabilityDetails(
     | "total_cost"
     | "unit_cost"
     | "created_at"
+    | "received_by_name"
   >,
   options: {
     sealerLotCode: string | null;
@@ -36,7 +37,10 @@ export function lotTraceabilityDetails(
   const sealerLotCode = options.sealerLotCode;
   const manufacturedOn = options.manufacturedOn;
   const expiresOn = options.expiresOn;
-  const receivedBy = options.receivedBy?.trim() || "Não informado";
+  const receivedBy =
+    options.receivedBy?.trim() ||
+    lot.received_by_name?.trim() ||
+    "Não informado";
   const unifiedLotCode = displayLotCode(sealerLotCode) ?? lot.product_name;
   const details: [string, string][] = [];
 
@@ -83,7 +87,7 @@ export function lotTraceabilityDetails(
   ]);
 
   if (lot.origin === "supplier") {
-    details.push(["Registrado por", receivedBy]);
+    details.push(["Quem recebeu", receivedBy]);
   }
 
   details.push(

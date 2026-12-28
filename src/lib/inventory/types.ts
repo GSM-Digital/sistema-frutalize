@@ -203,6 +203,7 @@ export type InventoryLot = Lot & {
   remaining_weight_kg: number | null;
   search_text: string;
   sealer_lot_code?: string | null;
+  received_by_name?: string | null;
 };
 export type InventoryMovement = Movement & {
   lot_code: string;
@@ -426,6 +427,29 @@ export type Database = {
       production_runs: Table<ProductionRun>;
       production_inputs: Table<ProductionInput>;
       audit_events: Table<AuditEvent>;
+      time_clock_settings: Table<{
+        id: boolean;
+        location_name: string;
+        latitude: number | null;
+        longitude: number | null;
+        radius_meters: number;
+        updated_at: string;
+        updated_by: string | null;
+      }>;
+      time_clock_entries: Table<{
+        id: string;
+        staff_member_id: string;
+        entry_type: "entrada" | "saida_intervalo" | "volta_intervalo" | "saida";
+        recorded_at: string;
+        latitude: number;
+        longitude: number;
+        accuracy_meters: number | null;
+        distance_meters: number;
+        within_radius: boolean;
+        photo_url: string;
+        notes: string | null;
+        created_at: string;
+      }>;
     } & AgentDatabaseTables;
     Views: {
       inventory_variants: View<InventoryVariant>;
@@ -637,6 +661,14 @@ export type Database = {
             p_data: Json;
           };
           Returns: string;
+        };
+        record_time_clock_entry: {
+          Args: { p_data: Json };
+          Returns: string;
+        };
+        save_time_clock_settings: {
+          Args: { p_data: Json };
+          Returns: undefined;
         };
         save_production_progress: {
           Args: {

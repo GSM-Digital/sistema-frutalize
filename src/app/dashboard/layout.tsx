@@ -47,7 +47,11 @@ export default async function DashboardLayout({
     .maybeSingle();
   if (!tourQuery.error) tourState = tourQuery.data?.onboarding_state ?? {};
   return (
-    <TourRoot userId={access.user.id} initialState={tourState}>
+    <TourRoot
+      userId={access.user.id}
+      initialState={tourState}
+      role={access.member.role}
+    >
       <DashboardShell>
         <StaffPresence />
         <a href="#conteudo" className="skip-link">

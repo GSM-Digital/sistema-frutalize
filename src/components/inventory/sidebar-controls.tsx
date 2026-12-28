@@ -124,6 +124,7 @@ export function SidebarControls({ account }: { account: AccountMenuProfile }) {
           ref={menuButton}
           type="button"
           className="sidebar-menu-button"
+          data-tour="account-menu"
           hidden={!menuButtonVisible}
           aria-expanded={menuOpen}
           aria-haspopup="true"

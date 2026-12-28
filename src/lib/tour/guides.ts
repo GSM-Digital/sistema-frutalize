@@ -1,8 +1,14 @@
+import { dashboardNavGroups } from "@/lib/navigation";
+
+export type TourRole = "admin" | "manager" | "collaborator" | string;
+
 export type TourStep = {
   title: string;
   text: string;
   mobileText?: string;
   targets: string[];
+  /** Quando informado, o passo só entra se o perfil enxerga esse atalho. */
+  href?: string;
 };
 
 export type PageGuide = {
@@ -20,14 +26,14 @@ const homeGuide: PageGuide = {
     },
     {
       title: "Atalhos da operação",
-      text: "Cada cartão abre uma tarefa: receber mercadoria, acompanhar a esteira, consultar o estoque ou o financeiro.",
+      text: "Cada cartão abre uma tarefa liberada para o seu perfil, como receber, produzir, despachar ou consultar.",
       targets: ['[data-tour="home-cards"]', ".home-card-sections"],
     },
     {
-      title: "Menu do sistema",
-      text: "Use o menu para ir a qualquer área. No celular, o botão Menu abre a lista completa.",
+      title: "Menu da conta",
+      text: "No Menu você troca o tema claro ou escuro e reporta um problema para o suporte.",
       mobileText:
-        "Toque em Menu, na barra de baixo, para abrir todas as áreas do sistema.",
+        "Toque em Menu para trocar o tema claro ou escuro e reportar um problema.",
       targets: [
         '[data-tour="nav-receive"]',
         '[data-tour="mobile-menu"]',
@@ -342,20 +348,74 @@ export const pageGuides: Record<string, PageGuide> = {
   support: supportGuide,
   movements: movementsGuide,
   account: accountGuide,
+  time: {
+    key: "time",
+    steps: [
+      {
+        title: "Registro de ponto",
+        text: "Acompanhe os apontamentos de atividade da equipe nesta tela.",
+        targets: ['[data-tour="page-heading"]', ".page-heading", "h1"],
+      },
+      {
+        title: "Consultar registros",
+        text: "Veja quem registrou a atividade e em qual horário, sem alterar o histórico.",
+        targets: ['[data-tour="staff-workspace"]', ".layout-stack"],
+      },
+      {
+        title: "Dispensar o guia",
+        text: "Use Dispensar para fechar. O botão Tutorial reabre este guia quando quiser.",
+        targets: ['[data-tour="tour-button"]', '[data-tour="page-heading"]'],
+      },
+    ],
+  },
+  management: {
+    key: "management",
+    steps: [
+      {
+        title: "Esta tela",
+        text: "Aqui ficam os registros e as ações liberadas para o seu perfil.",
+        targets: ['[data-tour="page-heading"]', ".page-heading", "h1"],
+      },
+      {
+        title: "Consultar antes de agir",
+        text: "Leia a lista e os detalhes. O guia só explica e não grava nada.",
+        targets: ['[data-tour="staff-workspace"]', ".layout-stack"],
+      },
+      {
+        title: "Dispensar o guia",
+        text: "Use Dispensar para fechar. O botão Tutorial reabre este guia quando quiser.",
+        targets: ['[data-tour="tour-button"]', "h1"],
+      },
+    ],
+  },
 };
 
-export const overviewSteps: TourStep[] = [
+const overviewAreas: TourStep[] = [
   {
-    title: "Bem-vindo ao início",
-    text: "Esta é a porta de entrada. Daqui você abre as tarefas do dia sem procurar no menu.",
-    targets: ['[data-tour="home-greeting"]', "h1.home-greeting"],
+    href: "/dashboard",
+    title: "Início",
+    text: "Esta é a porta de entrada. Daqui você abre as tarefas do dia liberadas para o seu perfil.",
+    targets: [
+      '[data-tour="nav-home"]',
+      '[data-tour="home-greeting"]',
+      "h1.home-greeting",
+      ".mobile-nav",
+    ],
   },
   {
-    title: "Atalhos principais",
-    text: "Os cartões levam ao recebimento, à esteira, ao estoque, ao despacho e ao financeiro.",
-    targets: ['[data-tour="home-cards"]', ".home-card-sections"],
+    href: "/dashboard/assistente",
+    title: "Liza",
+    text: "A Liza responde perguntas sobre a operação e ajuda a organizar lembretes.",
+    mobileText:
+      "Toque em Liza, na barra de baixo, para perguntar sobre a operação.",
+    targets: [
+      '[data-tour="nav-assistant"]',
+      '.mobile-nav a[href="/dashboard/assistente"]',
+      '[data-tour="mobile-menu"]',
+    ],
   },
   {
+    href: "/dashboard/recebimentos/novo",
     title: "Receber mercadoria",
     text: "Comece por aqui quando chegar fruta, embalagem ou outro material.",
     mobileText: "No Menu, abra Receber para registrar a entrada de mercadoria.",
@@ -366,6 +426,7 @@ export const overviewSteps: TourStep[] = [
     ],
   },
   {
+    href: "/dashboard/esteira",
     title: "Esteira de produção",
     text: "Acompanhe o lote da fruta ao congelamento e avance cada etapa no quadro.",
     mobileText: "No Menu, abra Esteira para acompanhar a produção.",
@@ -376,6 +437,7 @@ export const overviewSteps: TourStep[] = [
     ],
   },
   {
+    href: "/dashboard/lotes",
     title: "Estoque",
     text: "Consulte saldos, lotes e validades antes de produzir ou despachar.",
     mobileText: "No Menu, abra Estoque para ver lotes e validades.",
@@ -386,6 +448,7 @@ export const overviewSteps: TourStep[] = [
     ],
   },
   {
+    href: "/dashboard/financeiro",
     title: "Financeiro",
     text: "Veja o caixa, as vendas e as contas a pagar depois que a operação registrar os movimentos.",
     mobileText: "No Menu, abra Financeiro para acompanhar o caixa.",
@@ -395,12 +458,48 @@ export const overviewSteps: TourStep[] = [
       '[data-tour="mobile-menu"]',
     ],
   },
-  {
-    title: "Ajuda quando quiser",
-    text: "Toque em Tutorial para rever esta visão geral ou o guia da tela atual.",
-    targets: ['[data-tour="tour-button"]'],
-  },
 ];
+
+export function visibleTourHrefs(role?: TourRole | null) {
+  return new Set(
+    dashboardNavGroups(role).flatMap((group) =>
+      group.links.map((link) => link.href),
+    ),
+  );
+}
+
+export function overviewStepsForRole(role?: TourRole | null): TourStep[] {
+  const visible = visibleTourHrefs(role);
+  const areas = overviewAreas.filter(
+    (step) => step.href && visible.has(step.href),
+  );
+  return [
+    ...areas,
+    {
+      title: "Menu",
+      text: "No Menu você troca o tema claro ou escuro e reporta um problema para o suporte.",
+      mobileText:
+        "Toque em Menu para trocar o tema claro ou escuro e reportar um problema.",
+      targets: [
+        '[data-tour="account-menu"]',
+        ".sidebar-menu-button",
+        '[data-tour="mobile-menu"]',
+        ".sidebar-controls",
+      ],
+    },
+  ];
+}
+
+export const overviewSteps = overviewStepsForRole("admin");
+
+export function welcomeTextForRole(role?: TourRole | null) {
+  const titles = overviewStepsForRole(role)
+    .filter((step) => step.href)
+    .map((step) => step.title.toLowerCase());
+  if (!titles.length)
+    return "Em poucos passos, veja a tela inicial e o menu da sua conta.";
+  return "Em poucos passos, veja o menu, a tela inicial e as áreas liberadas para o seu perfil.";
+}
 
 export function navTourId(href: string) {
   if (href === "/dashboard") return "nav-home";
@@ -436,11 +535,9 @@ export function pageKeyFromPath(pathname: string): string | null {
   if (pathname.startsWith("/dashboard/assistente")) return "assistant";
   if (pathname.startsWith("/dashboard/suporte")) return "support";
   if (pathname.startsWith("/dashboard/conta")) return "account";
-  if (
-    pathname.startsWith("/dashboard/gestao/staff") ||
-    pathname.startsWith("/dashboard/gestao/time")
-  )
-    return "users";
+  if (pathname.startsWith("/dashboard/gestao/staff")) return "users";
+  if (pathname.startsWith("/dashboard/gestao/time")) return "time";
+  if (pathname.startsWith("/dashboard/gestao/")) return "management";
   const catalog = pathname.match(/^\/dashboard\/cadastros\/([^/]+)/);
   if (catalog) {
     const slug = catalog[1];
@@ -457,9 +554,35 @@ export function pageKeyFromPath(pathname: string): string | null {
   return null;
 }
 
-export function pageGuideForPath(pathname: string) {
+const pageGuideHrefs: Record<string, string | null> = {
+  home: "/dashboard",
+  receipt: "/dashboard/recebimentos/novo",
+  production: "/dashboard/esteira",
+  stock: "/dashboard/lotes",
+  dispatch: "/dashboard/despachos/novo",
+  movements: "/dashboard/lotes",
+  items: "/dashboard/cadastros/itens",
+  products: "/dashboard/cadastros/produtos",
+  packaging: "/dashboard/cadastros/embalagens",
+  suppliers: "/dashboard/cadastros/fornecedores",
+  customers: "/dashboard/cadastros/clientes",
+  accounts: "/dashboard/cadastros/contas",
+  finance: "/dashboard/financeiro",
+  users: "/dashboard/gestao/staff",
+  assistant: "/dashboard/assistente",
+  support: "/dashboard/suporte",
+  account: null,
+};
+
+export function pageGuideForPath(pathname: string, role?: TourRole | null) {
   const key = pageKeyFromPath(pathname);
-  return key ? (pageGuides[key] ?? null) : null;
+  if (!key) return null;
+  const guide = pageGuides[key] ?? null;
+  if (!guide || role == null) return guide;
+  const href = pageGuideHrefs[key];
+  if (href && !visibleTourHrefs(role).has(href)) return null;
+  if (!href && visibleTourHrefs(role).size === 0) return null;
+  return guide;
 }
 
 export function stepText(step: TourStep, mobile: boolean) {
@@ -468,10 +591,15 @@ export function stepText(step: TourStep, mobile: boolean) {
 
 export function allTourCopy() {
   const steps = [
-    ...overviewSteps,
+    ...overviewStepsForRole("admin"),
+    ...overviewStepsForRole("collaborator"),
     ...Object.values(pageGuides).flatMap((guide) => guide.steps),
   ];
-  return steps.flatMap((step) =>
-    [step.title, step.text, step.mobileText].filter(Boolean),
-  ) as string[];
+  return [
+    welcomeTextForRole("admin"),
+    welcomeTextForRole("collaborator"),
+    ...steps.flatMap((step) =>
+      [step.title, step.text, step.mobileText].filter(Boolean),
+    ),
+  ] as string[];
 }

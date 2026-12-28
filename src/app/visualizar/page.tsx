@@ -57,7 +57,7 @@ export default async function VisualizarPage({
           preview
         />
       ) : (
-        <TourRoot userId="preview-local">
+        <TourRoot userId="preview-local" role="admin">
           <div className="app-shell">
             <aside className="sidebar">
               <div className="brand">

@@ -4,8 +4,10 @@ import { test } from "node:test";
 import {
   allTourCopy,
   overviewSteps,
+  overviewStepsForRole,
   pageGuideForPath,
   pageKeyFromPath,
+  welcomeTextForRole,
 } from "../src/lib/tour/guides";
 import {
   mergeTourState,
@@ -94,4 +96,91 @@ test("o guia não dispara ações de negócio e a migration é aditiva", () => {
   assert.match(persist, /onboarding_state/);
   assert.match(migration, /add column if not exists onboarding_state jsonb/);
   assert.match(migration, /staff_self_update_onboarding/);
+  assert.match(root, /createPortal\(/);
+  assert.match(root, /document\.body/);
+});
+
+test("o overlay do tutorial fica acima da barra do botão Tutorial", () => {
+  const css = readFileSync(
+    new URL("../src/components/tour/tour.css", import.meta.url),
+    "utf8",
+  );
+  const headerZ = Number(
+    css.match(/\.tour-header \{[\s\S]*?z-index:\s*(\d+)/)?.[1],
+  );
+  const mobileHeaderZ = Number(
+    css.match(
+      /@media \(max-width: 639px\) \{[\s\S]*?\.tour-header \{[\s\S]*?z-index:\s*(\d+)/,
+    )?.[1],
+  );
+  const layerZ = Number(
+    css.match(/\.tour-layer \{[\s\S]*?z-index:\s*(\d+)/)?.[1],
+  );
+  assert.ok(layerZ > headerZ);
+  assert.ok(layerZ > mobileHeaderZ);
+  assert.ok(layerZ < 100);
+  assert.ok(headerZ < 60);
+  assert.ok(mobileHeaderZ < 45);
+  assert.match(css, /\.tour-header \{[\s\S]*?background:\s*transparent/);
+  assert.match(
+    css,
+    /\.app-shell:has\(\.mobile-nav-panel-open\) \.sidebar \{\s*z-index:\s*55;/,
+  );
+});
+
+test("o tour inicial fica curto e as páginas secundárias têm mini-guia", () => {
+  assert.deepEqual(
+    overviewStepsForRole("admin").map((step) => step.title),
+    [
+      "Início",
+      "Liza",
+      "Receber mercadoria",
+      "Esteira de produção",
+      "Estoque",
+      "Financeiro",
+      "Menu",
+    ],
+  );
+  const menu = overviewStepsForRole("admin").find(
+    (step) => step.title === "Menu",
+  );
+  assert.ok(menu);
+  assert.match(menu.text, /escuro/);
+  assert.match(menu.text, /reporta um problema/);
+  assert.equal(
+    overviewStepsForRole("admin").some((step) =>
+      ["Despachar mercadoria", "Usuários"].includes(step.title),
+    ),
+    false,
+  );
+
+  const collaborator = overviewStepsForRole("collaborator").map(
+    (step) => step.title,
+  );
+  for (const hidden of [
+    "Início",
+    "Liza",
+    "Receber mercadoria",
+    "Esteira de produção",
+    "Estoque",
+    "Financeiro",
+  ])
+    assert.equal(collaborator.includes(hidden), false, hidden);
+
+  for (const path of [
+    "/dashboard/despachos/novo",
+    "/dashboard/cadastros/itens",
+    "/dashboard/cadastros/produtos",
+    "/dashboard/cadastros/embalagens",
+    "/dashboard/cadastros/fornecedores",
+    "/dashboard/cadastros/clientes",
+    "/dashboard/cadastros/contas",
+    "/dashboard/gestao/staff",
+    "/dashboard/suporte",
+    "/dashboard/gestao/time",
+  ]) {
+    assert.ok(pageGuideForPath(path, "admin")?.steps.length, path);
+    assert.equal(pageGuideForPath(path, "collaborator"), null, path);
+  }
+  assert.equal(pageKeyFromPath("/dashboard/gestao/time"), "time");
 });

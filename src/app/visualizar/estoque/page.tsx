@@ -147,7 +147,7 @@ export default async function StockPreviewPage({
   const filters = parseLotColumnFilters(search);
   const filtered = filterLotsView(previewLots, filters, today);
   return (
-    <TourRoot userId="preview-local">
+    <TourRoot userId="preview-local" role="admin">
       <div className="app-shell" style={{ gridTemplateColumns: "1fr" }}>
         <div className="app-body">
           <TourHeader />

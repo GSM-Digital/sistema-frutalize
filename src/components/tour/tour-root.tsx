@@ -13,10 +13,12 @@ import {
 import { createPortal } from "react-dom";
 import { usePathname } from "next/navigation";
 import {
-  overviewSteps,
+  overviewStepsForRole,
   pageGuideForPath,
   pageKeyFromPath,
   stepText,
+  welcomeTextForRole,
+  type TourRole,
   type TourStep,
 } from "@/lib/tour/guides";
 import {
@@ -60,15 +62,18 @@ const TourContext = createContext<TourContextValue | null>(null);
 export function TourRoot({
   userId,
   initialState,
+  role = "admin",
   children,
 }: {
   userId: string;
   initialState?: unknown;
+  role?: TourRole;
   children: ReactNode;
 }) {
   const pathname = usePathname();
   const pageKey = pageKeyFromPath(pathname);
-  const pageGuide = pageGuideForPath(pathname);
+  const pageGuide = pageGuideForPath(pathname, role);
+  const overviewSteps = overviewStepsForRole(role);
   const [state, setState] = useState<TourState>(emptyTourState);
   const [ready, setReady] = useState(false);
   const [run, setRun] = useState<TourRun | null>(null);
@@ -148,7 +153,7 @@ export function TourRoot({
       pageKey,
       seen: new Set(pageKey ? [pageKey] : []),
     });
-  }, [closeRun, pageKey]);
+  }, [closeRun, overviewSteps, pageKey]);
 
   const startPage = useCallback(() => {
     if (!pageGuide) return;
@@ -355,10 +360,7 @@ export function TourRoot({
                       ×
                     </button>
                   </div>
-                  <p>
-                    Em poucos passos, veja o menu, a tela inicial e o caminho
-                    para receber, produzir e consultar o estoque.
-                  </p>
+                  <p>{welcomeTextForRole(role)}</p>
                   <div className="tour-foot">
                     <span>
                       <button
@@ -462,7 +464,7 @@ export function TourRoot({
                         className="tour-skip"
                         onClick={() => finish("skipped")}
                       >
-                        Pular
+                        {run.kind === "page" ? "Dispensar" : "Pular"}
                       </button>
                     )}
                     <span>

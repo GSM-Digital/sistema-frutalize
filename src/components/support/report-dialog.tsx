@@ -12,9 +12,19 @@ import { useRouter } from "next/navigation";
 import { sendReport } from "@/app/suporte/relatar/actions";
 import { ReportForm } from "@/app/suporte/relatar/report-form";
 
-const ReportDialogContext = createContext<
-  ((trigger: HTMLButtonElement) => void) | null
->(null);
+export type ReportErrorDraft = {
+  action?: string;
+  errorMessage: string;
+  errorCode?: string;
+  details?: Record<string, unknown>;
+};
+
+type OpenReport = (
+  trigger: HTMLButtonElement,
+  errorContext?: ReportErrorDraft,
+) => void;
+
+const ReportDialogContext = createContext<OpenReport | null>(null);
 
 export function ReportDialogProvider({
   children,
@@ -22,15 +32,18 @@ export function ReportDialogProvider({
   children: React.ReactNode;
 }) {
   const [sourcePath, setSourcePath] = useState<string | null>(null);
+  const [errorDraft, setErrorDraft] = useState<ReportErrorDraft | null>(null);
   const trigger = useRef<HTMLButtonElement | null>(null);
 
-  function openReport(button: HTMLButtonElement) {
+  function openReport(button: HTMLButtonElement, nextError?: ReportErrorDraft) {
     trigger.current = button;
+    setErrorDraft(nextError ?? null);
     setSourcePath(window.location.pathname);
   }
 
   function closeReport() {
     setSourcePath(null);
+    setErrorDraft(null);
     const previous = trigger.current;
     requestAnimationFrame(() => {
       if (
@@ -53,7 +66,11 @@ export function ReportDialogProvider({
     <ReportDialogContext.Provider value={openReport}>
       {children}
       {sourcePath !== null && (
-        <ReportDialog sourcePath={sourcePath} onClose={closeReport} />
+        <ReportDialog
+          sourcePath={sourcePath}
+          errorDraft={errorDraft}
+          onClose={closeReport}
+        />
       )}
     </ReportDialogContext.Provider>
   );
@@ -61,9 +78,11 @@ export function ReportDialogProvider({
 
 function ReportDialog({
   sourcePath,
+  errorDraft,
   onClose,
 }: {
   sourcePath: string;
+  errorDraft: ReportErrorDraft | null;
   onClose: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -94,7 +113,6 @@ function ReportDialog({
       onClick={(event) => {
         if (!state.success || event.target !== event.currentTarget) return;
 
-        // The native backdrop also targets the dialog, as does its padding.
         const dialog = event.currentTarget;
         const { top, right, bottom, left } = dialog.getBoundingClientRect();
         if (
@@ -132,6 +150,7 @@ function ReportDialog({
           </header>
           <ReportForm
             sourcePath={sourcePath}
+            errorDraft={errorDraft}
             action={action}
             pending={pending}
             error={state.error}
@@ -146,10 +165,12 @@ export function ReportTrigger({
   children,
   className,
   onOpen,
+  errorContext,
 }: {
   children: React.ReactNode;
   className?: string;
   onOpen?: () => void;
+  errorContext?: ReportErrorDraft;
 }) {
   const openReport = useContext(ReportDialogContext);
   return (
@@ -159,7 +180,7 @@ export function ReportTrigger({
       aria-label="Reportar problema"
       aria-haspopup="dialog"
       onClick={(event) => {
-        openReport?.(event.currentTarget);
+        openReport?.(event.currentTarget, errorContext);
         onOpen?.();
       }}
     >

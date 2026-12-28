@@ -2,6 +2,7 @@
 
 import { useOverlayFocus } from "@/components/use-overlay-focus";
 import { ReportTrigger } from "@/components/support/report-dialog";
+import { ErrorAlert } from "@/components/feedback/error-alert";
 import Link from "next/link";
 import Image from "next/image";
 import { useEffect, useRef, useState, useTransition } from "react";
@@ -307,7 +308,19 @@ export function ProductionTerminal({
           role="status"
           aria-live="polite"
         >
-          <p>{busy ? "Aguardando confirmação do servidor…" : message}</p>
+          {busy ? (
+            <p>Aguardando confirmação do servidor…</p>
+          ) : /não foi possível|recusada|não chegou|outra tela|confirmação pendente/i.test(
+              message,
+            ) ? (
+            <ErrorAlert
+              className=""
+              message={message}
+              action="operar o terminal de produção"
+            />
+          ) : (
+            <p>{message}</p>
+          )}
           {pending && !busy && (
             <button
               className="btn btn-primary mt-3"

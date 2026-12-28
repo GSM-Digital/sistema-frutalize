@@ -9,7 +9,8 @@ export async function GET(request: Request) {
   const client = await createClient();
   const result = code
     ? await client.auth.exchangeCodeForSession(code)
-    : tokenHash && (type === "invite" || type === "recovery")
+    : tokenHash &&
+        (type === "invite" || type === "recovery" || type === "magiclink")
       ? await client.auth.verifyOtp({ token_hash: tokenHash, type })
       : null;
   let destination =

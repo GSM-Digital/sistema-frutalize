@@ -21,10 +21,12 @@ export function inviteContinueTarget(session: InviteSession) {
     return { href: "/login", label: "Ir para o login" };
   if (session.onboardingPending)
     return { href: "/primeiro-acesso", label: "Continuar cadastro" };
-  if (session.role === "admin" || session.role === "collaborator")
+  if (
+    session.role === "admin" ||
+    session.role === "manager" ||
+    session.role === "collaborator"
+  )
     return { href: "/dashboard", label: "Ir para o painel" };
-  if (session.role === "manager")
-    return { href: "/terminal", label: "Ir para o painel" };
   return { href: "/portal", label: "Ir para o painel" };
 }
 

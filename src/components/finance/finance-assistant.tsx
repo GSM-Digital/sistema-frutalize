@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { askFinanceAssistant } from "@/app/dashboard/financeiro/assistant";
+import { ErrorAlert } from "@/components/feedback/error-alert";
 import type { FinanceFilters } from "@/lib/finance/statement";
 
 export function FinanceAssistant({
@@ -90,9 +91,11 @@ export function FinanceAssistant({
           </>
         )}
         {error && (
-          <p className="text-sm text-danger" role="alert">
-            {error}
-          </p>
+          <ErrorAlert
+            className="text-sm text-danger"
+            message={error}
+            action="consultar o assistente financeiro"
+          />
         )}
         {text && (
           <div className="finance-assistant-answer" role="status">

@@ -278,14 +278,6 @@ textarea {
     display: none;
   }
 }
-.nav-section-title {
-  margin: 0 0.75rem 0.55rem;
-  color: light-dark(#899384, var(--dark-muted));
-  font-size: 0.59rem;
-  letter-spacing: 0.15em;
-  font-weight: 650;
-  text-transform: uppercase;
-}
 .nav-section-items {
   display: grid;
   gap: 0.22rem;
@@ -348,14 +340,6 @@ textarea {
   margin-top: 0.2rem;
   padding-top: 0.75rem;
   border-top: 1px solid light-dark(#d5ddd2, var(--dark-line));
-}
-.mobile-nav-panel-group-label {
-  margin: 0 0 0.15rem;
-  color: var(--muted);
-  font-size: 0.7rem;
-  font-weight: 650;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
 }
 .mobile-nav-panel-group a {
   display: flex;
@@ -2902,7 +2886,6 @@ tbody tr:hover {
   .nav-section-items {
     display: contents;
   }
-  .nav-section-title,
   .main-nav .nav-item-planned {
     display: none;
   }
@@ -4742,7 +4725,6 @@ tbody tr:hover {
   .sidebar-collapsed .brand-mark {
     display: block;
   }
-  .sidebar-collapsed .nav-section-title,
   .sidebar-collapsed .nav-item-label,
   .sidebar-collapsed .nav-item small,
   .sidebar-collapsed .sidebar-menu-button {

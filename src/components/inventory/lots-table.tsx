@@ -39,12 +39,14 @@ export function LotsTable({
   today,
   search,
   filteredCount,
+  canWriteOff = true,
 }: {
   lots: InventoryLot[];
   sourceLots: InventoryLot[];
   today: string;
   search: SearchParams;
   filteredCount: number;
+  canWriteOff?: boolean;
 }) {
   const filters = parseLotColumnFilters(search);
   const router = useRouter();
@@ -132,15 +134,17 @@ export function LotsTable({
   return (
     <>
       <div className="lots-selection-bar">
-        <button
-          type="button"
-          className={`btn lots-selection-toggle ${selectionMode ? "btn-primary" : "btn-secondary"}`}
-          aria-pressed={selectionMode}
-          onClick={toggleSelectionMode}
-          disabled={busy || (!selectionMode && !selectable.length)}
-        >
-          Selecionar vários
-        </button>
+        {canWriteOff && (
+          <button
+            type="button"
+            className={`btn lots-selection-toggle ${selectionMode ? "btn-primary" : "btn-secondary"}`}
+            aria-pressed={selectionMode}
+            onClick={toggleSelectionMode}
+            disabled={busy || (!selectionMode && !selectable.length)}
+          >
+            Selecionar vários
+          </button>
+        )}
         {selectionMode && (
           <label className="lots-select-all">
             <input

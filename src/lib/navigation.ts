@@ -1,7 +1,10 @@
 import type { IconName } from "@/components/inventory/icon";
 
-/** Papéis que enxergam o dashboard. O layout já restringe o acesso a admin. */
+/** Papéis que enxergam o dashboard. O layout libera admin e colaborador. */
 export const dashboardNavRoles = ["admin"] as const;
+
+/** Áreas operacionais liberadas também para o colaborador. */
+export const collaboratorNavRoles = ["admin", "collaborator"] as const;
 
 export type DashboardNavLink = {
   href: string;
@@ -35,6 +38,7 @@ export const stockArea = {
   shortLabel: "Estoque",
   icon: "inventory",
   description: "Consulte lotes, saldos, validades e movimentações.",
+  roles: collaboratorNavRoles,
 } as const;
 
 export const productionBoardArea = {
@@ -43,6 +47,7 @@ export const productionBoardArea = {
   shortLabel: "Esteira",
   icon: "kanban",
   description: "Mova os lotes entre as etapas, do estoque ao congelamento.",
+  roles: collaboratorNavRoles,
 } as const;
 
 export const timeClockArea = {
@@ -52,6 +57,7 @@ export const timeClockArea = {
   icon: "clock",
   description:
     "Registre a entrada e a saída com localização e foto na Frutalize.",
+  roles: collaboratorNavRoles,
 } as const;
 
 const receivingArea = {
@@ -86,6 +92,7 @@ const assistantArea = {
   icon: "bot",
   description: "Pergunte à Liza sobre a Frutalize e organize seus lembretes.",
   home: false,
+  roles: collaboratorNavRoles,
 } as const;
 
 export const supportArea = {
@@ -179,6 +186,7 @@ export const dashboardSidebarGroups = [
         label: "Início",
         shortLabel: "Início",
         icon: "overview",
+        roles: collaboratorNavRoles,
       },
       assistantArea,
     ],
@@ -288,9 +296,9 @@ const mobileBar: MobileBarItem[] = [
   },
 ];
 
-/** Segue a liberação administrativa do layout do dashboard. */
+/** Segue a liberação do layout do dashboard para admin e colaborador. */
 export function mobileBarItems(role?: string | null): MobileBarItem[] {
-  if (role !== "admin") return [];
+  if (role !== "admin" && role !== "collaborator") return [];
   return mobileBar.map((item) => ({ ...item }));
 }
 

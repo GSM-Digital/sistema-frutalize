@@ -1,10 +1,19 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { isSupabaseConfigured, supabaseConfig } from "./config";
+import {
+  postLoginPath,
+  staffHomePath,
+  staffPathRedirect,
+} from "@/lib/access-control";
 import { safeReturnPath } from "@/lib/inventory/validation";
 
 export async function updateSession(request: NextRequest) {
-  let response = NextResponse.next({ request });
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set("x-frutalize-path", request.nextUrl.pathname);
+  let response = NextResponse.next({
+    request: { headers: requestHeaders },
+  });
   if (!isSupabaseConfigured()) {
     if (
       request.nextUrl.pathname === "/" ||
@@ -30,7 +39,9 @@ export async function updateSession(request: NextRequest) {
         cookiesToSet.forEach(({ name, value }) =>
           request.cookies.set(name, value),
         );
-        response = NextResponse.next({ request });
+        response = NextResponse.next({
+          request: { headers: requestHeaders },
+        });
         cookiesToSet.forEach(({ name, value, options }) => {
           response.cookies.set(name, value, options);
         });
@@ -74,7 +85,9 @@ export async function updateSession(request: NextRequest) {
         ? "/primeiro-acesso"
         : path === "/portal" && member?.active && member.role === "admin"
           ? "/dashboard"
-          : null;
+          : member?.active
+            ? staffPathRedirect(member.role, path)
+            : null;
     if (destination) {
       const redirect = NextResponse.redirect(new URL(destination, request.url));
       response.cookies
@@ -97,11 +110,9 @@ export async function updateSession(request: NextRequest) {
       member?.active && !member.onboarding_completed_at
         ? "/primeiro-acesso"
         : requested
-          ? safeReturnPath(requested)
+          ? postLoginPath(member?.role, safeReturnPath(requested))
           : member?.active
-            ? member.role === "admin"
-              ? "/dashboard"
-              : "/terminal"
+            ? staffHomePath(member.role)
             : "/portal";
     url.search = "";
     const redirect = NextResponse.redirect(url);

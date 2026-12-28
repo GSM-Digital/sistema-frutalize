@@ -675,6 +675,37 @@ textarea {
   gap: 1rem;
   margin-top: 1.25rem;
 }
+.invite-share {
+  display: grid;
+  gap: 0.75rem;
+}
+.invite-share label {
+  display: grid;
+  gap: 0.4rem;
+  font-weight: 600;
+}
+.invite-share input {
+  width: 100%;
+  min-height: 48px;
+  border: 1px solid var(--line);
+  border-radius: 0.65rem;
+  padding: 0.7rem 0.85rem;
+  color: var(--foreground);
+  background: var(--surface);
+}
+.invite-share-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+.invite-share-actions .btn {
+  min-height: 44px;
+}
+@media (max-width: 640px) {
+  .invite-share-actions .btn {
+    flex: 1 1 100%;
+  }
+}
 .account-password-form > .btn-danger {
   justify-self: start;
 }

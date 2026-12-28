@@ -30,9 +30,14 @@ export async function login(formData: FormData) {
   const { error } = await supabase.auth.signInWithPassword({ email, password });
 
   if (error) {
-    redirect(
-      `/login?${new URLSearchParams({ erro: "Não foi possível entrar. Confira suas credenciais e tente novamente.", retorno })}`,
-    );
+    const message =
+      error.message.toLowerCase().includes("invalid login") ||
+      error.code === "invalid_credentials"
+        ? "E-mail ou senha incorretos. Confira os dados e tente novamente."
+        : error.message.toLowerCase().includes("email not confirmed")
+          ? "Este e-mail ainda não foi confirmado. Abra o link enviado para o seu e-mail."
+          : "Não foi possível entrar agora. Verifique a conexão e tente novamente.";
+    redirect(`/login?${new URLSearchParams({ erro: message, retorno })}`);
   }
 
   const { data: user } = await supabase.auth.getUser();

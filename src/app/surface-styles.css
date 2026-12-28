@@ -644,6 +644,11 @@
     letter-spacing: 0.08em;
     text-transform: uppercase;
   }
+  .mobile-nav-panel .account-menu-content {
+    margin-top: 0.2rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid light-dark(#d5ddd2, var(--dark-line));
+  }
   .mobile-nav-panel .account-menu-info {
     padding-inline: 0.5rem;
   }

@@ -1,7 +1,7 @@
 import { FilterForm } from "@/components/filter-form";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { getAccess } from "@/lib/auth";
+import { getCatalogAccess } from "@/lib/auth";
 import {
   catalogPathForProduct,
   catalogs,
@@ -56,8 +56,13 @@ export default async function CatalogPage({
   if (tipo === "apresentacoes")
     redirect(`/dashboard/cadastros/embalagens${searchSuffix(search)}`);
   if (!isCatalogSlug(tipo)) notFound();
-  const access = await getAccess();
+  const access = await getCatalogAccess();
   if (access.status !== "ready") return null;
+  if (
+    access.member.role === "manager" &&
+    (tipo === "locais" || tipo === "categorias")
+  )
+    redirect("/dashboard");
   const config = catalogs[tipo];
   const { q, page, from, to, pattern } = listParams(search);
   const path = `/dashboard/cadastros/${tipo}`;

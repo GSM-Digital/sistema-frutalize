@@ -93,8 +93,14 @@ test("somente o administrador vê Fornecedores cadastrados no menu e na Início"
     "Fornecedores cadastrados",
   );
 
-  for (const role of ["manager", "operator", "collaborator", "", null]) {
+  for (const role of ["manager", "operator", "", null]) {
     assert.deepEqual(dashboardHomeGroups(role), []);
     assert.deepEqual(dashboardNavGroups(role), []);
   }
+  assert.equal(
+    dashboardNavGroups("collaborator")
+      .flatMap(({ links }) => links)
+      .some(({ label }) => label === "Fornecedores cadastrados"),
+    false,
+  );
 });

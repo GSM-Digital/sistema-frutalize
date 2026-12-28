@@ -57,7 +57,9 @@ function failed(error: unknown): FinanceActionState {
 async function requireFinanceAccess() {
   const access = await getAccess();
   if (access.status !== "ready")
-    throw new ValidationError("Acesso não autorizado.");
+    throw new ValidationError(
+      "Seu acesso não permite alterar o financeiro. Entre novamente como administrador.",
+    );
   return access;
 }
 

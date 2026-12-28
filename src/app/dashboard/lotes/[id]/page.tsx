@@ -6,6 +6,7 @@ import {
 } from "@/lib/inventory/stock-board";
 import { notFound } from "next/navigation";
 import { getAccess } from "@/lib/auth";
+import { ErrorAlert } from "@/components/feedback/error-alert";
 import { stockArea } from "@/lib/navigation";
 import { businessDate, isUuid, listParams } from "@/lib/inventory/validation";
 import { dateTime, quantity } from "@/lib/inventory/format";
@@ -239,9 +240,11 @@ export default async function LotPage({
         <div id="historico-do-quadro" className="scroll-mt-4">
           <Panel title="Histórico da esteira">
             {historyResult.error ? (
-              <p className="panel-inset muted text-sm">
-                Não foi possível consultar as mudanças de etapa.
-              </p>
+              <ErrorAlert
+                className="panel-inset muted text-sm"
+                message="Não foi possível consultar as mudanças de etapa deste lote. Atualize a página e tente novamente."
+                action="consultar histórico da esteira"
+              />
             ) : history?.length ? (
               <ol className="panel-inset grid gap-4">
                 {history?.map((event) => (

@@ -46,7 +46,11 @@ export async function moveProductionCard(
 ) {
   const access = await getAccess();
   if (access.status !== "ready")
-    return { error: "Acesso não autorizado.", stamp: null };
+    return {
+      error:
+        "Seu acesso não permite movimentar lotes na esteira. Entre novamente como administrador.",
+      stamp: null,
+    };
   if (
     !isUuid(input.requestId) ||
     !isUuid(input.cardId) ||

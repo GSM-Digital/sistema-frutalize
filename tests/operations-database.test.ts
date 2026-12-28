@@ -2270,7 +2270,7 @@ test("operations: migration replay, atomic business rules and authorization", as
   );
 
   await t.test(
-    "manager cannot promote admins or block managers, inactive staff loses access immediately",
+    "manager cannot manage staff, finance or block people, inactive staff loses access immediately",
     async () => {
       await user(manager);
       await assert.rejects(
@@ -2279,25 +2279,19 @@ test("operations: migration replay, atomic business rules and authorization", as
           display_name: "Admin invasor",
           role: "admin",
         }),
-        /Gestor só cadastra/,
+        /Acesso não autorizado/,
       );
       await assert.rejects(
         command("staff", "block", { user_id: admin }),
-        /só bloqueia/,
+        /Acesso não autorizado/,
       );
       await assert.rejects(
         command("finance", "account_create", { name: "Negado", kind: "cash" }),
         /Acesso não autorizado/,
       );
-      await assert.rejects(
-        command("staff", "save", {
-          user_id: outsider,
-          display_name: "Novo gestor",
-          role: "manager",
-          department: " Produção ",
-        }),
-        /Campo inválido: job_title/,
-      );
+      await assert.rejects(snapshot("staff"), /Acesso não autorizado/);
+      await assert.rejects(snapshot("finance"), /Acesso não autorizado/);
+      await user(admin);
       await command("staff", "save", {
         user_id: outsider,
         display_name: "Novo gestor",
@@ -2332,11 +2326,11 @@ test("operations: migration replay, atomic business rules and authorization", as
         ]),
         "Supervisão",
       );
-      await user(manager);
+      await user(admin);
       await command("staff", "block", { user_id: collaborator });
       await user(collaborator);
       await assert.rejects(snapshot("time"), /Acesso não autorizado/);
-      await user(manager);
+      await user(admin);
       await command("staff", "reactivate", { user_id: collaborator });
       await user(admin);
     },
@@ -2395,8 +2389,19 @@ test("operations: migration replay, atomic business rules and authorization", as
       );
       assert.equal(
         await scalar("select count(*)::int from support_reports"),
-        2,
+        1,
       );
+      await db.query(
+        "update support_reports set status='in_review', resolution_note='Analisando o print' where id=$1",
+        [id],
+      );
+      assert.equal(
+        await scalar("select count(*)::int from support_reports where id=$1", [
+          id,
+        ]),
+        0,
+      );
+      await user(admin);
       await db.query(
         "update support_reports set status='in_review', resolution_note='Analisando o print' where id=$1",
         [id],

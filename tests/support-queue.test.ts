@@ -84,9 +84,9 @@ test("a busca textual escapa aspas e cobre os campos do chamado", () => {
   );
 });
 
-test("somente administradores e gestores gerenciam a fila de suporte", () => {
+test("somente administradores gerenciam a fila de suporte", () => {
   assert.equal(canManageSupport("admin"), true);
-  assert.equal(canManageSupport("manager"), true);
+  assert.equal(canManageSupport("manager"), false);
   assert.equal(canManageSupport("collaborator"), false);
   assert.equal(canManageSupport(null), false);
 });
@@ -106,6 +106,7 @@ test("Suporte fica numa seção própria entre cadastros e equipe", () => {
   assert.deepEqual(
     dashboardHomeGroups("admin").map((group) => group.label),
     [
+      "Geral",
       "Operação",
       "Estoque e financeiro",
       "Cadastros de estoque",

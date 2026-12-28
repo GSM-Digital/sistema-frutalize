@@ -116,6 +116,7 @@ const paths = {
     "M8 21h8",
   ],
   filter: ["M4 5h16l-6.2 7.2V19l-3.6 2v-8.8z"],
+  clock: ["M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z", "M12 7v5l3 2"],
 } as const;
 export type IconName = keyof typeof paths;
 export function Icon({ name, size = 18 }: { name: IconName; size?: number }) {

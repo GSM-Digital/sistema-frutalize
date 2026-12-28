@@ -25,6 +25,7 @@ import {
   deliveryInput,
   enumField,
   isUuid,
+  nonNegativeIntegerField,
   operationalDateField,
   productInputsFromForm,
   receiptInput,
@@ -483,6 +484,24 @@ export async function completeProduction(
         quantity,
         net_weight_kg: decimalField(data, "net_weight_kg", 6, false, true),
         notes: textField(data, "notes", "Observações", 0, 1000),
+        discarded_packaging: nonNegativeIntegerField(
+          data,
+          "discarded_packaging",
+          "Embalagens descartadas (desperdício)",
+          999999999,
+        ),
+        bundle_packaging_quantity: nonNegativeIntegerField(
+          data,
+          "bundle_packaging_quantity",
+          "Pacotes com 10 unidades de 100g",
+          999999999,
+        ),
+        discarded_bundle_packaging: nonNegativeIntegerField(
+          data,
+          "discarded_bundle_packaging",
+          "Pacotes de 10 unidades descartados",
+          999999999,
+        ),
       },
     });
     if (error) return failure(error, data);

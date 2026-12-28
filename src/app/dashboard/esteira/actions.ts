@@ -11,6 +11,7 @@ import {
   dateField,
   decimalField,
   isUuid,
+  nonNegativeIntegerField,
   positiveIntegerField,
   textField,
   ValidationError,
@@ -116,6 +117,24 @@ export async function moveProductionCard(
         ),
         expires_on: dateField(form, "expires_on", true),
         notes: textField(form, "notes", "Observações", 0, 1000),
+        discarded_packaging: nonNegativeIntegerField(
+          form,
+          "discarded_packaging",
+          "Embalagens descartadas (desperdício)",
+          999999999,
+        ),
+        bundle_packaging_quantity: nonNegativeIntegerField(
+          form,
+          "bundle_packaging_quantity",
+          "Pacotes com 10 unidades de 100g",
+          999999999,
+        ),
+        discarded_bundle_packaging: nonNegativeIntegerField(
+          form,
+          "discarded_bundle_packaging",
+          "Pacotes de 10 unidades descartados",
+          999999999,
+        ),
       };
     } catch (error) {
       return {

@@ -103,6 +103,22 @@ export function positiveIntegerField(
     );
   return value;
 }
+export function nonNegativeIntegerField(
+  data: FormData,
+  key: string,
+  label: string,
+  max: number,
+) {
+  const raw = data.get(key);
+  if (raw === null || raw === "") return 0;
+  const value =
+    typeof raw === "string" && /^\d+$/.test(raw) ? Number(raw) : NaN;
+  if (!Number.isInteger(value) || value < 0 || value > max)
+    throw new ValidationError(
+      `${label}: informe um número inteiro maior ou igual a zero.`,
+    );
+  return value;
+}
 export function enumField<T extends string>(
   data: FormData,
   key: string,

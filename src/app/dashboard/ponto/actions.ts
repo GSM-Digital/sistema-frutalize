@@ -1,0 +1,141 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { getAccess, getProductionAccess } from "@/lib/auth";
+import { receiptPhotoMaxBytes } from "@/lib/inventory/receipt-photo";
+import { isUuid, ValidationError } from "@/lib/inventory/validation";
+import {
+  timeClockEntryTypes,
+  validateTimeClockRadius,
+} from "@/lib/time-clock/geo";
+
+async function requireClockStaff() {
+  const access = await getProductionAccess();
+  if (access.status !== "ready") throw new Error("Acesso não autorizado.");
+  return access;
+}
+
+export async function uploadTimeClockPhoto(data: FormData) {
+  const { supabase, user } = await requireClockStaff();
+  const requestId = data.get("request_id");
+  const file = data.get("photo");
+  if (
+    !isUuid(requestId) ||
+    !(file instanceof File) ||
+    file.type !== "image/jpeg" ||
+    file.size < 4 ||
+    file.size > receiptPhotoMaxBytes
+  )
+    return { error: "Selecione uma foto válida para enviar." };
+
+  const header = new Uint8Array(await file.slice(0, 3).arrayBuffer());
+  if (header[0] !== 255 || header[1] !== 216 || header[2] !== 255)
+    return { error: "O arquivo não pôde ser lido como foto." };
+
+  const photoId = crypto.randomUUID();
+  const path = `time-clock/${user.id}/${requestId.toLowerCase()}/${photoId}.jpg`;
+  const { error } = await supabase.storage
+    .from("frutalize-receipts")
+    .upload(path, file, {
+      contentType: "image/jpeg",
+      upsert: false,
+    });
+  if (error)
+    return { error: "Não foi possível enviar a foto. Tente novamente." };
+
+  return { photoId, photoUrl: path };
+}
+
+export async function recordTimeClock(input: {
+  requestId: string;
+  entryType: string;
+  latitude: number;
+  longitude: number;
+  accuracyMeters: number | null;
+  photoUrl: string;
+  notes?: string;
+}) {
+  const access = await requireClockStaff();
+  try {
+    if (!isUuid(input.requestId))
+      throw new ValidationError("Identificador da batida inválido.");
+    if (!timeClockEntryTypes.includes(input.entryType as never))
+      throw new ValidationError("Selecione o tipo da batida.");
+    if (!input.photoUrl)
+      throw new ValidationError("A foto é obrigatória para bater o ponto.");
+
+    const { data: settings, error: settingsError } = await access.supabase
+      .from("time_clock_settings")
+      .select("location_name, latitude, longitude, radius_meters")
+      .eq("id", true)
+      .maybeSingle();
+    if (settingsError || !settings)
+      throw new ValidationError(
+        "Não foi possível consultar a configuração do ponto.",
+      );
+
+    const radius = validateTimeClockRadius({
+      latitude: input.latitude,
+      longitude: input.longitude,
+      siteLatitude: settings.latitude,
+      siteLongitude: settings.longitude,
+      radiusMeters: settings.radius_meters,
+      locationName: settings.location_name,
+    });
+    if (!radius.ok) throw new ValidationError(radius.message);
+
+    const { error } = await access.supabase.rpc("record_time_clock_entry", {
+      p_data: {
+        entry_type: input.entryType,
+        latitude: input.latitude,
+        longitude: input.longitude,
+        accuracy_meters: input.accuracyMeters,
+        photo_url: input.photoUrl,
+        notes: input.notes ?? "",
+      },
+    });
+    if (error)
+      return {
+        error:
+          error.code === "P0001"
+            ? error.message
+            : "Não foi possível registrar o ponto. Tente novamente.",
+      };
+  } catch (error) {
+    return {
+      error:
+        error instanceof ValidationError
+          ? error.message
+          : "Não foi possível registrar o ponto. Tente novamente.",
+    };
+  }
+  revalidatePath("/dashboard/ponto");
+  return { success: "Ponto registrado." };
+}
+
+export async function saveTimeClockSettings(input: {
+  locationName: string;
+  latitude: number | null;
+  longitude: number | null;
+  radiusMeters: number;
+}) {
+  const access = await getAccess();
+  if (access.status !== "ready") return { error: "Acesso não autorizado." };
+  const { error } = await access.supabase.rpc("save_time_clock_settings", {
+    p_data: {
+      location_name: input.locationName,
+      latitude: input.latitude,
+      longitude: input.longitude,
+      radius_meters: input.radiusMeters,
+    },
+  });
+  if (error)
+    return {
+      error:
+        error.code === "P0001"
+          ? error.message
+          : "Não foi possível salvar a configuração do ponto.",
+    };
+  revalidatePath("/dashboard/ponto");
+  return { success: "Local de referência atualizado." };
+}

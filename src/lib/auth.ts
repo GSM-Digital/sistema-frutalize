@@ -30,6 +30,14 @@ export const getAccess = cache(async () => {
   return access;
 });
 
+export const getDashboardAccess = cache(async () => {
+  const access = await getProductionAccess();
+  if (access.status !== "ready") return access;
+  if (access.member.role !== "admin" && access.member.role !== "collaborator")
+    return { status: "forbidden" as const };
+  return access;
+});
+
 export async function requireProductionStaff() {
   const access = await getProductionAccess();
   if (access.status !== "ready") throw new Error("Acesso não autorizado.");
@@ -41,6 +49,15 @@ export async function requireStaff() {
   if (access.status !== "ready")
     throw new Error(
       "Seu acesso ao estoque ainda não foi liberado. Contate o administrador.",
+    );
+  return access;
+}
+
+export async function requireDashboardAccess() {
+  const access = await getDashboardAccess();
+  if (access.status !== "ready")
+    throw new Error(
+      "Seu acesso a esta área ainda não foi liberado. Contate o administrador.",
     );
   return access;
 }

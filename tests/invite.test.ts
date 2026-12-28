@@ -18,7 +18,8 @@ async function bootDatabase() {
       id uuid primary key,
       deleted_at timestamptz,
       confirmation_token text,
-      confirmation_sent_at timestamptz
+      confirmation_sent_at timestamptz,
+      recovery_token text
     );
     create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
     create function extensions.gen_salt(text,integer default 6) returns text language sql volatile as $$ select 'test'||md5(random()::text) $$;
@@ -54,6 +55,15 @@ async function bootDatabase() {
     await readFile(
       new URL(
         "../supabase/migrations/20261226200000_staff_invite_single_use.sql",
+        import.meta.url,
+      ),
+      "utf8",
+    ),
+  );
+  await db.exec(
+    await readFile(
+      new URL(
+        "../supabase/migrations/20261228210000_staff_invite_recovery_tokens.sql",
         import.meta.url,
       ),
       "utf8",
@@ -265,4 +275,58 @@ test("convite legado ainda não usado continua permitindo o cadastro", async (t)
     [userId],
   );
   assert.equal(await inspect(db, token), false);
+});
+
+test("gerar um novo link invalida o token anterior e aceita o de recuperação", async (t) => {
+  const db = await bootDatabase();
+  t.after(() => db.close());
+  const userId = randomUUID();
+  const firstToken = "f".repeat(64);
+  const nextToken = "1".repeat(64);
+  const recoveryToken = "2".repeat(64);
+
+  await db.query(
+    "insert into auth.users(id, confirmation_token) values ($1,$2)",
+    [userId, firstToken],
+  );
+  await db.query(
+    `insert into staff_members(user_id, display_name, role)
+     values ($1,'Pessoa Pendente','collaborator')`,
+    [userId],
+  );
+  await db.query("select public.register_staff_invite($1,$2)", [
+    userId,
+    firstToken,
+  ]);
+  assert.equal(await inspect(db, firstToken), true);
+
+  await db.query(
+    "update auth.users set confirmation_token = $2 where id = $1",
+    [userId, nextToken],
+  );
+  await db.query("select public.register_staff_invite($1,$2)", [
+    userId,
+    nextToken,
+  ]);
+  assert.equal(await inspect(db, firstToken), false);
+  assert.equal(await inspect(db, nextToken), true);
+
+  await db.query(
+    `update auth.users
+     set confirmation_token = '', recovery_token = $2
+     where id = $1`,
+    [userId, recoveryToken],
+  );
+  await db.query("select public.register_staff_invite($1,$2)", [
+    userId,
+    recoveryToken,
+  ]);
+  assert.equal(await inspect(db, nextToken), false);
+  assert.equal(await inspect(db, recoveryToken), true);
+
+  await db.query(
+    "update staff_members set onboarding_completed_at = now() where user_id = $1",
+    [userId],
+  );
+  assert.equal(await inspect(db, recoveryToken), false);
 });

@@ -7,19 +7,19 @@ import {
   saveTimeClockSettings,
   uploadTimeClockPhoto,
 } from "@/app/dashboard/ponto/actions";
-import { PhotoCapture } from "@/components/inventory/photo-capture";
+import { TimeClockLivePhoto } from "@/components/time-clock/live-photo";
 import { ErrorAlert } from "@/components/feedback/error-alert";
 import { preparePhoto } from "@/lib/inventory/prepare-photo";
 import { dateTime } from "@/lib/inventory/format";
 import {
   defaultTimeClockRadiusMeters,
   formatDistanceMeters,
-  nextTimeClockEntryType,
   timeClockEntryLabels,
   timeClockEntryTypes,
   validateTimeClockRadius,
   type TimeClockEntryType,
 } from "@/lib/time-clock/geo";
+import { timeClockSequenceState } from "@/lib/time-clock/sequence";
 
 export type TimeClockSettings = {
   location_name: string;
@@ -56,6 +56,7 @@ function readPosition() {
 export function TimeClockPanel({
   settings,
   todayEntries,
+  overnightContinuation = false,
   isAdmin,
   staffOptions,
   history,
@@ -63,14 +64,16 @@ export function TimeClockPanel({
 }: {
   settings: TimeClockSettings;
   todayEntries: TimeClockEntry[];
+  overnightContinuation?: boolean;
   isAdmin: boolean;
   staffOptions: { id: string; name: string }[];
   history: TimeClockEntry[];
   preview?: boolean;
 }) {
-  const suggested = nextTimeClockEntryType(
+  const sequence = timeClockSequenceState(
     todayEntries.map((entry) => entry.entry_type),
   );
+  const suggested = sequence.suggested;
   const [entryType, setEntryType] = useState<TimeClockEntryType>(
     suggested ?? "entrada",
   );
@@ -135,8 +138,18 @@ export function TimeClockPanel({
       showStatus("A prévia local não registra ponto.");
       return;
     }
+    if (sequence.closed) {
+      showError(
+        "As batidas de hoje já foram concluídas. Não é possível registrar outro ponto neste turno.",
+      );
+      return;
+    }
+    if (!sequence.available.includes(entryType)) {
+      showError("Selecione uma batida disponível para este momento.");
+      return;
+    }
     if (!photoFile) {
-      showError("A foto é obrigatória para bater o ponto.");
+      showError("A foto ao vivo é obrigatória para bater o ponto.");
       return;
     }
     setBusy(true);
@@ -243,6 +256,12 @@ export function TimeClockPanel({
           )}
           <div>
             <p className="muted text-sm">Batidas de hoje</p>
+            {overnightContinuation && (
+              <p className="muted mt-2 text-sm">
+                Turno iniciado ontem e ainda em aberto. As batidas abaixo
+                continuam até a saída.
+              </p>
+            )}
             {todayEntries.length ? (
               <ul className="mt-2 grid gap-2">
                 {todayEntries.map((entry) => (
@@ -264,46 +283,62 @@ export function TimeClockPanel({
               </p>
             )}
           </div>
-          <div className="field">
-            <label htmlFor="ponto-tipo">Próxima batida</label>
-            <select
-              id="ponto-tipo"
-              value={entryType}
-              disabled={busy}
-              onChange={(event) =>
-                setEntryType(event.target.value as TimeClockEntryType)
-              }
-            >
-              {timeClockEntryTypes.map((type) => (
-                <option key={type} value={type}>
-                  {timeClockEntryLabels[type]}
-                </option>
-              ))}
-            </select>
-            {suggested && <p>Sugestão: {timeClockEntryLabels[suggested]}.</p>}
-          </div>
-          <div className="grid gap-2">
-            <span className="field-label mb-0">Foto obrigatória *</span>
-            <PhotoCapture
-              disabled={busy}
-              onSelect={(files) => void selectPhoto(files)}
-            />
-            {previewUrl && (
-              <Image
-                src={previewUrl}
-                alt="Prévia da foto do ponto"
-                width={320}
-                height={240}
-                className="h-40 w-full max-w-sm rounded-md object-cover"
-                unoptimized
-              />
-            )}
-            <small className="text-muted">
-              {photoFile
-                ? "Confira a foto antes de registrar."
-                : "Tire a foto na hora da batida."}
-            </small>
-          </div>
+          {sequence.closed ? (
+            <p className="notice" role="status">
+              As batidas de hoje já foram concluídas. Não há outra opção de
+              ponto neste turno.
+            </p>
+          ) : (
+            <>
+              <div className="field">
+                <span className="field-label" id="ponto-tipo-label">
+                  Próxima batida
+                </span>
+                <div
+                  className="time-clock-punch-options"
+                  role="radiogroup"
+                  aria-labelledby="ponto-tipo-label"
+                >
+                  {sequence.available.map((type) => (
+                    <button
+                      key={type}
+                      type="button"
+                      role="radio"
+                      aria-checked={entryType === type}
+                      className={
+                        entryType === type
+                          ? "btn btn-primary"
+                          : "btn btn-secondary"
+                      }
+                      disabled={busy}
+                      onClick={() => setEntryType(type)}
+                    >
+                      {timeClockEntryLabels[type]}
+                      {suggested === type ? " · sugerida" : ""}
+                    </button>
+                  ))}
+                </div>
+                {suggested && (
+                  <p>Sugestão: {timeClockEntryLabels[suggested]}.</p>
+                )}
+              </div>
+              <div className="grid gap-2">
+                <span className="field-label mb-0">
+                  Foto ao vivo obrigatória *
+                </span>
+                <TimeClockLivePhoto
+                  disabled={busy}
+                  previewUrl={previewUrl}
+                  onCapture={(file) => void selectPhoto([file])}
+                  onClear={() => {
+                    if (previewUrl) URL.revokeObjectURL(previewUrl);
+                    setPreviewUrl("");
+                    setPhotoFile(null);
+                  }}
+                />
+              </div>
+            </>
+          )}
           {message &&
             (messageError ? (
               <ErrorAlert
@@ -316,14 +351,16 @@ export function TimeClockPanel({
                 {message}
               </p>
             ))}
-          <button
-            type="button"
-            className="btn btn-primary"
-            disabled={busy || !calibrated}
-            onClick={() => void punch()}
-          >
-            {busy ? "Registrando…" : "Registrar ponto"}
-          </button>
+          {!sequence.closed && (
+            <button
+              type="button"
+              className="btn btn-primary"
+              disabled={busy || !calibrated}
+              onClick={() => void punch()}
+            >
+              {busy ? "Registrando…" : "Registrar ponto"}
+            </button>
+          )}
         </div>
       </section>
 

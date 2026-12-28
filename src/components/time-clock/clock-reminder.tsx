@@ -32,6 +32,7 @@ export function ClockReminder({ userId }: { userId: string }) {
   const lastCheckedDate = useRef<string | null>(null);
   const requestId = useRef(0);
   const [open, setOpen] = useState(false);
+  const [nextPunchLabel, setNextPunchLabel] = useState("Entrada");
   if (open && isTimeClockPath(pathname)) setOpen(false);
   const dialogOpen = open && !isTimeClockPath(pathname);
 
@@ -74,6 +75,7 @@ export function ClockReminder({ userId }: { userId: string }) {
             status.date || today,
           ),
         });
+        if (status.nextPunchLabel) setNextPunchLabel(status.nextPunchLabel);
         setOpen(offer);
       } catch {
         if (currentRequest !== requestId.current) return;
@@ -140,8 +142,8 @@ export function ClockReminder({ userId }: { userId: string }) {
         </span>
         <h2 id="clock-reminder-title">Hora de bater o ponto</h2>
         <p id="clock-reminder-description">
-          Ainda não há registro de entrada hoje. Bata o ponto agora para
-          registrar sua chegada.
+          Ainda não há registro de entrada hoje. A próxima batida sugerida é{" "}
+          {nextPunchLabel}. Bata o ponto agora para registrar sua chegada.
         </p>
         <div className="clock-reminder-actions">
           <button

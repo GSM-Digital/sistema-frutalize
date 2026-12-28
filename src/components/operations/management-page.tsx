@@ -1,5 +1,8 @@
 import { StaffPresence } from "@/components/staff-presence";
-import { ReportTrigger } from "@/components/support/report-dialog";
+import {
+  ReportDialogProvider,
+  ReportTrigger,
+} from "@/components/support/report-dialog";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
@@ -46,40 +49,51 @@ export async function ManagementPage({
         ? ["staff", "time"]
         : ["time"];
   const authorized = allowed.includes(selectedModule);
-  const { data, error } = authorized
-    ? await access.supabase.rpc("operations_snapshot", {
-        p_module: selectedModule,
-      })
-    : { data: null, error: { code: "42501" } };
-  const snapshot = data as Snapshot | null;
-  if (
-    snapshot &&
+  const loadCommercial =
+    authorized &&
     selectedModule === "finance" &&
-    access.member.role === "admin"
-  ) {
-    const commercial = await access.supabase.rpc("operations_snapshot", {
-      p_module: "commercial",
-    });
-    if (!commercial.error && commercial.data)
-      snapshot.commercial = commercial.data as Snapshot[string];
+    access.member.role === "admin";
+  const loadCatalog = authorized && access.member.role === "admin";
+  const [snapshotResult, commercialResult, variantsResult, categoriesResult] =
+    await Promise.all([
+      authorized
+        ? access.supabase.rpc("operations_snapshot", {
+            p_module: selectedModule,
+          })
+        : Promise.resolve({ data: null, error: { code: "42501" } }),
+      loadCommercial
+        ? access.supabase.rpc("operations_snapshot", {
+            p_module: "commercial",
+          })
+        : Promise.resolve({ data: null, error: null }),
+      loadCatalog
+        ? access.supabase
+            .from("inventory_variants")
+            .select("id,name,product_name,sku,unit_weight_kg")
+            .eq("active", true)
+            .eq("product_active", true)
+            .eq("category_active", true)
+            .order("product_name")
+            .limit(1000)
+        : Promise.resolve({ data: null, error: null }),
+      loadCatalog
+        ? access.supabase
+            .from("categories")
+            .select("id,name")
+            .eq("active", true)
+            .order("name")
+            .limit(1000)
+        : Promise.resolve({ data: null, error: null }),
+    ]);
+  const { data, error } = snapshotResult;
+  const snapshot = data as Snapshot | null;
+  if (snapshot && loadCommercial) {
+    if (!commercialResult.error && commercialResult.data)
+      snapshot.commercial = commercialResult.data as Snapshot[string];
   }
   if (snapshot && access.member.role === "admin") {
-    const [variants, categories] = await Promise.all([
-      access.supabase
-        .from("inventory_variants")
-        .select("id,name,product_name,sku,unit_weight_kg")
-        .eq("active", true)
-        .eq("product_active", true)
-        .eq("category_active", true)
-        .order("product_name")
-        .limit(1000),
-      access.supabase
-        .from("categories")
-        .select("id,name")
-        .eq("active", true)
-        .order("name")
-        .limit(1000),
-    ]);
+    const variants = variantsResult;
+    const categories = categoriesResult;
     snapshot.variants =
       variants.data?.map((row) => ({
         ...row,
@@ -87,7 +101,7 @@ export async function ManagementPage({
       })) ?? [];
     snapshot.categories = categories.data ?? [];
   }
-  return (
+  const page = (
     <div
       className={
         surface === "standalone"
@@ -148,5 +162,10 @@ export async function ManagementPage({
         />
       )}
     </div>
+  );
+  return surface === "standalone" ? (
+    <ReportDialogProvider>{page}</ReportDialogProvider>
+  ) : (
+    page
   );
 }

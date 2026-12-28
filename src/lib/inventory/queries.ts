@@ -1,3 +1,4 @@
+import { cache } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type {
   CatalogOptions,
@@ -31,7 +32,7 @@ async function readAll<Row>(
     if (data.length < 500) return rows;
   }
 }
-export async function catalogOptions(
+export const catalogOptions = cache(async function catalogOptions(
   client: SupabaseClient<Database>,
 ): Promise<CatalogOptions> {
   const [categories, products, variants, suppliers, locations, productInputs] =
@@ -94,90 +95,122 @@ export async function catalogOptions(
     locations,
     productInputs: productInputs as ProductInput[],
   };
-}
+});
+
+export const catalogLabelOptions = cache(async function catalogLabelOptions(
+  client: SupabaseClient<Database>,
+): Promise<Pick<CatalogOptions, "categories" | "products">> {
+  const [categories, products] = await Promise.all([
+    readAll((from, to) =>
+      client
+        .from("categories")
+        .select("id, name")
+        .order("name")
+        .order("id")
+        .range(from, to),
+    ),
+    readAll((from, to) =>
+      client
+        .from("products")
+        .select("id, name")
+        .order("name")
+        .order("id")
+        .range(from, to),
+    ),
+  ]);
+  return {
+    categories: categories as CatalogOptions["categories"],
+    products: products as CatalogOptions["products"],
+  };
+});
 
 export async function stockBoardOptions(client: SupabaseClient<Database>) {
-  const [variants, freezers, categories, recipes, lots, inputVariants] =
-    await Promise.all([
-      readAll((from, to) =>
-        client
-          .from("inventory_variants")
-          .select("id, name, product_id, product_name, unit_weight_kg")
-          .eq("is_default", false)
-          .eq("has_variants", true)
-          .ilike("category_name", finishedPulpCategory)
-          .eq("active", true)
-          .eq("product_active", true)
-          .eq("category_active", true)
-          .order("product_name")
-          .order("name")
-          .order("id")
-          .range(from, to),
-      ),
-      readAll((from, to) =>
-        client
-          .from("storage_locations")
-          .select("id, name")
-          .eq("active", true)
-          .ilike("name", "freezer %")
-          .order("name")
-          .order("id")
-          .range(from, to),
-      ),
-      readAll((from, to) =>
-        client
-          .from("categories")
-          .select("id")
-          .ilike("name", finishedPulpCategory)
-          .eq("active", true)
-          .order("id")
-          .range(from, to),
-      ),
-      readAll((from, to) =>
-        client
-          .from("product_inputs")
-          .select("product_id, variant_id, input_variant_id, quantity_per_unit")
-          .eq("active", true)
-          .order("id")
-          .range(from, to),
-      ),
-      readAll((from, to) =>
-        client
-          .from("available_inventory_lots")
-          .select("variant_id, quantity, unit, expires_on")
-          .gt("quantity", 0)
-          .order("id")
-          .range(from, to),
-      ),
-      readAll((from, to) =>
-        client
-          .from("inventory_variants")
-          .select("id, name, product_id, product_name, is_default")
-          .eq("active", true)
-          .order("id")
-          .range(from, to),
-      ),
-    ]);
+  const [
+    variants,
+    freezers,
+    categories,
+    recipes,
+    lots,
+    inputVariants,
+    products,
+  ] = await Promise.all([
+    readAll((from, to) =>
+      client
+        .from("inventory_variants")
+        .select("id, name, product_id, product_name, unit_weight_kg")
+        .eq("is_default", false)
+        .eq("has_variants", true)
+        .ilike("category_name", finishedPulpCategory)
+        .eq("active", true)
+        .eq("product_active", true)
+        .eq("category_active", true)
+        .order("product_name")
+        .order("name")
+        .order("id")
+        .range(from, to),
+    ),
+    readAll((from, to) =>
+      client
+        .from("storage_locations")
+        .select("id, name")
+        .eq("active", true)
+        .ilike("name", "freezer %")
+        .order("name")
+        .order("id")
+        .range(from, to),
+    ),
+    readAll((from, to) =>
+      client
+        .from("categories")
+        .select("id")
+        .ilike("name", finishedPulpCategory)
+        .eq("active", true)
+        .order("id")
+        .range(from, to),
+    ),
+    readAll((from, to) =>
+      client
+        .from("product_inputs")
+        .select("product_id, variant_id, input_variant_id, quantity_per_unit")
+        .eq("active", true)
+        .order("id")
+        .range(from, to),
+    ),
+    readAll((from, to) =>
+      client
+        .from("available_inventory_lots")
+        .select("variant_id, quantity, unit, expires_on")
+        .gt("quantity", 0)
+        .order("id")
+        .range(from, to),
+    ),
+    readAll((from, to) =>
+      client
+        .from("inventory_variants")
+        .select("id, name, product_id, product_name, is_default")
+        .eq("active", true)
+        .order("id")
+        .range(from, to),
+    ),
+    readAll((from, to) =>
+      client
+        .from("products")
+        .select(
+          "id, name, category_id, has_variants, frozen_shelf_life_days, frozen_shelf_life_months",
+        )
+        .eq("active", true)
+        .order("name")
+        .order("id")
+        .range(from, to),
+    ),
+  ]);
   const availableProductIds = new Set(
     variants.map((variant) => variant.product_id),
   );
-  const pulpProducts = categories.length
-    ? await readAll((from, to) =>
-        client
-          .from("products")
-          .select(
-            "id, name, has_variants, frozen_shelf_life_days, frozen_shelf_life_months",
-          )
-          .in(
-            "category_id",
-            categories.map(({ id }) => id),
-          )
-          .eq("active", true)
-          .order("name")
-          .order("id")
-          .range(from, to),
-      )
-    : [];
+  const pulpCategoryIds = new Set(categories.map(({ id }) => id));
+  const pulpProducts = products.filter((product) =>
+    pulpCategoryIds.has(product.category_id),
+  );
   const productsById = new Map(
     pulpProducts.map((product) => [product.id, product]),
   );

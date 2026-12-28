@@ -1,4 +1,5 @@
 import { StaffPresence } from "@/components/staff-presence";
+import { ReportDialogProvider } from "@/components/support/report-dialog";
 
 export default function TerminalLayout({
   children,
@@ -6,9 +7,11 @@ export default function TerminalLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div data-terminal-page>
-      <StaffPresence />
-      {children}
-    </div>
+    <ReportDialogProvider>
+      <div data-terminal-page>
+        <StaffPresence />
+        {children}
+      </div>
+    </ReportDialogProvider>
   );
 }

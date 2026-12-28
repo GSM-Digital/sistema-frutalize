@@ -114,6 +114,25 @@ async function loadFinanceLotContext(
     for (const id of orderLots) lotIds.add(id);
   }
 
+  const receiptLotsPromise = receiptIdsWithoutLot.length
+    ? access.supabase
+        .from("inventory_lots")
+        .select(
+          "id,product_name,category_name,supplier_name,reference,sealer_lot_code,receipt_id",
+        )
+        .in("receipt_id", receiptIdsWithoutLot)
+    : Promise.resolve({
+        data: [] as Array<{
+          id: string;
+          product_name: string;
+          category_name: string;
+          supplier_name: string;
+          reference: string;
+          sealer_lot_code: string | null;
+          receipt_id: string | null;
+        }>,
+      });
+
   if (titleIds.length || dispatchLineIds.length) {
     const lineQueries = [];
     if (titleIds.length) {
@@ -132,7 +151,10 @@ async function loadFinanceLotContext(
           .in("id", dispatchLineIds),
       );
     }
-    const lineResults = await Promise.all(lineQueries);
+    const [lineResults, receiptLotsResult] = await Promise.all([
+      Promise.all(lineQueries),
+      receiptLotsPromise,
+    ]);
     const lines = lineResults.flatMap((result) =>
       result.error ? [] : (result.data ?? []),
     );
@@ -170,15 +192,17 @@ async function loadFinanceLotContext(
         }
       }
     }
-  }
-
-  if (receiptIdsWithoutLot.length) {
-    const { data } = await access.supabase
-      .from("inventory_lots")
-      .select(
-        "id,product_name,category_name,supplier_name,reference,sealer_lot_code,receipt_id",
-      )
-      .in("receipt_id", receiptIdsWithoutLot);
+    for (const lot of receiptLotsResult.data ?? []) {
+      lotIds.add(lot.id);
+      for (const row of titles) {
+        if (asText(row.lot_id) || asText(row.receipt_id) !== lot.receipt_id)
+          continue;
+        const titleId = asText(row.id);
+        lotLinks[titleId] = uniqueIds([...(lotLinks[titleId] ?? []), lot.id]);
+      }
+    }
+  } else if (receiptIdsWithoutLot.length) {
+    const { data } = await receiptLotsPromise;
     for (const lot of data ?? []) {
       lotIds.add(lot.id);
       for (const row of titles) {
@@ -221,33 +245,7 @@ function mapCostSettings(
   };
 }
 
-export async function loadFinanceBoardData(access: ReadyAccess) {
-  const [financeResult, commercialResult] = await Promise.all([
-    access.supabase.rpc("operations_snapshot", { p_module: "finance" }),
-    access.supabase.rpc("operations_snapshot", { p_module: "commercial" }),
-  ]);
-  if (financeResult.error || !financeResult.data)
-    return {
-      finance: null,
-      commercial: null,
-      lots: [] as FinanceLotInfo[],
-      lotLinks: {} as FinanceLotLinks,
-      pricing: [] as PulpPricingRow[],
-      costSettings: { ...emptyCostSettings },
-      suggestedPackVolume: 0,
-      aiConfigured: financeAiConfigured(),
-    };
-
-  const finance = financeResult.data as FinanceSnapshot;
-  const commercial = commercialResult.error
-    ? null
-    : ((commercialResult.data as FinanceSnapshot | null) ?? null);
-  const { lots, lotLinks } = await loadFinanceLotContext(
-    access,
-    finance,
-    commercial,
-  );
-
+export async function loadFinancePricing(access: ReadyAccess) {
   const today = businessDate();
   const [
     { data: variants },
@@ -346,14 +344,45 @@ export async function loadFinanceBoardData(access: ReadyAccess) {
     };
   });
 
+  return { pricing, costSettings, suggestedPackVolume };
+}
+
+export async function loadFinanceBoardData(access: ReadyAccess) {
+  const [financeResult, commercialResult, pricingData] = await Promise.all([
+    access.supabase.rpc("operations_snapshot", { p_module: "finance" }),
+    access.supabase.rpc("operations_snapshot", { p_module: "commercial" }),
+    loadFinancePricing(access),
+  ]);
+  if (financeResult.error || !financeResult.data)
+    return {
+      finance: null,
+      commercial: null,
+      lots: [] as FinanceLotInfo[],
+      lotLinks: {} as FinanceLotLinks,
+      pricing: [] as PulpPricingRow[],
+      costSettings: { ...emptyCostSettings },
+      suggestedPackVolume: 0,
+      aiConfigured: financeAiConfigured(),
+    };
+
+  const finance = financeResult.data as FinanceSnapshot;
+  const commercial = commercialResult.error
+    ? null
+    : ((commercialResult.data as FinanceSnapshot | null) ?? null);
+  const { lots, lotLinks } = await loadFinanceLotContext(
+    access,
+    finance,
+    commercial,
+  );
+
   return {
     finance,
     commercial,
     lots,
     lotLinks,
-    pricing,
-    costSettings,
-    suggestedPackVolume,
+    pricing: pricingData.pricing,
+    costSettings: pricingData.costSettings,
+    suggestedPackVolume: pricingData.suggestedPackVolume,
     aiConfigured: financeAiConfigured(),
   };
 }

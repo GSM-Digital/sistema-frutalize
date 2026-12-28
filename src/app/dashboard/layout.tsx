@@ -6,6 +6,7 @@ import { DashboardShell } from "@/components/inventory/dashboard-shell";
 import { Navigation } from "@/components/inventory/navigation";
 import { SidebarControls } from "@/components/inventory/sidebar-controls";
 import { StaffPresence } from "@/components/staff-presence";
+import { ReportDialogProvider } from "@/components/support/report-dialog";
 import { logout } from "./actions";
 
 export const instant = false;
@@ -39,55 +40,57 @@ export default async function DashboardLayout({
       </main>
     );
   return (
-    <DashboardShell>
-      <StaffPresence />
-      <a href="#conteudo" className="skip-link">
-        Ir para o conteúdo
-      </a>
-      <aside className="sidebar">
-        <Link
-          href="/dashboard"
-          className="brand"
-          aria-label="Frutalize, ir ao início"
-        >
-          <Image
-            className="brand-logo"
-            src="/frutalize-logo.svg"
-            alt="Frutalize, polpas de frutas"
-            width={190}
-            height={77}
-            priority
-            unoptimized
+    <ReportDialogProvider>
+      <DashboardShell>
+        <StaffPresence />
+        <a href="#conteudo" className="skip-link">
+          Ir para o conteúdo
+        </a>
+        <aside className="sidebar">
+          <Link
+            href="/dashboard"
+            className="brand"
+            aria-label="Frutalize, ir ao início"
+          >
+            <Image
+              className="brand-logo"
+              src="/frutalize-logo.svg"
+              alt="Frutalize, polpas de frutas"
+              width={190}
+              height={77}
+              priority
+              unoptimized
+            />
+            <Image
+              className="brand-mark"
+              src="/icon.svg"
+              alt=""
+              width={42}
+              height={42}
+              unoptimized
+            />
+          </Link>
+          <Navigation
+            account={{
+              name: access.member.display_name,
+              email: access.user.email ?? "",
+              role: access.member.role,
+            }}
           />
-          <Image
-            className="brand-mark"
-            src="/icon.svg"
-            alt=""
-            width={42}
-            height={42}
-            unoptimized
+          <SidebarControls
+            account={{
+              name: access.member.display_name,
+              email: access.user.email ?? "",
+              role: access.member.role,
+            }}
           />
-        </Link>
-        <Navigation
-          account={{
-            name: access.member.display_name,
-            email: access.user.email ?? "",
-            role: access.member.role,
-          }}
-        />
-        <SidebarControls
-          account={{
-            name: access.member.display_name,
-            email: access.user.email ?? "",
-            role: access.member.role,
-          }}
-        />
-      </aside>
-      <div className="app-body">
-        <main id="conteudo" className="app-content layout-stack">
-          {children}
-        </main>
-      </div>
-    </DashboardShell>
+        </aside>
+        <div className="app-body">
+          <main id="conteudo" className="app-content layout-stack">
+            {children}
+          </main>
+        </div>
+      </DashboardShell>
+    </ReportDialogProvider>
   );
 }

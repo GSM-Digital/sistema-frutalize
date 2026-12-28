@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -15,9 +16,18 @@ import {
   type PaymentMethodOption,
 } from "@/lib/finance/accounts";
 import { FilterForm } from "@/components/filter-form";
-import { FinanceAssistant } from "@/components/finance/finance-assistant";
 import { FinanceChart } from "@/components/finance/finance-chart";
-import { FinancePricing } from "@/components/finance/finance-pricing";
+
+const FinanceAssistant = dynamic(() =>
+  import("@/components/finance/finance-assistant").then(
+    (mod) => mod.FinanceAssistant,
+  ),
+);
+const FinancePricing = dynamic(() =>
+  import("@/components/finance/finance-pricing").then(
+    (mod) => mod.FinancePricing,
+  ),
+);
 import {
   emptyCostSettings,
   expenseCategories,
@@ -28,6 +38,10 @@ import {
 import { Icon } from "@/components/inventory/icon";
 import { EmptyState, Pagination, Panel } from "@/components/inventory/ui";
 import { MaskedInput } from "@/components/masked-input";
+import {
+  replaceClientQuery,
+  searchParamsFromLocation,
+} from "@/lib/client-query";
 import { money } from "@/lib/inventory/format";
 import type { SearchParams } from "@/lib/inventory/types";
 import { listParams } from "@/lib/inventory/validation";
@@ -42,6 +56,7 @@ import {
   financeJson,
   financeStatusLabel,
   formatFinanceDate,
+  parseFinanceFilters,
   snapshotRows,
   type FinanceEntry,
   type FinanceFilters,
@@ -224,7 +239,7 @@ export function FinanceBoard({
   suggestedPackVolume = 0,
   aiConfigured = false,
   today,
-  filters,
+  filters: initialFilters,
   search,
   documentBasePath,
   path = "/dashboard/financeiro",
@@ -246,7 +261,15 @@ export function FinanceBoard({
   lotBasePath?: string;
 }) {
   const router = useRouter();
-  const { page } = listParams(search);
+  const [filters, setFilters] = useState(initialFilters);
+  const [page, setPage] = useState(() => listParams(search).page);
+  const filtersKey = `${financeFilterQuery(initialFilters)}:${listParams(search).page}`;
+  const [appliedFiltersKey, setAppliedFiltersKey] = useState(filtersKey);
+  if (filtersKey !== appliedFiltersKey) {
+    setAppliedFiltersKey(filtersKey);
+    setFilters(initialFilters);
+    setPage(listParams(search).page);
+  }
   const entries = useMemo(
     () => buildFinanceEntries({ finance, commercial, lots, lotLinks, today }),
     [finance, commercial, lots, lotLinks, today],
@@ -318,6 +341,24 @@ export function FinanceBoard({
   const scrollStatementOnMobile = useRef(false);
   const filtersActive = financeFiltersActive(filters);
   const periodLabel = financePeriodLabel(filters);
+
+  useEffect(() => {
+    function syncFromHistory() {
+      const nextSearch = searchParamsFromLocation();
+      setFilters(parseFinanceFilters(nextSearch, today));
+      setPage(listParams(nextSearch).page);
+    }
+    window.addEventListener("popstate", syncFromHistory);
+    return () => window.removeEventListener("popstate", syncFromHistory);
+  }, [today]);
+
+  function applyFilters(next: FinanceFilters, nextPage = 1) {
+    setFilters(next);
+    setPage(nextPage);
+    const query = new URLSearchParams(financeFilterQuery(next));
+    if (nextPage > 1) query.set("pagina", String(nextPage));
+    replaceClientQuery(path, query.toString());
+  }
 
   function scrollStatementIntoView() {
     statementRef.current?.scrollIntoView({
@@ -420,7 +461,11 @@ export function FinanceBoard({
           className={`finance-indicator finance-indicator-saldo${filters.kind === "todos" ? " is-active" : ""}`}
           href={kindHref("todos")}
           scroll={false}
-          onClick={() => requestStatementScroll("todos")}
+          onClick={(event) => {
+            event.preventDefault();
+            applyFilters({ ...filters, kind: "todos" });
+            requestStatementScroll("todos");
+          }}
         >
           <span>Saldo em caixa</span>
           <strong>{money(indicators.cashBalance)}</strong>
@@ -429,7 +474,11 @@ export function FinanceBoard({
           className={`finance-indicator finance-indicator-receitas${filters.kind === "entradas" ? " is-active" : ""}`}
           href={kindHref("entradas")}
           scroll={false}
-          onClick={() => requestStatementScroll("entradas")}
+          onClick={(event) => {
+            event.preventDefault();
+            applyFilters({ ...filters, kind: "entradas" });
+            requestStatementScroll("entradas");
+          }}
         >
           <span>Entradas / Vendas</span>
           <strong>{money(indicators.inflows)}</strong>
@@ -438,7 +487,11 @@ export function FinanceBoard({
           className={`finance-indicator finance-indicator-despesas${filters.kind === "saidas" ? " is-active" : ""}`}
           href={kindHref("saidas")}
           scroll={false}
-          onClick={() => requestStatementScroll("saidas")}
+          onClick={(event) => {
+            event.preventDefault();
+            applyFilters({ ...filters, kind: "saidas" });
+            requestStatementScroll("saidas");
+          }}
         >
           <span>Saídas / Custos</span>
           <strong>{money(indicators.outflows)}</strong>
@@ -447,11 +500,16 @@ export function FinanceBoard({
           className={`finance-indicator finance-indicator-aberto${indicators.payableOverdueCount ? " is-overdue" : ""}${filters.kind === "pagar" ? " is-active" : ""}`}
           href={kindHref(indicators.payableOverdueCount ? "vencidas" : "pagar")}
           scroll={false}
-          onClick={() =>
+          onClick={(event) => {
+            event.preventDefault();
+            applyFilters({
+              ...filters,
+              kind: indicators.payableOverdueCount ? "vencidas" : "pagar",
+            });
             requestStatementScroll(
               indicators.payableOverdueCount ? "vencidas" : "pagar",
-            )
-          }
+            );
+          }}
         >
           <span>Contas a pagar</span>
           <strong>{money(indicators.payableOpen)}</strong>
@@ -550,6 +608,13 @@ export function FinanceBoard({
                     key={item.preset}
                     href={periodHref(item.preset)}
                     className={`btn ${filters.period.preset === item.preset ? "btn-primary" : "btn-secondary"}`}
+                    onClick={(event) => {
+                      event.preventDefault();
+                      applyFilters({
+                        ...filters,
+                        period: { preset: item.preset, from: "", to: "" },
+                      });
+                    }}
                   >
                     {item.label}
                   </Link>
@@ -575,6 +640,12 @@ export function FinanceBoard({
                         : filters.period.preset,
                 }}
                 page={currentPage}
+                onQueryChange={(query) => {
+                  const nextSearch = searchParamsFromLocation(
+                    query ? `?${query}` : "",
+                  );
+                  applyFilters(parseFinanceFilters(nextSearch, today));
+                }}
               >
                 <div className="filter-search">
                   <label htmlFor="finance-search" className="sr-only">
@@ -643,7 +714,14 @@ export function FinanceBoard({
                   }
                 />
                 {filtersActive && (
-                  <Link className="filter-clear text-link text-sm" href={path}>
+                  <Link
+                    className="filter-clear text-link text-sm"
+                    href={path}
+                    onClick={(event) => {
+                      event.preventDefault();
+                      applyFilters(parseFinanceFilters({}, today));
+                    }}
+                  >
                     Limpar
                   </Link>
                 )}
@@ -909,6 +987,7 @@ export function FinanceBoard({
               page={currentPage}
               path={path}
               params={search}
+              onPageChange={(next) => applyFilters(filters, next)}
             />
           )}
         </Panel>

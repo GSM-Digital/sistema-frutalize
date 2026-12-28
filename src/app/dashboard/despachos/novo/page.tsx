@@ -5,7 +5,7 @@ import {
   paymentCatalogOptions,
 } from "@/lib/inventory/queries";
 import { businessDate } from "@/lib/inventory/validation";
-import { loadFinanceBoardData } from "@/lib/finance/load";
+import { loadFinancePricing } from "@/lib/finance/load";
 import { DispatchForm } from "@/components/inventory/dispatch-form";
 import { DataNotice, PageHeading } from "@/components/inventory/ui";
 import type { DispatchStockOption } from "@/lib/inventory/dispatch";
@@ -16,11 +16,11 @@ export default async function NewDispatchPage() {
   const access = await getAccess();
   if (access.status !== "ready") return null;
   const today = businessDate();
-  const [stock, customers, finance, pricesResult, payments] = await Promise.all(
-    [
+  const [stock, customers, pricingData, pricesResult, payments] =
+    await Promise.all([
       dispatchStockOptions(access.supabase, today).catch(() => null),
       dispatchCustomerOptions(access.supabase).catch(() => null),
-      loadFinanceBoardData(access),
+      loadFinancePricing(access),
       access.supabase
         .from("finance_product_prices")
         .select("variant_id,sale_price")
@@ -29,12 +29,11 @@ export default async function NewDispatchPage() {
         accounts: [],
         methods: [],
       })),
-    ],
-  );
+    ]);
   if (!stock || !customers) return <DataNotice />;
 
   const pricingByVariant = new Map(
-    finance.pricing.map((row) => [row.variantId, row]),
+    pricingData.pricing.map((row) => [row.variantId, row]),
   );
   const savedPriceByVariant = new Map(
     (pricesResult.data ?? []).flatMap((row) =>

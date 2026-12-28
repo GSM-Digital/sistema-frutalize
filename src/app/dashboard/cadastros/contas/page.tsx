@@ -31,12 +31,14 @@ export default async function AccountsCatalogPage({
   const access = await getAccess();
   if (access.status !== "ready") return null;
 
-  const optionsResult = await catalogOptions(access.supabase)
-    .then((data) => ({ data, error: null }))
-    .catch(() => ({ data: null, error: true }));
-  const paymentsResult = await paymentCatalogOptions(access.supabase)
-    .then((data) => ({ data, error: null }))
-    .catch(() => ({ data: null, error: true }));
+  const [optionsResult, paymentsResult] = await Promise.all([
+    catalogOptions(access.supabase)
+      .then((data) => ({ data, error: null }))
+      .catch(() => ({ data: null, error: true })),
+    paymentCatalogOptions(access.supabase)
+      .then((data) => ({ data, error: null }))
+      .catch(() => ({ data: null, error: true })),
+  ]);
   if (
     optionsResult.error ||
     !optionsResult.data ||
@@ -58,12 +60,14 @@ export default async function AccountsCatalogPage({
       .toLocaleLowerCase("pt-BR")
       .includes(query);
   });
+  const accountNameById = new Map(
+    paymentsResult.data.accounts.map((account) => [account.id, account.name]),
+  );
   const methods = paymentsResult.data.methods.filter((method) => {
     if (!query) return true;
-    const accountName =
-      paymentsResult.data.accounts.find(
-        (account) => account.id === method.default_account_id,
-      )?.name ?? "";
+    const accountName = method.default_account_id
+      ? (accountNameById.get(method.default_account_id) ?? "")
+      : "";
     return [method.name, method.kind, accountName, method.notes]
       .join(" ")
       .toLocaleLowerCase("pt-BR")

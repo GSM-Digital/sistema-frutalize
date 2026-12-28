@@ -1,6 +1,7 @@
 import { getAccess } from "@/lib/auth";
 import Link from "next/link";
 import { EditForm } from "@/components/edit-form";
+import { ErrorAlert } from "@/components/feedback/error-alert";
 import { MaskedInput } from "@/components/masked-input";
 import { displayPhone, formatPhone } from "@/lib/formatters";
 import { passwordHelp } from "@/lib/password";
@@ -78,9 +79,11 @@ export default async function AccountPage({
             <summary className="btn btn-secondary">Editar</summary>
             <div className="account-edit-content">
               {erro && (
-                <p role="alert" className="account-error">
-                  {erro.slice(0, 200)}
-                </p>
+                <ErrorAlert
+                  className="account-error"
+                  message={erro.slice(0, 200)}
+                  action="atualizar dados da conta"
+                />
               )}
               {(perfil || telefone) && (
                 <p role="status" className="account-success">
@@ -199,9 +202,11 @@ export default async function AccountPage({
                 </p>
               )}
               {erro && (
-                <p role="alert" className="account-error">
-                  {erro.slice(0, 200)}
-                </p>
+                <ErrorAlert
+                  className="account-error"
+                  message={erro.slice(0, 200)}
+                  action="trocar a senha"
+                />
               )}
               <EditForm
                 initialValues={{ password: "" }}

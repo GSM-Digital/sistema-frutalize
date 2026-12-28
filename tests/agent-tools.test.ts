@@ -195,6 +195,20 @@ test("the agent knows the authenticated user and forbids PIN and invented number
   assert.match(prompt, /Modo livre/);
   assert.match(prompt, /criar_lancamento_financeiro direto/);
   assert.match(prompt, /peça confirmação antes de gravar/);
+  const managerPrompt = buildSystemPrompt({
+    name: agentName({}),
+    userName: "Usuário",
+    role: "manager",
+    requireConfirmation: false,
+    writeEnabled: true,
+    privateBrainAvailable: false,
+    today: "hoje",
+  });
+  assert.match(
+    managerPrompt,
+    /Financeiro, as contas e os pagamentos não estão disponíveis/,
+  );
+  assert.doesNotMatch(managerPrompt, /criar_lancamento_financeiro direto/);
   for (const id of agentSkillIds) assert.ok(readSkill(id).passos.length > 0);
   assert.match(prompt, /ler_skill/);
   assert.match(prompt, /receber-mercadoria/);
@@ -218,6 +232,14 @@ test("admin can use operational tools while other roles stay restricted", () => 
   assert.ok(!admin.includes("preparar_fruta"));
   assert.ok(collaborator.includes("ler_skill"));
   assert.ok(!collaborator.includes("consultar_cerebro"));
+  const manager = allowedToolNames("manager", { writeEnabled: true });
+  assert.ok(manager.includes("receber_mercadoria"));
+  assert.ok(manager.includes("salvar_catalogo"));
+  assert.ok(manager.includes("buscar_fornecedores_e_catalogo"));
+  assert.ok(!manager.includes("criar_lancamento_financeiro"));
+  assert.ok(!manager.includes("listar_lancamentos_financeiros"));
+  assert.ok(!manager.includes("consultar_modulo"));
+  assert.ok(!manager.includes("consultar_cerebro"));
   const readOnly = allowedToolNames("admin", { writeEnabled: false });
   assert.ok(!readOnly.includes("receber_mercadoria"));
   assert.ok(readOnly.includes("consultar_saldos_estoque"));

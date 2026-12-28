@@ -41,11 +41,7 @@ export async function ManagementPage({
       </main>
     );
   const allowed =
-    access.member.role === "admin"
-      ? [...operationsModules]
-      : access.member.role === "manager"
-        ? ["staff", "time"]
-        : ["time"];
+    access.member.role === "admin" ? [...operationsModules] : ["time"];
   const authorized = allowed.includes(selectedModule);
   const { data, error } = authorized
     ? await access.supabase.rpc("operations_snapshot", {

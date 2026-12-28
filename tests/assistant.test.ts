@@ -157,9 +157,9 @@ test("o Início separa Estoque da Esteira de produção", () => {
   assert.deepEqual(
     dashboardAreas.map(({ label, href }) => [label, href]),
     [
+      ["Ponto", "/dashboard/ponto"],
       ["Receber mercadoria", "/dashboard/recebimentos/novo"],
       ["Esteira de produção", "/dashboard/esteira"],
-      ["Ponto", "/dashboard/ponto"],
       ["Despachar mercadoria", "/dashboard/despachos/novo"],
       ["Estoque", "/dashboard/lotes"],
       ["Financeiro", "/dashboard/financeiro"],
@@ -196,14 +196,10 @@ test("a Início agrupa os cards nas mesmas seções do menu, sem o próprio Iní
       links.map(({ label }) => label),
     ]),
     [
+      ["Geral", ["Ponto"]],
       [
         "Operação",
-        [
-          "Receber mercadoria",
-          "Esteira de produção",
-          "Ponto",
-          "Despachar mercadoria",
-        ],
+        ["Receber mercadoria", "Esteira de produção", "Despachar mercadoria"],
       ],
       ["Estoque e financeiro", ["Estoque", "Financeiro"]],
       [
@@ -230,14 +226,31 @@ test("a Início agrupa os cards nas mesmas seções do menu, sem o próprio Iní
 });
 
 test("a Início e o menu omitem seções vazias e atalhos sem permissão", () => {
-  assert.deepEqual(dashboardHomeGroups("manager"), []);
-  assert.deepEqual(dashboardNavGroups("manager"), []);
+  assert.deepEqual(
+    dashboardNavGroups("manager").flatMap(({ links }) =>
+      links.map(({ label }) => label),
+    ),
+    [
+      "Início",
+      "Ponto",
+      "Liza",
+      "Receber mercadoria",
+      "Esteira de produção",
+      "Despachar mercadoria",
+      "Estoque",
+      "Itens cadastrados",
+      "Produtos cadastrados",
+      "Embalagens cadastradas",
+      "Fornecedores cadastrados",
+      "Clientes cadastrados",
+    ],
+  );
   assert.deepEqual(dashboardHomeGroups(null), []);
   assert.deepEqual(
     dashboardNavGroups("collaborator").flatMap(({ links }) =>
       links.map(({ label }) => label),
     ),
-    ["Início", "Liza", "Esteira de produção", "Ponto", "Estoque"],
+    ["Início", "Ponto", "Liza", "Esteira de produção", "Estoque"],
   );
 
   const groups = dashboardHomeGroups("admin", [
@@ -295,7 +308,22 @@ test("a Início e o menu omitem seções vazias e atalhos sem permissão", () =>
     dashboardNavGroups("admin").map(({ links }) =>
       links.map(({ label }) => label),
     )[0],
-    ["Início", "Liza"],
+    ["Início", "Ponto", "Liza"],
+  );
+  assert.deepEqual(
+    dashboardNavGroups("admin").map(({ label }) => label),
+    [
+      "Geral",
+      "Operação",
+      "Estoque e financeiro",
+      "Cadastros de estoque",
+      "Suporte",
+      "Equipe",
+    ],
+  );
+  assert.deepEqual(
+    dashboardNavGroups("collaborator").map(({ label }) => label),
+    ["Geral", "Operação", "Estoque"],
   );
 });
 
@@ -306,15 +334,10 @@ test("o menu lateral separa os atalhos gerais, operação, cadastros, suporte e 
       links.map(({ label }) => label),
     ]),
     [
-      ["Geral", ["Início", "Liza"]],
+      ["Geral", ["Início", "Ponto", "Liza"]],
       [
         "Operação",
-        [
-          "Receber mercadoria",
-          "Esteira de produção",
-          "Ponto",
-          "Despachar mercadoria",
-        ],
+        ["Receber mercadoria", "Esteira de produção", "Despachar mercadoria"],
       ],
       ["Estoque e financeiro", ["Estoque", "Financeiro"]],
       [
@@ -435,9 +458,13 @@ test("exibe os três atalhos em ordem para o papel liberado pelo dashboard", () 
       ["Liza", "bot", "/dashboard/assistente"],
     ],
   );
-  for (const role of ["manager", "operator", "", null]) {
+  for (const role of ["operator", "", null]) {
     assert.deepEqual(mobileBarItems(role), []);
   }
+  assert.deepEqual(
+    mobileBarItems("manager").map(({ label }) => label),
+    ["Início", "Menu", "Liza"],
+  );
   assert.deepEqual(
     mobileBarItems("collaborator").map(({ label, href }) => [label, href]),
     [

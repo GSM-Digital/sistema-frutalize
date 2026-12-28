@@ -1,4 +1,4 @@
-import { getAccess } from "@/lib/auth";
+import { getReceivingDispatchAccess } from "@/lib/auth";
 import { catalogOptions, paymentCatalogOptions } from "@/lib/inventory/queries";
 import { businessDate, businessDateTime } from "@/lib/inventory/validation";
 import { ReceiptForm } from "@/components/inventory/forms";
@@ -6,7 +6,7 @@ import { DataNotice, PageHeading } from "@/components/inventory/ui";
 export const instant = false;
 export const maxDuration = 60;
 export default async function NewReceiptPage() {
-  const access = await getAccess();
+  const access = await getReceivingDispatchAccess();
   if (access.status !== "ready") return null;
   const [options, payments] = await Promise.all([
     catalogOptions(access.supabase).catch(() => null),

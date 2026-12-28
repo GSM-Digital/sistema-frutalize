@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Icon } from "@/components/inventory/icon";
 import { EditForm } from "@/components/edit-form";
+import { ErrorAlert } from "@/components/feedback/error-alert";
 import { MaskedInput } from "@/components/masked-input";
 import { displayPhone, formatPhone } from "@/lib/formatters";
 import { SubmitButton } from "@/components/submit-button";
@@ -11,6 +12,8 @@ import { teamNavigationLink } from "@/lib/navigation";
 import { StaffActivity } from "./staff-activity";
 import { shortDate } from "@/lib/inventory/format";
 import { passwordHelp } from "@/lib/password";
+import { canRegenerateFirstAccessLink } from "@/lib/invite-share";
+import { PendingInviteLink } from "@/components/pending-invite-link";
 import {
   saveMemberEmail,
   saveMemberPassword,
@@ -42,9 +45,11 @@ export default async function UserAccountPage({
       </Link>
       <h1>{user.display_name}</h1>
       {typeof erro === "string" && erro && (
-        <p className="notice" role="alert">
-          {erro.slice(0, 240)}
-        </p>
+        <ErrorAlert
+          className="notice"
+          message={erro.slice(0, 240)}
+          action="atualizar cadastro da equipe"
+        />
       )}
       {typeof ok === "string" && ok && (
         <p className="account-success" role="status">
@@ -106,6 +111,9 @@ export default async function UserAccountPage({
           </div>
         </dl>
       </section>
+      {onboarding && canRegenerateFirstAccessLink(onboarding.completedAt) && (
+        <PendingInviteLink userId={user.id} displayName={user.display_name} />
+      )}
       <StaffActivity userId={user.id} search={search} />
       <section className="panel panel-inset account-panel">
         <h2>Editar cadastro</h2>

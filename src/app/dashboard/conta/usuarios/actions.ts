@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { createClient as createAdminClient } from "@supabase/supabase-js";
+import { createClient as createServiceClient } from "@supabase/supabase-js";
 import { requireStaff } from "@/lib/auth";
 import {
   formatPhone,
@@ -11,8 +11,18 @@ import {
   normalizeEmail,
 } from "@/lib/formatters";
 import { isUuid } from "@/lib/inventory/validation";
+import { firstAccessRegenerationError } from "@/lib/invite-share";
+import { issueStaffInviteLink } from "@/lib/invite-issue";
+import { registerStaffInvite } from "@/lib/invite-status";
 import { passwordHelp, validPassword } from "@/lib/password";
-import { getAdminUsers } from "../users";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { getAdminUsers, getOnboardingDetails } from "../users";
+
+export type InviteLinkState = {
+  error?: string;
+  success?: string;
+  inviteLink?: string;
+};
 
 const path = (id: string) => `/dashboard/conta/usuarios/${id}`;
 const fail = (id: string, message: string): never =>
@@ -36,7 +46,7 @@ function authAdmin() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !key) return null;
-  return createAdminClient(url, key, {
+  return createServiceClient(url, key, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 }
@@ -133,7 +143,10 @@ export async function saveMemberEmail(form: FormData) {
     return fail(id, "A administração do login precisa ser configurada.");
   const { error } = await provider.auth.admin.updateUserById(id, { email });
   if (error)
-    fail(id, "Não foi possível alterar o e-mail. Confira se já está em uso.");
+    fail(
+      id,
+      "Não foi possível alterar o e-mail. Confira se o endereço é válido e se já está em uso por outra pessoa.",
+    );
   await recordAuthChange(id, "email");
   done(id, "E-mail atualizado.");
 }
@@ -156,6 +169,60 @@ export async function saveMemberPhone(form: FormData) {
   if (error) fail(id, "Não foi possível alterar o telefone.");
   await recordAuthChange(id, "phone");
   done(id, "Telefone atualizado.");
+}
+
+export async function regenerateInviteLink(
+  form: FormData,
+): Promise<InviteLinkState> {
+  await requireStaff();
+  const id = form.get("user_id");
+  if (!isUuid(id)) return { error: "Cadastro inválido." };
+
+  const users = await getAdminUsers();
+  const user = users.find((item) => item.id === id);
+  const onboarding = user ? await getOnboardingDetails(id) : null;
+  const blocked = firstAccessRegenerationError({
+    userFound: Boolean(user && onboarding),
+    active: user?.active,
+    onboardingCompletedAt: onboarding?.completedAt,
+    email: user?.email,
+  });
+  if (blocked || !user?.email)
+    return { error: blocked ?? "Cadastro inválido." };
+
+  const provider = createAdminClient();
+  if (!provider)
+    return { error: "A administração do login precisa ser configurada." };
+
+  const issued = await issueStaffInviteLink(provider, {
+    email: user.email,
+    displayName: user.display_name,
+    existingUserId: user.id,
+    allowConfirmedPending: true,
+  });
+  if ("error" in issued)
+    return {
+      error:
+        issued.error === "origin"
+          ? "O endereço seguro do primeiro acesso precisa ser configurado."
+          : "Não foi possível gerar um novo link de primeiro acesso.",
+    };
+
+  const registered = await registerStaffInvite(issued.userId, issued.tokenHash);
+  if (registered.error)
+    return {
+      error:
+        "O link foi gerado no login, mas o registro de uso único não foi confirmado. Tente novamente.",
+    };
+
+  revalidatePath("/gestao/staff");
+  revalidatePath("/dashboard/gestao/staff");
+  revalidatePath(path(id));
+  return {
+    success:
+      "Novo link criado. O link anterior deixou de valer. Compartilhe-o apenas com esta pessoa.",
+    inviteLink: issued.inviteLink,
+  };
 }
 
 export async function saveMemberPassword(form: FormData) {

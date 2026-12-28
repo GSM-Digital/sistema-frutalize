@@ -169,6 +169,7 @@ export function Navigation({ account }: { account: AccountMenuProfile }) {
             role="group"
             aria-label={label}
           >
+            <p className="nav-section-title">{label}</p>
             <div className="nav-section-items">
               {links.map((item) => (
                 <Link

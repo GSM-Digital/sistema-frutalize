@@ -470,6 +470,10 @@ export type Database = {
           Returns: Json;
         };
         admin_staff_directory: { Args: Record<string, never>; Returns: Json };
+        staff_invite_email_status: {
+          Args: { p_email: string };
+          Returns: Json;
+        };
         remove_staff_access: {
           Args: { p_user_id: string; p_first_name: string };
           Returns: undefined;

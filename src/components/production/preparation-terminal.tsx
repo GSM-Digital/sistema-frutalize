@@ -7,6 +7,7 @@ import {
   sendPreparationCommand,
   verifyPreparationPin,
 } from "@/app/terminal/preparo/actions";
+import { ErrorAlert } from "@/components/feedback/error-alert";
 import type {
   PreparationKind,
   PreparationSnapshot,
@@ -809,9 +810,11 @@ export function PreparationTerminal({
             <h2>Digite seu PIN</h2>
             <p>Cada pessoa usa seu PIN de 4 dígitos.</p>
             {message && (
-              <p className="prep-message" role="alert">
-                {message}
-              </p>
+              <ErrorAlert
+                className="prep-message"
+                message={message}
+                action="confirmar o PIN do preparo"
+              />
             )}
             <div className="prep-pin-display" aria-live="polite">
               {pin.padEnd(4, "–")}

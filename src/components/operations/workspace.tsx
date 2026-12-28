@@ -4,13 +4,13 @@ import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  inviteMember,
   createInviteLink,
   removeStaffMember,
   submitOperation,
   uploadReceipt,
   type OperationState,
 } from "@/app/gestao/actions";
+import { InviteLinkShare } from "@/components/invite-link-share";
 import {
   operationForms,
   type Field,
@@ -18,6 +18,7 @@ import {
 } from "@/lib/operations/forms";
 import type { Json } from "@/lib/inventory/types";
 import type { OperationsModule } from "@/lib/operations/types";
+import { ErrorAlert } from "@/components/feedback/error-alert";
 import { MaskedInput } from "@/components/masked-input";
 import { displayMoneyBr } from "@/lib/formatters";
 import { money } from "@/lib/inventory/format";
@@ -340,15 +341,18 @@ function CommandForm({
           )}
         </fieldset>
         {uncertain && (
-          <p role="alert" className="notice">
-            A confirmação está pendente. Os campos estão bloqueados para que a
-            consulta seja reenviada com a mesma intenção.
-          </p>
+          <ErrorAlert
+            className="notice"
+            message="A confirmação está pendente. Os campos estão bloqueados para que a consulta seja reenviada com a mesma intenção."
+            action={definition.title}
+          />
         )}
         {state.error && (
-          <p role="alert" className="text-sm text-danger">
-            {state.error}
-          </p>
+          <ErrorAlert
+            className="text-sm text-danger"
+            message={state.error}
+            action={definition.title}
+          />
         )}
         {state.success && (
           <p role="status" className="notice">
@@ -376,7 +380,7 @@ function SpecialForm({
   const router = useRouter();
   const [state, setState] = useState<OperationState>({});
   const [pending, setPending] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const [invitedName, setInvitedName] = useState("");
   const command = useRef("");
   const details = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
@@ -389,18 +393,15 @@ function SpecialForm({
   }, [kind]);
   async function send(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const submitter = (event.nativeEvent as SubmitEvent).submitter;
-    const data = new FormData(event.currentTarget, submitter);
-    const delivery = data.get("delivery");
+    const data = new FormData(event.currentTarget);
     command.current ||= crypto.randomUUID();
     data.set("command_id", command.current);
     setPending(true);
-    setCopied(false);
+    if (kind === "invite")
+      setInvitedName(String(data.get("display_name") ?? "").trim());
     try {
       const result = await (kind === "invite"
-        ? delivery === "link"
-          ? createInviteLink(data)
-          : inviteMember(data)
+        ? createInviteLink(data)
         : uploadReceipt(data));
       setState(result);
       if (!result.uncertain) command.current = "";
@@ -427,7 +428,8 @@ function SpecialForm({
       <form onSubmit={send} className="mt-4 grid gap-4 sm:grid-cols-2">
         {kind === "invite" && (
           <p className="muted text-sm sm:col-span-2">
-            Defina o perfil de acesso, a função e o setor da pessoa.
+            Defina o perfil de acesso, a função e o setor da pessoa. Depois de
+            criar o convite, copie o link ou compartilhe-o no WhatsApp.
           </p>
         )}
         <Fields
@@ -475,10 +477,13 @@ function SpecialForm({
           </label>
         )}
         {state.error && (
-          <p role="alert" className="text-danger sm:col-span-2">
-            {state.error}
-            {state.id && ` Referência para vínculo: ${state.id}`}
-          </p>
+          <ErrorAlert
+            className="text-danger sm:col-span-2"
+            message={`${state.error}${state.id ? ` Referência para vínculo: ${state.id}` : ""}`}
+            action={
+              kind === "invite" ? "criar convite" : "anexar documento privado"
+            }
+          />
         )}
         {state.success && (
           <p role="status" className="notice sm:col-span-2">
@@ -487,54 +492,19 @@ function SpecialForm({
         )}
         {state.inviteLink && (
           <div className="sm:col-span-2">
-            <label>
-              Link individual para compartilhar
-              <input
-                className="mt-2 w-full"
-                type="text"
-                readOnly
-                value={state.inviteLink}
-                onFocus={(event) => event.currentTarget.select()}
-              />
-            </label>
-            <p className="muted mt-2 text-sm">
-              Este link dá acesso à configuração da conta. Compartilhe-o somente
-              com a pessoa convidada; copie-o antes de sair desta tela.
-            </p>
-            <button
-              type="button"
-              className="btn btn-secondary mt-3"
-              onClick={async () => {
-                if (!state.inviteLink) return;
-                try {
-                  await navigator.clipboard.writeText(state.inviteLink);
-                  setCopied(true);
-                } catch {
-                  setCopied(false);
-                }
-              }}
-            >
-              {copied ? "Link copiado" : "Copiar link"}
-            </button>
+            <InviteLinkShare
+              inviteLink={state.inviteLink}
+              displayName={invitedName}
+            />
           </div>
         )}
         {kind === "invite" ? (
           <div className="flex flex-wrap gap-3 sm:col-span-2">
             <button
-              name="delivery"
-              value="link"
               disabled={pending || Boolean(state.uncertain)}
               className="btn btn-primary"
             >
-              {pending ? "Criando…" : "Criar link para compartilhar"}
-            </button>
-            <button
-              name="delivery"
-              value="email"
-              disabled={pending || Boolean(state.uncertain)}
-              className="btn btn-secondary"
-            >
-              Enviar por e-mail
+              {pending ? "Criando…" : "Criar convite"}
             </button>
           </div>
         ) : (
@@ -931,9 +901,11 @@ function StaffRemovalDialog({
           Confirmo a exclusão desta conta.
         </label>
         {error && (
-          <p className="text-sm text-danger" role="alert">
-            {error}
-          </p>
+          <ErrorAlert
+            className="text-sm text-danger"
+            message={error}
+            action="excluir usuário"
+          />
         )}
         <div className="flex flex-wrap justify-end gap-2">
           <button

@@ -1,7 +1,14 @@
 import Link from "next/link";
 import Image from "next/image";
 import { connection } from "next/server";
-import { getAccess } from "@/lib/auth";
+import { redirect } from "next/navigation";
+import { headers } from "next/headers";
+import {
+  canAccessDashboardShell,
+  staffHomePath,
+  staffPathRedirect,
+} from "@/lib/access-control";
+import { getDashboardAccess } from "@/lib/auth";
 import { DashboardShell } from "@/components/inventory/dashboard-shell";
 import { Navigation } from "@/components/inventory/navigation";
 import { SidebarControls } from "@/components/inventory/sidebar-controls";
@@ -16,7 +23,14 @@ export default async function DashboardLayout({
   children: React.ReactNode;
 }) {
   await connection();
-  const access = await getAccess();
+  const access = await getDashboardAccess();
+  if (access.status === "ready") {
+    const pathname = (await headers()).get("x-frutalize-path") ?? "/dashboard";
+    const destination = staffPathRedirect(access.member.role, pathname);
+    if (destination) redirect(destination);
+    if (!canAccessDashboardShell(access.member.role))
+      redirect(staffHomePath(access.member.role));
+  }
   if (access.status !== "ready")
     return (
       <main className="page-inset mx-auto flex min-h-screen max-w-xl items-center">

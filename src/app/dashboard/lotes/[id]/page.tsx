@@ -5,7 +5,7 @@ import {
   type StockBoardEvent,
 } from "@/lib/inventory/stock-board";
 import { notFound } from "next/navigation";
-import { getAccess } from "@/lib/auth";
+import { getDashboardAccess } from "@/lib/auth";
 import { ErrorAlert } from "@/components/feedback/error-alert";
 import { stockArea } from "@/lib/navigation";
 import { businessDate, isUuid, listParams } from "@/lib/inventory/validation";
@@ -41,8 +41,9 @@ export default async function LotPage({
 }) {
   const { id } = await params;
   if (!isUuid(id)) notFound();
-  const access = await getAccess();
+  const access = await getDashboardAccess();
   if (access.status !== "ready") return null;
+  const isAdmin = access.member.role === "admin";
   const search = await searchParams;
   const { page, from, to } = listParams(search);
   const [lotResult, movements, historyResult] = await Promise.all([
@@ -128,7 +129,7 @@ export default async function LotPage({
       receiptId
         ? access.supabase.rpc("receipt_invoice_photo", { p_lot_id: id })
         : Promise.resolve({ data: null as string | null }),
-      receiptId
+      receiptId && isAdmin
         ? access.supabase.rpc("operations_snapshot", {
             p_module: "receiving",
           })

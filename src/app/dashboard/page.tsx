@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Icon } from "@/components/inventory/icon";
 import { dashboardHomeGroups, type DashboardHomeCard } from "@/lib/navigation";
-import { getAccess } from "@/lib/auth";
+import { getDashboardAccess } from "@/lib/auth";
 
 export const instant = false;
 
@@ -22,13 +22,13 @@ function HomeActionCard({ card }: { card: DashboardHomeCard }) {
 }
 
 export default async function DashboardPage() {
-  const access = await getAccess();
+  const access = await getDashboardAccess();
   if (access.status !== "ready") return null;
   const firstName = access.member.display_name.trim().split(/\s+/)[0];
   const groups = dashboardHomeGroups(access.member.role);
   return (
     <>
-      <h1 className="home-greeting">Olá, {firstName || "administrador"}.</h1>
+      <h1 className="home-greeting">Olá, {firstName || "equipe"}.</h1>
       <section className="home-section" aria-labelledby="quick-actions-title">
         <div className="home-section-heading">
           <h2 id="quick-actions-title">O que você precisa fazer agora?</h2>

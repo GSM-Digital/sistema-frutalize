@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { StockBoard } from "@/components/inventory/stock-board";
 import { DataNotice, PageHeading } from "@/components/inventory/ui";
-import { getAccess } from "@/lib/auth";
+import { getDashboardAccess } from "@/lib/auth";
 import { stockBoardOptions } from "@/lib/inventory/queries";
 import type { StockBoardData } from "@/lib/inventory/stock-board";
 import type { SearchParams } from "@/lib/inventory/types";
@@ -15,8 +15,9 @@ export default async function ProductionBoardPage({
 }: {
   searchParams: Promise<SearchParams>;
 }) {
-  const access = await getAccess();
+  const access = await getDashboardAccess();
   if (access.status !== "ready") return null;
+  const isAdmin = access.member.role === "admin";
 
   const [board, catalog, search] = await Promise.all([
     access.supabase.rpc("production_board_snapshot"),
@@ -35,9 +36,11 @@ export default async function ProductionBoardPage({
         <Link className="btn btn-secondary" href={stockArea.href}>
           {stockArea.label}
         </Link>
-        <Link className="btn btn-primary" href="/dashboard/recebimentos/novo">
-          ＋ Novo recebimento
-        </Link>
+        {isAdmin && (
+          <Link className="btn btn-primary" href="/dashboard/recebimentos/novo">
+            ＋ Novo recebimento
+          </Link>
+        )}
       </PageHeading>
       <StockBoard
         key={requestedOrder ?? "board"}

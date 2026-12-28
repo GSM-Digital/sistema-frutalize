@@ -233,6 +233,12 @@ test("a Início e o menu omitem seções vazias e atalhos sem permissão", () =>
   assert.deepEqual(dashboardHomeGroups("manager"), []);
   assert.deepEqual(dashboardNavGroups("manager"), []);
   assert.deepEqual(dashboardHomeGroups(null), []);
+  assert.deepEqual(
+    dashboardNavGroups("collaborator").flatMap(({ links }) =>
+      links.map(({ label }) => label),
+    ),
+    ["Início", "Liza", "Esteira de produção", "Ponto", "Estoque"],
+  );
 
   const groups = dashboardHomeGroups("admin", [
     {
@@ -429,9 +435,17 @@ test("exibe os três atalhos em ordem para o papel liberado pelo dashboard", () 
       ["Liza", "bot", "/dashboard/assistente"],
     ],
   );
-  for (const role of ["manager", "operator", "collaborator", "", null]) {
+  for (const role of ["manager", "operator", "", null]) {
     assert.deepEqual(mobileBarItems(role), []);
   }
+  assert.deepEqual(
+    mobileBarItems("collaborator").map(({ label, href }) => [label, href]),
+    [
+      ["Início", "/dashboard"],
+      ["Menu", undefined],
+      ["Liza", "/dashboard/assistente"],
+    ],
+  );
   assert.equal(mobileActiveIndex(items, "/dashboard", false), 0);
   assert.equal(mobileActiveIndex(items, "/dashboard/assistente", false), 2);
   assert.equal(mobileActiveIndex(items, "/dashboard/assistente", true), 1);

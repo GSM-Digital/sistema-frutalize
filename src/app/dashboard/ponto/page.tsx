@@ -1,4 +1,4 @@
-import { getAccess } from "@/lib/auth";
+import { getDashboardAccess } from "@/lib/auth";
 import { PageHeading, DataNotice } from "@/components/inventory/ui";
 import {
   TimeClockPanel,
@@ -20,7 +20,7 @@ function startOfTodaySaoPaulo() {
 }
 
 export default async function TimeClockPage() {
-  const access = await getAccess();
+  const access = await getDashboardAccess();
   if (access.status !== "ready") return null;
 
   const [settingsResult, entriesResult, staffResult] = await Promise.all([

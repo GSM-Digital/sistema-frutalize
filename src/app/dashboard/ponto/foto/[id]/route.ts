@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getAccess } from "@/lib/auth";
+import { getDashboardAccess } from "@/lib/auth";
 import { isUuid } from "@/lib/inventory/validation";
 
 export async function GET(
@@ -7,7 +7,7 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> },
 ) {
   const { id } = await params;
-  const access = await getAccess();
+  const access = await getDashboardAccess();
   if (!isUuid(id) || access.status !== "ready")
     return new NextResponse("Acesso negado.", { status: 403 });
   const { data: entry, error } = await access.supabase

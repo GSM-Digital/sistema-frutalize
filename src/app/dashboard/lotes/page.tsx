@@ -1,6 +1,6 @@
 import { FilterForm } from "@/components/filter-form";
 import Link from "next/link";
-import { getAccess } from "@/lib/auth";
+import { getDashboardAccess } from "@/lib/auth";
 import { addDays, businessDate, listParams } from "@/lib/inventory/validation";
 import type { InventoryLot, SearchParams } from "@/lib/inventory/types";
 import {
@@ -20,7 +20,10 @@ import { stockArea, productionBoardArea } from "@/lib/navigation";
 export const instant = false;
 
 async function loadStockLots(
-  access: Extract<Awaited<ReturnType<typeof getAccess>>, { status: "ready" }>,
+  access: Extract<
+    Awaited<ReturnType<typeof getDashboardAccess>>,
+    { status: "ready" }
+  >,
   {
     q,
     pattern,
@@ -63,8 +66,9 @@ export default async function LotsPage({
 }: {
   searchParams: Promise<SearchParams>;
 }) {
-  const access = await getAccess();
+  const access = await getDashboardAccess();
   if (access.status !== "ready") return null;
+  const isAdmin = access.member.role === "admin";
   const search = await searchParams;
   const { q, page, pattern } = listParams(search);
   const today = businessDate();
@@ -93,12 +97,19 @@ export default async function LotsPage({
           <Link className="btn btn-secondary" href={productionBoardArea.href}>
             {productionBoardArea.label}
           </Link>
-          <Link className="btn btn-secondary" href="/dashboard/movimentacoes">
-            Ver movimentações
-          </Link>
-          <Link className="btn btn-primary" href="/dashboard/recebimentos/novo">
-            ＋ Novo recebimento
-          </Link>
+          {isAdmin && (
+            <Link className="btn btn-secondary" href="/dashboard/movimentacoes">
+              Ver movimentações
+            </Link>
+          )}
+          {isAdmin && (
+            <Link
+              className="btn btn-primary"
+              href="/dashboard/recebimentos/novo"
+            >
+              ＋ Novo recebimento
+            </Link>
+          )}
         </div>
       </PageHeading>
       <Panel title="Posição do estoque">
@@ -161,13 +172,18 @@ export default async function LotsPage({
             today={today}
             search={search}
             filteredCount={filtered.length}
+            canWriteOff={isAdmin}
           />
         ) : (
           <EmptyState
             title="Nenhum lote nesta consulta"
-            description="Ajuste os filtros ou registre um recebimento para começar."
-            href="/dashboard/recebimentos/novo"
-            label="Novo recebimento"
+            description={
+              isAdmin
+                ? "Ajuste os filtros ou registre um recebimento para começar."
+                : "Ajuste os filtros para consultar outros lotes."
+            }
+            href={isAdmin ? "/dashboard/recebimentos/novo" : undefined}
+            label={isAdmin ? "Novo recebimento" : undefined}
           />
         )}
         {lots.length > 0 && (

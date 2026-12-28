@@ -18,7 +18,7 @@ async function requireClockStaff() {
 
 export async function getTodayClockInStatus() {
   const date = saoPauloDate();
-  const access = await getAccess();
+  const access = await getProductionAccess();
   if (access.status !== "ready")
     return { ok: false as const, date, clockedIn: false };
 

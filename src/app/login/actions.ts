@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { isValidEmail, normalizeEmail } from "@/lib/formatters";
+import { postLoginPath } from "@/lib/access-control";
 import { safeReturnPath } from "@/lib/inventory/validation";
 import { passwordMinLength } from "@/lib/password";
 import { verifyTurnstile } from "@/lib/turnstile";
@@ -53,10 +54,10 @@ export async function login(formData: FormData) {
   if (member?.active && !member.onboarding_completed_at)
     redirect("/primeiro-acesso");
   redirect(
-    retorno === "/dashboard" && member?.role !== "admin"
-      ? member?.active
-        ? "/terminal"
-        : "/portal"
-      : retorno,
+    member?.active
+      ? postLoginPath(member.role, retorno)
+      : retorno === "/dashboard"
+        ? "/portal"
+        : retorno,
   );
 }

@@ -540,6 +540,15 @@ export type Database = {
           Returns: Json;
         };
         can_manage_inventory: { Args: Record<string, never>; Returns: boolean };
+        can_read_inventory: { Args: Record<string, never>; Returns: boolean };
+        update_own_display_name: {
+          Args: { p_name: string };
+          Returns: undefined;
+        };
+        inventory_attachment_for_read: {
+          Args: { p_id: string };
+          Returns: Json;
+        };
         inventory_overview: {
           Args: Record<string, never>;
           Returns: Overview[];

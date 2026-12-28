@@ -1,6 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { requireStaff } from "@/lib/auth";
+import { requireDashboardAccess, requireStaff } from "@/lib/auth";
 import {
   extractInvoiceFromImage,
   invoiceExtractionErrorLog,
@@ -150,7 +150,7 @@ export async function receiveLot(
   };
 }
 export async function uploadReceiptPhoto(data: FormData) {
-  const { supabase, user } = await requireStaff();
+  const { supabase, user } = await requireDashboardAccess();
   const requestId = data.get("request_id");
   const file = data.get("photo");
   if (
@@ -275,7 +275,7 @@ export async function extractInvoiceNumber(
 }
 
 export async function removeReceiptPhoto(requestId: string, photoId: string) {
-  const { supabase, user } = await requireStaff();
+  const { supabase, user } = await requireDashboardAccess();
   if (!isUuid(requestId) || !isUuid(photoId))
     return { error: "Foto inválida para exclusão." };
   const path = `quality/${user.id}/${requestId.toLowerCase()}/${photoId.toLowerCase()}.jpg`;

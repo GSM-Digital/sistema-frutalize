@@ -487,7 +487,7 @@ test("operations: migration replay, atomic business rules and authorization", as
         () => transfer(source, preparation.id, waiting.id),
         /Acesso não autorizado/,
       );
-      assert.equal(await stockCount(), 0);
+      assert.equal(await stockCount(), 1);
       await assert.rejects(() => move(1, 2), /Acesso não autorizado/);
       await user(null);
       await assert.rejects(board);
@@ -1950,14 +1950,11 @@ test("operations: migration replay, atomic business rules and authorization", as
         null,
       );
       await user(collaborator);
-      await assert.rejects(
-        stage(photoPath(randomUUID(), collaborator)),
-        /row-level security/,
-      );
+      await stage(photoPath(randomUUID(), collaborator));
       await assert.rejects(receive([first, second]), /Acesso não autorizado/);
       assert.equal(
         await scalar("select receipt_quality_photo($1)", [linked[0].lot_id]),
-        null,
+        firstPhoto,
       );
       await user(admin);
     },

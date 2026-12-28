@@ -346,3 +346,120 @@ test("o ponto recusa batida fora do raio e a produção baixa embalagens usadas 
     reasons.join(" | "),
   );
 });
+
+test("o ponto recusa batida repetida ou fora da sequência do turno", async (t) => {
+  const db = await bootDatabase();
+  t.after(() => db.close());
+  const admin = randomUUID();
+  await db.query("insert into auth.users(id) values ($1)", [admin]);
+  await db.query(
+    "insert into staff_members(user_id,display_name,role,onboarding_completed_at) values ($1,'Admin Ponto','admin',now())",
+    [admin],
+  );
+  await db.query("select set_config('request.jwt.claim.sub',$1,false)", [
+    admin,
+  ]);
+  await db.exec("set role authenticated");
+
+  await db.query("select save_time_clock_settings($1)", [
+    JSON.stringify({
+      location_name: "Frutalize",
+      latitude: -23.55,
+      longitude: -46.63,
+      radius_meters: 50,
+    }),
+  ]);
+
+  const punch = async (entryType: string) => {
+    const photoUrl = `time-clock/${admin}/${randomUUID()}/${randomUUID()}.jpg`;
+    await db.query(
+      `insert into storage.objects(bucket_id,name,owner_id,metadata)
+       values ('frutalize-receipts',$1,$2,'{"mimetype":"image/jpeg","size":128}')`,
+      [photoUrl, admin],
+    );
+    return db.query("select record_time_clock_entry($1)", [
+      JSON.stringify({
+        entry_type: entryType,
+        latitude: -23.55,
+        longitude: -46.63,
+        photo_url: photoUrl,
+      }),
+    ]);
+  };
+
+  await assert.rejects(() => punch("saida_intervalo"), /entrada/);
+  await punch("entrada");
+  await assert.rejects(() => punch("entrada"), /já foi registrada/);
+  await assert.rejects(() => punch("volta_intervalo"), /saída do intervalo/);
+  await punch("saida_intervalo");
+  await punch("volta_intervalo");
+  await punch("saida");
+  await assert.rejects(() => punch("saida"), /já foram concluídas/);
+  await assert.rejects(() => punch("entrada"), /já foram concluídas/);
+});
+
+test("turno aberto de ontem aceita a saída depois da meia-noite", async (t) => {
+  const db = await bootDatabase();
+  t.after(() => db.close());
+  const admin = randomUUID();
+  await db.query("insert into auth.users(id) values ($1)", [admin]);
+  await db.query(
+    "insert into staff_members(user_id,display_name,role,onboarding_completed_at) values ($1,'Admin Noturno','admin',now())",
+    [admin],
+  );
+  await db.query("select set_config('request.jwt.claim.sub',$1,false)", [
+    admin,
+  ]);
+  await db.exec("set role authenticated");
+  await db.query("select save_time_clock_settings($1)", [
+    JSON.stringify({
+      location_name: "Frutalize",
+      latitude: -23.55,
+      longitude: -46.63,
+      radius_meters: 50,
+    }),
+  ]);
+
+  await db.exec("reset role");
+  await db.query(
+    `insert into time_clock_entries(
+       staff_member_id, entry_type, recorded_at, latitude, longitude,
+       distance_meters, within_radius, photo_url
+     ) values (
+       $1, 'entrada',
+       ((timezone('America/Sao_Paulo', now()))::date - 1 + time '22:10')
+         at time zone 'America/Sao_Paulo',
+       -23.55, -46.63, 0, true, $2
+     )`,
+    [admin, `time-clock/${admin}/${randomUUID()}/${randomUUID()}.jpg`],
+  );
+  await db.exec("set role authenticated");
+
+  const photoUrl = `time-clock/${admin}/${randomUUID()}/${randomUUID()}.jpg`;
+  await db.query(
+    `insert into storage.objects(bucket_id,name,owner_id,metadata)
+     values ('frutalize-receipts',$1,$2,'{"mimetype":"image/jpeg","size":128}')`,
+    [photoUrl, admin],
+  );
+  await assert.rejects(
+    () =>
+      db.query("select record_time_clock_entry($1)", [
+        JSON.stringify({
+          entry_type: "entrada",
+          latitude: -23.55,
+          longitude: -46.63,
+          photo_url: photoUrl,
+        }),
+      ]),
+    /já foi registrada/,
+  );
+  const closed = await db.query("select record_time_clock_entry($1)", [
+    JSON.stringify({
+      entry_type: "saida",
+      latitude: -23.55,
+      longitude: -46.63,
+      photo_url: photoUrl,
+    }),
+  ]);
+  assert.ok(closed.rows[0]);
+});

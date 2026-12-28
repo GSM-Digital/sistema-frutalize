@@ -5,10 +5,18 @@ import { getAccess, getProductionAccess } from "@/lib/auth";
 import { receiptPhotoMaxBytes } from "@/lib/inventory/receipt-photo";
 import { isUuid, ValidationError } from "@/lib/inventory/validation";
 import {
+  timeClockEntryLabels,
   timeClockEntryTypes,
   validateTimeClockRadius,
+  type TimeClockEntryType,
 } from "@/lib/time-clock/geo";
-import { saoPauloDate, saoPauloDayRange } from "@/lib/time-clock/reminder";
+import { saoPauloDate } from "@/lib/time-clock/reminder";
+import {
+  resolveActiveTimeClockShift,
+  timeClockSequenceState,
+  timeClockShiftRange,
+  validateTimeClockPunch,
+} from "@/lib/time-clock/sequence";
 
 async function requireClockStaff() {
   const access = await getProductionAccess();
@@ -20,21 +28,50 @@ export async function getTodayClockInStatus() {
   const date = saoPauloDate();
   const access = await getProductionAccess();
   if (access.status !== "ready")
-    return { ok: false as const, date, clockedIn: false };
+    return {
+      ok: false as const,
+      date,
+      clockedIn: false,
+      nextPunch: "entrada" as const,
+      nextPunchLabel: "Entrada",
+    };
 
-  const { startIso, endIso } = saoPauloDayRange(date);
+  const range = timeClockShiftRange();
   const { data, error } = await access.supabase
     .from("time_clock_entries")
-    .select("id")
+    .select("entry_type, recorded_at")
     .eq("staff_member_id", access.user.id)
-    .eq("entry_type", "entrada")
-    .gte("recorded_at", startIso)
-    .lt("recorded_at", endIso)
-    .limit(1)
-    .maybeSingle();
+    .gte("recorded_at", range.startIso)
+    .lt("recorded_at", range.endIso)
+    .order("recorded_at", { ascending: true });
 
-  if (error) return { ok: false as const, date, clockedIn: false };
-  return { ok: true as const, date, clockedIn: Boolean(data) };
+  if (error)
+    return {
+      ok: false as const,
+      date,
+      clockedIn: false,
+      nextPunch: "entrada" as const,
+      nextPunchLabel: "Entrada",
+    };
+
+  const shift = resolveActiveTimeClockShift(
+    (data ?? []).map((entry) => ({
+      entry_type: entry.entry_type as TimeClockEntryType,
+      recorded_at: entry.recorded_at,
+    })),
+  );
+  const sequence = timeClockSequenceState(
+    shift.punches.map((punch) => punch.entry_type),
+  );
+  return {
+    ok: true as const,
+    date,
+    clockedIn: sequence.done.includes("entrada"),
+    nextPunch: sequence.suggested,
+    nextPunchLabel: sequence.suggested
+      ? timeClockEntryLabels[sequence.suggested]
+      : null,
+  };
 }
 
 export async function uploadTimeClockPhoto(data: FormData) {
@@ -85,6 +122,30 @@ export async function recordTimeClock(input: {
       throw new ValidationError("Selecione o tipo da batida.");
     if (!input.photoUrl)
       throw new ValidationError("A foto é obrigatória para bater o ponto.");
+
+    const range = timeClockShiftRange();
+    const { data: recent, error: recentError } = await access.supabase
+      .from("time_clock_entries")
+      .select("entry_type, recorded_at")
+      .eq("staff_member_id", access.user.id)
+      .gte("recorded_at", range.startIso)
+      .lt("recorded_at", range.endIso)
+      .order("recorded_at", { ascending: true });
+    if (recentError)
+      throw new ValidationError(
+        "Não foi possível conferir as batidas de hoje. Tente novamente.",
+      );
+    const shift = resolveActiveTimeClockShift(
+      (recent ?? []).map((entry) => ({
+        entry_type: entry.entry_type as TimeClockEntryType,
+        recorded_at: entry.recorded_at,
+      })),
+    );
+    const sequence = validateTimeClockPunch(
+      shift.punches.map((punch) => punch.entry_type),
+      input.entryType,
+    );
+    if (!sequence.ok) throw new ValidationError(sequence.message);
 
     const { data: settings, error: settingsError } = await access.supabase
       .from("time_clock_settings")

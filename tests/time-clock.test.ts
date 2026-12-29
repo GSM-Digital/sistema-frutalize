@@ -49,7 +49,11 @@ test("a validação de raio bloqueia GPS ausente, local sem calibração e dist�
     locationName: "Frutalize",
   });
   assert.equal(outside.ok, false);
-  assert.match(outside.message, /Você está a \d+ m da Frutalize/);
+  assert.equal(
+    outside.message,
+    "Você precisa estar na Frutalize para bater o ponto.",
+  );
+  assert.doesNotMatch(outside.message, /\d/);
   assert.ok((outside.distanceMeters ?? 0) > 50);
 });
 

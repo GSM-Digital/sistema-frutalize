@@ -51,14 +51,6 @@ export function ReportForm({
           <div className="report-error-summary">
             <p className="field-label">Erro encontrado</p>
             <p>{errorDraft?.errorMessage}</p>
-            <p className="muted text-sm">
-              Ação: {errorDraft?.action ?? "ação na tela atual"} · Tela:{" "}
-              {sourcePath}
-            </p>
-            <p className="muted text-sm">
-              O relato já inclui quem estava usando o sistema, a tela, o horário
-              e os detalhes técnicos seguros do erro.
-            </p>
           </div>
         ) : (
           <label className="field">

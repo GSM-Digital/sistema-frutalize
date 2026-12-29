@@ -4,6 +4,7 @@ import test from "node:test";
 import { runInNewContext } from "node:vm";
 import ts from "typescript";
 import * as accessControl from "../src/lib/access-control";
+import * as reminder from "../src/lib/time-clock/reminder";
 
 type Element = { type: string; props: Record<string, unknown> };
 
@@ -41,6 +42,10 @@ async function renderLayout(role: string, pathname = "/dashboard") {
       headers: async () => new Headers({ "x-frutalize-path": pathname }),
     },
     "@/lib/access-control": accessControl,
+    "@/lib/time-clock/reminder": reminder,
+    "@/components/time-clock/clock-pending-banner": {
+      ClockPendingBanner: "ClockPendingBanner",
+    },
     "@/lib/auth": {
       getDashboardAccess: async () => ({
         status: "ready",
@@ -77,6 +82,7 @@ async function renderLayout(role: string, pathname = "/dashboard") {
   });
   const tree = await loaded.exports.default({ children: "conteúdo da página" });
   const reminders: Element[] = [];
+  const banners: Element[] = [];
   function visit(node: unknown) {
     if (Array.isArray(node)) {
       node.forEach(visit);
@@ -85,11 +91,13 @@ async function renderLayout(role: string, pathname = "/dashboard") {
     if (!node || typeof node !== "object" || !("props" in node)) return;
     const element = node as Element;
     if (element.type === "ClockReminder") reminders.push(element);
+    if (element.type === "ClockPendingBanner") banners.push(element);
     visit(element.props?.children);
   }
   visit(tree);
   return {
     reminders: reminders.map((element) => element.props.userId),
+    banners: banners.map((element) => element.props.userId),
     redirects,
     tree,
   };
@@ -98,6 +106,7 @@ async function renderLayout(role: string, pathname = "/dashboard") {
 test("administrador não recebe o pop-up de lembrete de ponto", async () => {
   const result = await renderLayout("admin");
   assert.deepEqual(result.reminders, []);
+  assert.deepEqual(result.banners, []);
   assert.deepEqual(result.redirects, []);
 });
 
@@ -108,6 +117,7 @@ for (const [role, label] of [
   test(label + " recebe o pop-up de lembrete de ponto", async () => {
     const result = await renderLayout(role);
     assert.deepEqual(result.reminders, ["user-" + role]);
+    assert.deepEqual(result.banners, ["user-" + role]);
     assert.deepEqual(result.redirects, []);
   });
 }
@@ -117,4 +127,5 @@ test("administrador continua acessando a tela de Ponto", async () => {
   assert.deepEqual(result.redirects, []);
   assert.equal(result.tree.type, "DashboardShell");
   assert.deepEqual(result.reminders, []);
+  assert.deepEqual(result.banners, []);
 });

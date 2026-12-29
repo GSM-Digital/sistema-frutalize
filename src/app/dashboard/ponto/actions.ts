@@ -66,6 +66,7 @@ export async function getTodayClockInStatus() {
   return {
     ok: true as const,
     date,
+    user: { id: access.user.id, role: access.member.role as string | null },
     clockedIn: sequence.done.includes("entrada"),
     nextPunch: sequence.suggested,
     nextPunchLabel: sequence.suggested
@@ -193,7 +194,7 @@ export async function recordTimeClock(input: {
     };
   }
   revalidatePath("/dashboard/ponto");
-  return { success: "Ponto registrado." };
+  return { success: "Ponto registrado.", userId: access.user.id };
 }
 
 export async function saveTimeClockSettings(input: {

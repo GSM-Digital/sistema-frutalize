@@ -105,3 +105,40 @@ export function shouldRunClockReminderCheck(input: {
   if (input.visibilityState !== "visible") return false;
   return saoPauloDayRolledOver(input.lastCheckedDate, input.now);
 }
+
+export type ClockReminderUser = {
+  id: string;
+  role: string | null | undefined;
+};
+
+export function canReceiveClockReminder(
+  role: string | null | undefined,
+): boolean {
+  return role === "collaborator" || role === "manager";
+}
+
+/**
+ * Decisão única para o pop-up e para a faixa de ponto pendente.
+ * Aqui entra, na próxima etapa, a jornada de trabalho de cada usuário,
+ * para ocultar os dois avisos nos dias de folga.
+ */
+export function shouldRemindClockIn(
+  user: ClockReminderUser,
+  today: string,
+  status: { ok: boolean; date: string; clockedIn: boolean },
+): boolean {
+  if (!user.id || !canReceiveClockReminder(user.role)) return false;
+  if (!today || !status.ok || status.date !== today) return false;
+  return !status.clockedIn;
+}
+
+export function shouldShowClockPendingBanner(input: {
+  user: ClockReminderUser;
+  today: string;
+  pathname: string;
+  dismissedToday: boolean;
+  status: { ok: boolean; date: string; clockedIn: boolean };
+}): boolean {
+  if (!input.dismissedToday || isTimeClockPath(input.pathname)) return false;
+  return shouldRemindClockIn(input.user, input.today, input.status);
+}

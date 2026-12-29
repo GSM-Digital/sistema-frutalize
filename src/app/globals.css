@@ -5752,3 +5752,202 @@ tbody tr:hover {
     grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
   }
 }
+
+/* Jornada de trabalho semanal por usuário (estilo Google Meu Negócio) */
+.work-schedule-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  margin-bottom: 1.1rem;
+}
+.work-schedule-header h2 {
+  margin: 0;
+}
+.work-schedule-subtitle {
+  margin: 0.3rem 0 0;
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+.work-schedule-copy-btn {
+  min-height: 40px;
+  font-size: 0.88rem;
+  white-space: nowrap;
+}
+.work-schedule-form {
+  display: grid;
+  gap: 1rem;
+}
+.work-schedule-list {
+  display: grid;
+  gap: 0.6rem;
+}
+.work-schedule-row {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.85rem;
+  background: light-dark(#f8faf7, var(--dark-raised));
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+.work-schedule-row.is-off {
+  background: light-dark(#f2f5f0, #162018);
+  border-color: light-dark(#c8d3c5, #3a4c3e);
+}
+.work-schedule-row.is-invalid {
+  border-color: light-dark(#b91c1c, var(--dark-danger-line));
+}
+.work-schedule-day-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.work-schedule-day-name {
+  font-weight: 650;
+  color: var(--foreground);
+}
+.work-schedule-row.is-off .work-schedule-day-name {
+  color: var(--muted);
+}
+.work-schedule-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.25rem 0.55rem 0.25rem 0.3rem;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.work-schedule-switch:hover {
+  background: light-dark(#e9f0e6, #243327);
+}
+.work-schedule-switch:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+.work-schedule-switch.is-on {
+  color: var(--brand);
+}
+.work-schedule-switch-track {
+  position: relative;
+  display: inline-block;
+  width: 2.35rem;
+  height: 1.35rem;
+  border-radius: 999px;
+  background: light-dark(#b8c4b5, #435547);
+  transition: background-color 0.16s ease;
+}
+.work-schedule-switch.is-on .work-schedule-switch-track {
+  background: light-dark(#1b5a32, #4d9a65);
+}
+.work-schedule-switch-thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 1.1rem;
+  height: 1.1rem;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.25);
+  transition: transform 0.16s ease;
+}
+.work-schedule-switch.is-on .work-schedule-switch-thumb {
+  transform: translateX(1rem);
+}
+.work-schedule-switch-label {
+  min-width: 3.7rem;
+  text-align: left;
+}
+.work-schedule-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem;
+  align-items: end;
+}
+.work-schedule-field {
+  display: grid;
+  gap: 0.3rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+.work-schedule-field input,
+.work-schedule-field select {
+  width: 100%;
+  min-height: 44px;
+  padding: 0.45rem 0.65rem;
+  border: 1px solid var(--line);
+  border-radius: 0.6rem;
+  background: var(--surface);
+  color: var(--foreground);
+  font-size: 1rem;
+  font-weight: 500;
+}
+.work-schedule-day-total {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 0.75rem;
+  border-radius: 0.6rem;
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-size: 0.9rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.work-schedule-day-total.is-invalid {
+  background: light-dark(#fef2f2, var(--dark-danger-bg));
+  color: light-dark(#b91c1c, var(--dark-danger-text));
+}
+.work-schedule-error {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.work-schedule-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.85rem 1rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line);
+}
+.work-schedule-summary {
+  display: grid;
+  gap: 0.15rem;
+}
+.work-schedule-summary strong {
+  color: var(--foreground);
+  font-size: 1rem;
+}
+.work-schedule-summary span {
+  font-size: 0.85rem;
+}
+@media (min-width: 680px) {
+  .work-schedule-row {
+    grid-template-columns: 11.5rem minmax(0, 1fr);
+    align-items: center;
+    gap: 1rem;
+  }
+  .work-schedule-day-head {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.35rem;
+  }
+  .work-schedule-fields {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) 5.25rem;
+  }
+  .work-schedule-field input,
+  .work-schedule-field select {
+    font-size: 0.92rem;
+  }
+}

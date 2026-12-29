@@ -17,6 +17,10 @@ import { registerStaffInvite } from "@/lib/invite-status";
 import { passwordHelp, validPassword } from "@/lib/password";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getAdminUsers, getOnboardingDetails } from "../users";
+import {
+  validateWorkScheduleDays,
+  type WorkScheduleDay,
+} from "@/lib/time-clock/work-schedule";
 
 export type InviteLinkState = {
   error?: string;
@@ -246,4 +250,53 @@ export async function saveMemberPassword(form: FormData) {
     redirect("/login");
   }
   done(id, "Senha de acesso redefinida.");
+}
+
+export async function saveMemberWorkSchedule(form: FormData) {
+  const id = await target(form);
+  const { supabase } = await requireStaff();
+  const raw = form.get("schedule_json");
+  if (typeof raw !== "string" || !raw.trim()) {
+    return fail(id, "Informe os dias da jornada.");
+  }
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return fail(id, "Não foi possível ler os horários da jornada.");
+  }
+
+  if (!Array.isArray(parsed)) {
+    return fail(id, "Informe todos os 7 dias da semana.");
+  }
+
+  const days: WorkScheduleDay[] = parsed.map((item) => {
+    const entry = (item && typeof item === "object" ? item : {}) as Record<
+      string,
+      unknown
+    >;
+    return {
+      weekday: Number(entry.weekday) as WorkScheduleDay["weekday"],
+      works: Boolean(entry.works),
+      startTime: typeof entry.startTime === "string" ? entry.startTime : null,
+      endTime: typeof entry.endTime === "string" ? entry.endTime : null,
+      breakMinutes: Number(entry.breakMinutes ?? 0),
+    };
+  });
+
+  const validated = validateWorkScheduleDays(days);
+  if (!validated.ok) {
+    return fail(id, validated.error);
+  }
+
+  const { error } = await supabase.rpc("save_staff_work_schedule", {
+    p_user_id: id,
+    p_days: validated.payload,
+  });
+  if (error) {
+    return fail(id, "Não foi possível salvar a jornada de trabalho.");
+  }
+
+  done(id, "Jornada de trabalho atualizada.");
 }

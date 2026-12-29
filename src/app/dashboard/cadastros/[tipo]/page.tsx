@@ -1,4 +1,5 @@
 import { FilterForm } from "@/components/filter-form";
+import { CollapsibleFilters } from "@/components/collapsible-filters";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { getCatalogAccess } from "@/lib/auth";
@@ -252,48 +253,52 @@ export default async function CatalogPage({
         title="Cadastros da fábrica"
         description="Consulte, edite ou arquive sem apagar registros anteriores."
       >
-        <FilterForm
-          key={path}
-          action={path}
-          label="Buscar cadastros"
-          values={{
-            q,
-            editar: record?.id ?? "",
-            novo: showForm && !record ? "1" : "",
-          }}
-          page={page}
-        >
-          {record && <input type="hidden" name="editar" value={record.id} />}
-          {showForm && !record && <input type="hidden" name="novo" value="1" />}
-          <div className="filter-search">
-            <label className="sr-only" htmlFor="catalog-search">
-              {config.entity === "suppliers"
-                ? "Buscar por nome, CNPJ, contato ou telefone"
-                : config.entity === "customers"
-                  ? "Buscar por nome, CPF, CNPJ, telefone ou e-mail"
-                  : "Buscar por nome"}
-            </label>
-            <input
-              id="catalog-search"
-              type="search"
-              name="q"
-              defaultValue={q}
-              maxLength={80}
-              placeholder={
-                config.entity === "suppliers"
-                  ? "Buscar por nome, CNPJ ou contato…"
+        <CollapsibleFilters activeCount={q ? 1 : 0}>
+          <FilterForm
+            key={path}
+            action={path}
+            label="Buscar cadastros"
+            values={{
+              q,
+              editar: record?.id ?? "",
+              novo: showForm && !record ? "1" : "",
+            }}
+            page={page}
+          >
+            {record && <input type="hidden" name="editar" value={record.id} />}
+            {showForm && !record && (
+              <input type="hidden" name="novo" value="1" />
+            )}
+            <div className="filter-search">
+              <label className="sr-only" htmlFor="catalog-search">
+                {config.entity === "suppliers"
+                  ? "Buscar por nome, CNPJ, contato ou telefone"
                   : config.entity === "customers"
-                    ? "Buscar por nome, CPF, CNPJ ou contato…"
-                    : "Buscar por nome…"
-              }
-            />
-          </div>
-          {q && (
-            <Link className="filter-clear text-link text-sm" href={path}>
-              Limpar
-            </Link>
-          )}
-        </FilterForm>
+                    ? "Buscar por nome, CPF, CNPJ, telefone ou e-mail"
+                    : "Buscar por nome"}
+              </label>
+              <input
+                id="catalog-search"
+                type="search"
+                name="q"
+                defaultValue={q}
+                maxLength={80}
+                placeholder={
+                  config.entity === "suppliers"
+                    ? "Buscar por nome, CNPJ ou contato…"
+                    : config.entity === "customers"
+                      ? "Buscar por nome, CPF, CNPJ ou contato…"
+                      : "Buscar por nome…"
+                }
+              />
+            </div>
+            {q && (
+              <Link className="filter-clear text-link text-sm" href={path}>
+                Limpar
+              </Link>
+            )}
+          </FilterForm>
+        </CollapsibleFilters>
         {rows.length ? (
           <div className="table-scroll">
             <table>

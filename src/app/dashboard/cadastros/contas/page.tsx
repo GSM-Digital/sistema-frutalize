@@ -1,4 +1,5 @@
 import { FilterForm } from "@/components/filter-form";
+import { CollapsibleFilters } from "@/components/collapsible-filters";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CatalogForm } from "@/components/inventory/forms";
@@ -156,44 +157,46 @@ export default async function AccountsCatalogPage({
         title="Contas e bancos"
         description="Consulte, edite ou arquive sem apagar registros anteriores."
       >
-        <FilterForm
-          key={`${path}-contas`}
-          action={path}
-          label="Buscar contas e métodos"
-          values={{
-            q,
-            editar: accountRecord?.id ?? "",
-            novo: showAccountForm && !accountRecord ? "1" : "",
-            editar_metodo: methodRecord?.id ?? "",
-            novo_metodo: showMethodForm && !methodRecord ? "1" : "",
-          }}
-          page={page}
-        >
-          {accountRecord && (
-            <input type="hidden" name="editar" value={accountRecord.id} />
-          )}
-          {showAccountForm && !accountRecord && (
-            <input type="hidden" name="novo" value="1" />
-          )}
-          <div className="filter-search">
-            <label className="sr-only" htmlFor="accounts-search">
-              Buscar por nome, instituição, Pix ou método
-            </label>
-            <input
-              id="accounts-search"
-              type="search"
-              name="q"
-              defaultValue={q}
-              maxLength={80}
-              placeholder="Buscar por nome, banco, Pix ou método…"
-            />
-          </div>
-          {q && (
-            <Link className="filter-clear text-link text-sm" href={path}>
-              Limpar
-            </Link>
-          )}
-        </FilterForm>
+        <CollapsibleFilters activeCount={q ? 1 : 0}>
+          <FilterForm
+            key={`${path}-contas`}
+            action={path}
+            label="Buscar contas e métodos"
+            values={{
+              q,
+              editar: accountRecord?.id ?? "",
+              novo: showAccountForm && !accountRecord ? "1" : "",
+              editar_metodo: methodRecord?.id ?? "",
+              novo_metodo: showMethodForm && !methodRecord ? "1" : "",
+            }}
+            page={page}
+          >
+            {accountRecord && (
+              <input type="hidden" name="editar" value={accountRecord.id} />
+            )}
+            {showAccountForm && !accountRecord && (
+              <input type="hidden" name="novo" value="1" />
+            )}
+            <div className="filter-search">
+              <label className="sr-only" htmlFor="accounts-search">
+                Buscar por nome, instituição, Pix ou método
+              </label>
+              <input
+                id="accounts-search"
+                type="search"
+                name="q"
+                defaultValue={q}
+                maxLength={80}
+                placeholder="Buscar por nome, banco, Pix ou método…"
+              />
+            </div>
+            {q && (
+              <Link className="filter-clear text-link text-sm" href={path}>
+                Limpar
+              </Link>
+            )}
+          </FilterForm>
+        </CollapsibleFilters>
         {accounts.length ? (
           <div className="table-scroll">
             <table>

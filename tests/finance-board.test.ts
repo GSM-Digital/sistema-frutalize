@@ -7,18 +7,19 @@ const source = (path: string) =>
 
 test("os filtros do financeiro começam recolhidos atrás do botão Filtros", () => {
   const board = source("src/components/finance/finance-board.tsx");
-  const css = source("src/app/globals.css");
+  const shared = source("src/components/collapsible-filters.tsx");
 
-  assert.match(board, /useState\(false\)/);
-  assert.match(board, /aria-expanded=\{filtersOpen\}/);
-  assert.match(board, /aria-controls="finance-filter-panel"/);
-  assert.match(board, />\s*Filtros\s*</);
-  assert.match(board, /hidden=\{!filtersOpen\}/);
+  assert.match(board, /<CollapsibleFilters/);
+  assert.doesNotMatch(board, /<CollapsibleFilters[^>]*\sopen/);
+  assert.match(shared, /<details/);
+  assert.match(shared, /<summary/);
+  assert.match(board, /id="finance-filter-panel"/);
+  assert.match(board, />\s*Filtros|label/);
+  assert.match(shared, /label = "Filtros"/);
   assert.match(
     board,
     /placeholder="Descrição, fornecedor, cliente, produto ou nota…"/,
   );
-  assert.match(css, /\.finance-filter-panel\[hidden\]/);
 });
 
 test("os indicadores do financeiro ficam em duas colunas no mobile", () => {

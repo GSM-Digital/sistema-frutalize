@@ -56,7 +56,10 @@ export default async function DashboardLayout({
   return (
     <DashboardShell>
       <StaffPresence />
-      <ClockReminder userId={access.user.id} />
+      {access.member.role === "collaborator" ||
+      access.member.role === "manager" ? (
+        <ClockReminder userId={access.user.id} />
+      ) : null}
       <a href="#conteudo" className="skip-link">
         Ir para o conteúdo
       </a>

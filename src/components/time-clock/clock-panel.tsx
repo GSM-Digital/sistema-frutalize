@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useMemo, useState } from "react";
 import {
+  checkTimeClockLocation,
   recordTimeClock,
   saveTimeClockSettings,
   uploadTimeClockPhoto,
@@ -13,7 +14,6 @@ import { preparePhoto } from "@/lib/inventory/prepare-photo";
 import { dateTime } from "@/lib/inventory/format";
 import {
   defaultTimeClockRadiusMeters,
-  formatDistanceMeters,
   timeClockEntryLabels,
   timeClockEntryTypes,
   validateTimeClockRadius,
@@ -91,6 +91,7 @@ export function TimeClockPanel({
     setMessageError(false);
   }
   const [busy, setBusy] = useState(false);
+  const [checkingLocation, setCheckingLocation] = useState(false);
   const [filterStaff, setFilterStaff] = useState("");
   const [filterType, setFilterType] = useState("");
   const [filterFrom, setFilterFrom] = useState("");
@@ -131,6 +132,64 @@ export function TimeClockPanel({
       showStatus("");
     } catch {
       showError("Não foi possível ler a foto. Escolha um JPG ou PNG.");
+    }
+  }
+
+  async function verifyLocationBeforeCamera() {
+    setCheckingLocation(true);
+    showStatus("Verificando sua localização...");
+    try {
+      const position = await readPosition();
+      if (preview) {
+        const check = validateTimeClockRadius({
+          latitude: position.coords.latitude,
+          longitude: position.coords.longitude,
+          siteLatitude: settings.latitude,
+          siteLongitude: settings.longitude,
+          radiusMeters: settings.radius_meters,
+          locationName: settings.location_name,
+        });
+        if (!check.ok) {
+          showError(check.message);
+          return false;
+        }
+      } else {
+        let check: Awaited<ReturnType<typeof checkTimeClockLocation>>;
+        try {
+          check = await checkTimeClockLocation({
+            latitude: position.coords.latitude,
+            longitude: position.coords.longitude,
+          });
+        } catch {
+          showError(
+            "Não foi possível verificar sua localização. Tente novamente.",
+          );
+          return false;
+        }
+        if (!check.inside) {
+          showError(
+            check.message ??
+              `Você precisa estar na ${settings.location_name} para bater o ponto.`,
+          );
+          return false;
+        }
+      }
+      showStatus("");
+      return true;
+    } catch (error) {
+      const denied =
+        typeof error === "object" &&
+        error !== null &&
+        "code" in error &&
+        (error as { code?: number }).code === 1;
+      showError(
+        denied
+          ? "O acesso à localização foi negado. Permita a localização no navegador para bater o ponto."
+          : "Não foi possível obter a localização. Ative o GPS e permita o acesso para bater o ponto.",
+      );
+      return false;
+    } finally {
+      setCheckingLocation(false);
     }
   }
 
@@ -274,8 +333,7 @@ export function TimeClockPanel({
                   >
                     <strong>{timeClockEntryLabels[entry.entry_type]}</strong>
                     <span className="muted text-sm">
-                      {dateTime(entry.recorded_at)} ·{" "}
-                      {formatDistanceMeters(entry.distance_meters)}
+                      {dateTime(entry.recorded_at)}
                     </span>
                   </li>
                 ))}
@@ -330,7 +388,8 @@ export function TimeClockPanel({
                   Foto ao vivo obrigatória *
                 </span>
                 <TimeClockLivePhoto
-                  disabled={busy}
+                  disabled={busy || checkingLocation}
+                  beforeOpen={verifyLocationBeforeCamera}
                   previewUrl={previewUrl}
                   onCapture={(file) => void selectPhoto([file])}
                   onClear={() => {
@@ -498,8 +557,7 @@ export function TimeClockPanel({
                         <strong>{entry.staff_name}</strong>
                         <p className="muted text-sm">
                           {timeClockEntryLabels[entry.entry_type]} ·{" "}
-                          {dateTime(entry.recorded_at)} ·{" "}
-                          {formatDistanceMeters(entry.distance_meters)}
+                          {dateTime(entry.recorded_at)}
                         </p>
                         <button
                           type="button"
@@ -520,7 +578,6 @@ export function TimeClockPanel({
                           <th>Colaborador</th>
                           <th>Data e hora</th>
                           <th>Tipo</th>
-                          <th>Distância</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -538,9 +595,6 @@ export function TimeClockPanel({
                             <td>{entry.staff_name}</td>
                             <td>{dateTime(entry.recorded_at)}</td>
                             <td>{timeClockEntryLabels[entry.entry_type]}</td>
-                            <td>
-                              {formatDistanceMeters(entry.distance_meters)}
-                            </td>
                           </tr>
                         ))}
                       </tbody>

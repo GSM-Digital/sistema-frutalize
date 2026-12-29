@@ -120,6 +120,42 @@ export async function uploadTimeClockPhoto(data: FormData) {
   return { photoId, photoUrl: path };
 }
 
+export async function checkTimeClockLocation(input: {
+  latitude: number;
+  longitude: number;
+}) {
+  const access = await requireClockStaff();
+  const { data: settings, error: settingsError } = await access.supabase
+    .from("time_clock_settings")
+    .select("location_name, latitude, longitude, radius_meters")
+    .eq("id", true)
+    .maybeSingle();
+  if (settingsError || !settings)
+    return {
+      inside: false as const,
+      message: "Não foi possível consultar a configuração do ponto.",
+    };
+  const radius = validateTimeClockRadius({
+    latitude: input.latitude,
+    longitude: input.longitude,
+    siteLatitude: settings.latitude,
+    siteLongitude: settings.longitude,
+    radiusMeters: settings.radius_meters,
+    locationName: settings.location_name,
+  });
+  if (!radius.ok) return { inside: false as const, message: radius.message };
+  return { inside: true as const };
+}
+
+const timeClockDistanceMessagePattern = /^Você está a .+ m da (.+)\. O ponto/;
+
+/** Esconde a distância de mensagens antigas do banco, sem alterar as demais. */
+function hideTimeClockDistance(message: string) {
+  const match = timeClockDistanceMessagePattern.exec(message);
+  if (!match) return message;
+  return `Você precisa estar na ${match[1].trim() || "Frutalize"} para bater o ponto.`;
+}
+
 export async function recordTimeClock(input: {
   requestId: string;
   entryType: string;
@@ -196,7 +232,7 @@ export async function recordTimeClock(input: {
       return {
         error:
           error.code === "P0001"
-            ? error.message
+            ? hideTimeClockDistance(error.message)
             : "Não foi possível registrar o ponto. Confira a foto, a localização e tente novamente.",
       };
   } catch (error) {

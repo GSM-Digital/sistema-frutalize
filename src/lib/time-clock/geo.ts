@@ -96,7 +96,7 @@ export function validateTimeClockRadius(input: {
     return {
       ok: false,
       distanceMeters,
-      message: `Você está a ${formatDistanceMeters(distanceMeters)} da ${locationName}. O ponto só pode ser registrado em até ${radius} m.`,
+      message: `Você precisa estar na ${locationName} para bater o ponto.`,
     };
   }
   return { ok: true, distanceMeters };

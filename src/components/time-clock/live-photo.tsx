@@ -37,11 +37,14 @@ export function TimeClockLivePhoto({
   previewUrl,
   onCapture,
   onClear,
+  beforeOpen,
 }: {
   disabled?: boolean;
   previewUrl: string;
   onCapture: (file: File) => void;
   onClear: () => void;
+  /** Confere a localização antes de abrir a câmera. Devolve false para não abrir. */
+  beforeOpen?: () => Promise<boolean>;
 }) {
   const guideId = useId();
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -68,6 +71,7 @@ export function TimeClockLivePhoto({
   }, []);
 
   async function openCamera() {
+    if (beforeOpen && !(await beforeOpen())) return;
     setCameraError("");
     onClear();
     if (!isGetUserMediaAvailable(navigator.mediaDevices)) {
@@ -237,7 +241,12 @@ export function TimeClockLivePhoto({
             type="button"
             className="btn btn-secondary"
             disabled={disabled}
-            onClick={() => fallbackInput.current?.click()}
+            onClick={() =>
+              void (async () => {
+                if (beforeOpen && !(await beforeOpen())) return;
+                fallbackInput.current?.click();
+              })()
+            }
           >
             <Icon name="camera" />
             Tirar foto agora

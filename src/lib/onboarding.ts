@@ -1,5 +1,11 @@
 import { z } from "zod";
-import { formatPhone, isPlausibleBirthDate, isValidPhone } from "./formatters";
+import {
+  formatPhone,
+  isPlausibleBirthDate,
+  isValidEmail,
+  isValidPhone,
+  normalizeEmail,
+} from "./formatters";
 import { businessDate } from "./inventory/validation";
 import { passwordHelp, validPassword } from "./password";
 
@@ -22,6 +28,12 @@ export const onboardingQuestions = [
     label: "Sobrenome",
     prompt: "E o seu sobrenome?",
     maxLength: 60,
+  },
+  {
+    field: "email",
+    label: "E-mail",
+    prompt: "Confirme o seu e-mail. Se estiver errado, é só corrigir.",
+    maxLength: 254,
   },
   {
     field: "phone",
@@ -63,6 +75,11 @@ export function validateOnboardingPassword(
   return null;
 }
 
+export const onboardingEmailInvalid =
+  "Informe um e-mail válido, no formato nome@empresa.com.";
+export const onboardingEmailTaken =
+  "Este e-mail já está em uso por outra conta. Confira o endereço ou informe outro e-mail.";
+
 export const onboardingBirthDate = z.iso
   .date("Informe uma data de nascimento válida.")
   .refine(
@@ -73,6 +90,12 @@ export const onboardingBirthDate = z.iso
 const profileFields = {
   first_name: z.string().trim().min(1, "Informe seu nome.").max(59),
   last_name: z.string().trim().min(1, "Informe seu sobrenome.").max(60),
+  email: z
+    .string()
+    .trim()
+    .max(254, onboardingEmailInvalid)
+    .refine((value) => isValidEmail(value), onboardingEmailInvalid)
+    .transform((value) => normalizeEmail(value)),
   phone: z
     .string()
     .trim()
@@ -103,6 +126,7 @@ export function defaultOnboardingProfile(name: string): OnboardingProfile {
   return {
     first_name: firstName,
     last_name: lastNames.join(" "),
+    email: "",
     phone: "",
     birth_date: "",
   };

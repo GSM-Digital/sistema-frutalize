@@ -3,9 +3,14 @@
 import { redirect } from "next/navigation";
 import {
   invitePath,
+  onboardingEmailTaken,
   onboardingProfileFromForm,
   validOnboardingPassword,
 } from "@/lib/onboarding";
+import {
+  applyOnboardingEmail,
+  onboardingEmailUnavailable,
+} from "@/lib/onboarding-email";
 import { passwordHelp } from "@/lib/password";
 import { savePendingOnboardingAuth } from "@/lib/onboarding-auth";
 import {
@@ -92,8 +97,16 @@ export async function finishOnboarding(
     };
   }
   const parsed = onboardingProfileFromForm(form);
-  if (!parsed.success)
-    return { error: "Confira os dados do cadastro antes de continuar." };
+  if (!parsed.success) {
+    const emailIssue = parsed.error.issues.find(
+      (issue) => issue.path[0] === "email",
+    );
+    return {
+      error:
+        emailIssue?.message ??
+        "Confira os dados do cadastro antes de continuar.",
+    };
+  }
   const password = checkedPassword(form);
   if (!password)
     return {
@@ -103,9 +116,22 @@ export async function finishOnboarding(
   if (!provider)
     return { error: "A configuração do primeiro acesso está indisponível." };
   const profile = parsed.data;
+  const emailChange = await applyOnboardingEmail(provider.auth.admin, {
+    userId: user.id,
+    currentEmail: user.email ?? "",
+    nextEmail: profile.email,
+  });
+  if (!emailChange.ok)
+    return {
+      error:
+        emailChange.reason === "taken"
+          ? onboardingEmailTaken
+          : onboardingEmailUnavailable,
+    };
   const name = `${profile.first_name} ${profile.last_name}`;
   const { error } = await savePendingOnboardingAuth(client.auth, password, {
     ...profile,
+    email: emailChange.email,
     display_name: name,
   });
   if (error) {

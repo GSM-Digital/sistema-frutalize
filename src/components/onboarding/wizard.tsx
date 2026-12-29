@@ -30,6 +30,7 @@ const questions = onboardingSteps;
 const autocomplete = {
   first_name: "given-name",
   last_name: "family-name",
+  email: "email",
   phone: "tel",
   birth_date: "bday",
   password: "new-password",
@@ -52,6 +53,7 @@ export function OnboardingWizard({
 }) {
   const [answers, setAnswers] = useState(() => ({
     ...defaultOnboardingProfile(invitedName),
+    email,
     password: "",
     confirmation: "",
   }));
@@ -211,7 +213,7 @@ export function OnboardingWizard({
           <dl className="onboarding-invite-info">
             <div>
               <dt>E-mail</dt>
-              <dd>{email}</dd>
+              <dd>{answers.email.trim() || email}</dd>
             </div>
             <div>
               <dt>Perfil de acesso</dt>
@@ -254,7 +256,7 @@ export function OnboardingWizard({
         </div>
       </div>
 
-      <form className="onboarding-composer" onSubmit={advance}>
+      <form className="onboarding-composer" onSubmit={advance} noValidate>
         <div className="onboarding-step-heading">
           <span className="onboarding-step-icon">
             <Icon name="bot" size={19} />
@@ -370,7 +372,9 @@ export function OnboardingWizard({
                   const next =
                     answerKey === "phone"
                       ? applyMask("phone", event.target.value)
-                      : event.target.value;
+                      : answerKey === "email"
+                        ? event.target.value.replace(/\s+/g, "")
+                        : event.target.value;
                   updateAnswer(answerKey, next);
                 }}
                 type={
@@ -378,7 +382,9 @@ export function OnboardingWizard({
                     ? "date"
                     : answerKey === "phone"
                       ? "tel"
-                      : "text"
+                      : answerKey === "email"
+                        ? "email"
+                        : "text"
                 }
                 enterKeyHint={isLast ? "done" : "next"}
                 placeholder={
@@ -386,11 +392,22 @@ export function OnboardingWizard({
                     ? "(00) 00000-0000"
                     : answerKey === "birth_date"
                       ? undefined
-                      : question.label
+                      : answerKey === "email"
+                        ? "nome@empresa.com"
+                        : question.label
                 }
                 max={answerKey === "birth_date" ? businessDate() : undefined}
                 min={answerKey === "birth_date" ? "1900-01-01" : undefined}
-                inputMode={answerKey === "phone" ? "tel" : undefined}
+                inputMode={
+                  answerKey === "phone"
+                    ? "tel"
+                    : answerKey === "email"
+                      ? "email"
+                      : undefined
+                }
+                autoCapitalize={answerKey === "email" ? "none" : undefined}
+                autoCorrect={answerKey === "email" ? "off" : undefined}
+                spellCheck={answerKey === "email" ? false : undefined}
                 autoComplete={autocomplete[answerKey]}
                 maxLength={question.maxLength}
                 disabled={pending}

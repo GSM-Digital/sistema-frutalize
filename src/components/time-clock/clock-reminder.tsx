@@ -9,21 +9,20 @@ import { useOverlayFocus } from "@/components/use-overlay-focus";
 import {
   hasSeenClockReminder,
   isTimeClockPath,
-  markClockReminderSeen,
   saoPauloDate,
+  shouldRemindClockIn,
   shouldOfferClockReminder,
   shouldRunClockReminderCheck,
   timeClockPath,
   type ClockReminderCheckTrigger,
 } from "@/lib/time-clock/reminder";
 
-function browserStorage() {
-  try {
-    return window.localStorage;
-  } catch {
-    return null;
-  }
-}
+import {
+  clearClockPendingBanner,
+  dismissClockReminder,
+  reminderStorage as browserStorage,
+  subscribeClockReminder,
+} from "@/lib/time-clock/reminder-storage";
 
 export function ClockReminder({ userId }: { userId: string }) {
   const pathname = usePathname();
@@ -37,8 +36,17 @@ export function ClockReminder({ userId }: { userId: string }) {
   const dialogOpen = open && !isTimeClockPath(pathname);
 
   const dismissToday = useCallback(() => {
-    markClockReminderSeen(browserStorage(), userId, saoPauloDate());
+    dismissClockReminder(userId);
     setOpen(false);
+  }, [userId]);
+
+  useEffect(() => {
+    return subscribeClockReminder((change) => {
+      if (!change || !change.userId || change.userId === userId) {
+        requestId.current += 1;
+        setOpen(false);
+      }
+    });
   }, [userId]);
 
   const evaluate = useCallback(
@@ -66,9 +74,15 @@ export function ClockReminder({ userId }: { userId: string }) {
         if (currentRequest !== requestId.current) return;
         lastCheckedDate.current = status.date || today;
         const currentPath = window.location.pathname;
+        if (status.ok && status.clockedIn && status.user.id === userId)
+          clearClockPendingBanner(userId, status.date);
+        const remind =
+          status.ok &&
+          status.user.id === userId &&
+          shouldRemindClockIn(status.user, saoPauloDate(), status);
         const offer = shouldOfferClockReminder({
           pathname: currentPath,
-          hasClockedInToday: !status.ok || status.clockedIn,
+          hasClockedInToday: !remind,
           seenToday: hasSeenClockReminder(
             browserStorage(),
             userId,

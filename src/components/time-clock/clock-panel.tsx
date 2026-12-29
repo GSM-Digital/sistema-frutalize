@@ -20,6 +20,7 @@ import {
   type TimeClockEntryType,
 } from "@/lib/time-clock/geo";
 import { timeClockSequenceState } from "@/lib/time-clock/sequence";
+import { notifyClockInRecorded } from "@/lib/time-clock/reminder-storage";
 
 export type TimeClockSettings = {
   location_name: string;
@@ -191,6 +192,8 @@ export function TimeClockPanel({
         showError(result.error);
         return;
       }
+      if (!preview && entryType === "entrada")
+        notifyClockInRecorded(result.userId);
       setPhotoFile(null);
       if (previewUrl) URL.revokeObjectURL(previewUrl);
       setPreviewUrl("");

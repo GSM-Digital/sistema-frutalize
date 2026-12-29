@@ -14,6 +14,8 @@ import { Navigation } from "@/components/inventory/navigation";
 import { SidebarControls } from "@/components/inventory/sidebar-controls";
 import { StaffPresence } from "@/components/staff-presence";
 import { ClockReminder } from "@/components/time-clock/clock-reminder";
+import { ClockPendingBanner } from "@/components/time-clock/clock-pending-banner";
+import { canReceiveClockReminder } from "@/lib/time-clock/reminder";
 import { logout } from "./actions";
 
 export const instant = false;
@@ -56,8 +58,7 @@ export default async function DashboardLayout({
   return (
     <DashboardShell>
       <StaffPresence />
-      {access.member.role === "collaborator" ||
-      access.member.role === "manager" ? (
+      {canReceiveClockReminder(access.member.role) ? (
         <ClockReminder userId={access.user.id} />
       ) : null}
       <a href="#conteudo" className="skip-link">
@@ -103,6 +104,9 @@ export default async function DashboardLayout({
         />
       </aside>
       <div className="app-body">
+        {canReceiveClockReminder(access.member.role) ? (
+          <ClockPendingBanner userId={access.user.id} />
+        ) : null}
         <main id="conteudo" className="app-content layout-stack">
           {children}
         </main>

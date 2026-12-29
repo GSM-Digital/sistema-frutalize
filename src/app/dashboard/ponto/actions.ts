@@ -11,6 +11,7 @@ import {
   type TimeClockEntryType,
 } from "@/lib/time-clock/geo";
 import { saoPauloDate } from "@/lib/time-clock/reminder";
+import { isScheduledWorkday } from "@/lib/time-clock/work-schedule";
 import {
   resolveActiveTimeClockShift,
   timeClockSequenceState,
@@ -32,30 +33,42 @@ export async function getTodayClockInStatus() {
       ok: false as const,
       date,
       clockedIn: false,
+      isWorkdayToday: true,
       nextPunch: "entrada" as const,
       nextPunchLabel: "Entrada",
     };
 
   const range = timeClockShiftRange();
-  const { data, error } = await access.supabase
-    .from("time_clock_entries")
-    .select("entry_type, recorded_at")
-    .eq("staff_member_id", access.user.id)
-    .gte("recorded_at", range.startIso)
-    .lt("recorded_at", range.endIso)
-    .order("recorded_at", { ascending: true });
+  const [entriesResult, scheduleResult] = await Promise.all([
+    access.supabase
+      .from("time_clock_entries")
+      .select("entry_type, recorded_at")
+      .eq("staff_member_id", access.user.id)
+      .gte("recorded_at", range.startIso)
+      .lt("recorded_at", range.endIso)
+      .order("recorded_at", { ascending: true }),
+    access.supabase
+      .from("staff_work_schedules")
+      .select("weekday, works")
+      .eq("staff_member_id", access.user.id),
+  ]);
 
-  if (error)
+  if (entriesResult.error)
     return {
       ok: false as const,
       date,
       clockedIn: false,
+      isWorkdayToday: true,
       nextPunch: "entrada" as const,
       nextPunchLabel: "Entrada",
     };
 
+  const isWorkdayToday = scheduleResult.error
+    ? true
+    : isScheduledWorkday(scheduleResult.data ?? [], date);
+
   const shift = resolveActiveTimeClockShift(
-    (data ?? []).map((entry) => ({
+    (entriesResult.data ?? []).map((entry) => ({
       entry_type: entry.entry_type as TimeClockEntryType,
       recorded_at: entry.recorded_at,
     })),
@@ -68,6 +81,7 @@ export async function getTodayClockInStatus() {
     date,
     user: { id: access.user.id, role: access.member.role as string | null },
     clockedIn: sequence.done.includes("entrada"),
+    isWorkdayToday,
     nextPunch: sequence.suggested,
     nextPunchLabel: sequence.suggested
       ? timeClockEntryLabels[sequence.suggested]

@@ -6,7 +6,14 @@ import { ErrorAlert } from "@/components/feedback/error-alert";
 import { MaskedInput } from "@/components/masked-input";
 import { displayPhone, formatPhone } from "@/lib/formatters";
 import { SubmitButton } from "@/components/submit-button";
-import { getAdminUsers, getOnboardingDetails, roleName } from "../../users";
+import {
+  getAdminUsers,
+  getMemberWorkSchedule,
+  getOnboardingDetails,
+  roleName,
+} from "../../users";
+import { formatWorkScheduleSummary } from "@/lib/time-clock/work-schedule";
+import { WorkScheduleEditor } from "./work-schedule-editor";
 import type { SearchParams } from "@/lib/inventory/types";
 import { teamNavigationLink } from "@/lib/navigation";
 import { StaffActivity } from "./staff-activity";
@@ -34,7 +41,10 @@ export default async function UserAccountPage({
   const { id } = await params;
   const user = (await getAdminUsers()).find((item) => item.id === id);
   if (!user) notFound();
-  const onboarding = await getOnboardingDetails(id);
+  const [onboarding, workScheduleRows] = await Promise.all([
+    getOnboardingDetails(id),
+    user.role === "admin" ? Promise.resolve([]) : getMemberWorkSchedule(id),
+  ]);
   const search = await searchParams;
   const { erro, ok } = search;
 
@@ -109,6 +119,12 @@ export default async function UserAccountPage({
                 : "Não informada"}
             </dd>
           </div>
+          {user.role !== "admin" && (
+            <div>
+              <dt>Jornada</dt>
+              <dd>{formatWorkScheduleSummary(workScheduleRows)}</dd>
+            </div>
+          )}
         </dl>
       </section>
       {onboarding && canRegenerateFirstAccessLink(onboarding.completedAt) && (
@@ -202,6 +218,9 @@ export default async function UserAccountPage({
           </label>
         </EditForm>
       </section>
+      {user.role !== "admin" && (
+        <WorkScheduleEditor userId={user.id} initialRows={workScheduleRows} />
+      )}
       <section className="panel panel-inset account-panel">
         <h2>Senhas</h2>
         <p className="muted">

@@ -5623,12 +5623,9 @@ tbody tr:hover {
   box-shadow: 0 24px 70px rgb(8 14 10 / 0.35);
   padding: clamp(1.25rem, 3vw, 1.75rem);
 }
-.clock-reminder-dialog:focus {
-  outline: none;
-}
+.clock-reminder-dialog:focus,
 .clock-reminder-dialog:focus-visible {
-  outline: 3px solid var(--brand);
-  outline-offset: 3px;
+  outline: none;
 }
 .clock-reminder-icon {
   display: grid;

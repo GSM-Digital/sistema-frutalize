@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Icon } from "@/components/inventory/icon";
 import {
   isGetUserMediaAvailable,
@@ -43,6 +43,7 @@ export function TimeClockLivePhoto({
   onCapture: (file: File) => void;
   onClear: () => void;
 }) {
+  const guideId = useId();
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const fallbackInput = useRef<HTMLInputElement>(null);
@@ -140,14 +141,31 @@ export function TimeClockLivePhoto({
 
   return (
     <div className="time-clock-camera">
-      <video
-        ref={videoRef}
-        className={`time-clock-camera-preview is-mirrored${showLive ? "" : " is-hidden"}`}
-        playsInline
-        muted
-        autoPlay
-        aria-label="Prévia ao vivo da câmera frontal"
-      />
+      <div
+        className={
+          showLive
+            ? "time-clock-camera-frame"
+            : "time-clock-camera-frame is-hidden"
+        }
+      >
+        <video
+          ref={videoRef}
+          className={`time-clock-camera-preview is-mirrored${showLive ? "" : " is-hidden"}`}
+          playsInline
+          muted
+          autoPlay
+          aria-label="Prévia ao vivo da câmera frontal"
+          aria-describedby={mode === "live" ? guideId : undefined}
+        />
+        {mode === "live" && (
+          <div className="time-clock-camera-guide">
+            <span className="time-clock-camera-oval" aria-hidden="true" />
+            <span id={guideId} className="time-clock-camera-guide-text">
+              Posicione seu rosto dentro do contorno
+            </span>
+          </div>
+        )}
+      </div>
       {previewUrl && mode === "review" && (
         <Image
           src={previewUrl}

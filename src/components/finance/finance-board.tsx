@@ -16,6 +16,7 @@ import {
   type PaymentMethodOption,
 } from "@/lib/finance/accounts";
 import { FilterForm } from "@/components/filter-form";
+import { CollapsibleFilters } from "@/components/collapsible-filters";
 import { FinanceAssistant } from "@/components/finance/finance-assistant";
 import { FinanceChart } from "@/components/finance/finance-chart";
 import { FinancePricing } from "@/components/finance/finance-pricing";
@@ -26,7 +27,6 @@ import {
   type FinanceCostSettings,
   type PulpPricingRow,
 } from "@/lib/finance/pricing";
-import { Icon } from "@/components/inventory/icon";
 import { EmptyState, Pagination, Panel } from "@/components/inventory/ui";
 import { MaskedInput } from "@/components/masked-input";
 import { money } from "@/lib/inventory/format";
@@ -311,7 +311,6 @@ export function FinanceBoard({
   );
   const [state, setState] = useState<FinanceActionState>({});
   const [pending, setPending] = useState(false);
-  const [filtersOpen, setFiltersOpen] = useState(false);
   const [expandedIds, setExpandedIds] = useState<string[]>([]);
   const settleDialog = useRef<HTMLDialogElement>(null);
   const createDialog = useRef<HTMLDialogElement>(null);
@@ -521,30 +520,18 @@ export function FinanceBoard({
             </div>
           }
         >
-          <div className="finance-filter-shell no-print">
-            <button
-              type="button"
-              className={`btn btn-secondary finance-filter-toggle${filtersOpen ? " is-open" : ""}${filtersActive ? " is-active" : ""}`}
-              aria-expanded={filtersOpen}
-              aria-controls="finance-filter-panel"
-              onClick={() => setFiltersOpen((open) => !open)}
-            >
-              <Icon name="filter" size={16} />
-              <span>Filtros</span>
-              <span className="finance-filter-period">{periodLabel}</span>
-              {filtersActive && (
-                <>
-                  <span className="finance-filter-dot" aria-hidden="true" />
-                  <span className="sr-only">Há filtros aplicados</span>
-                </>
-              )}
-              <span className="finance-filter-chevron" aria-hidden="true" />
-            </button>
-            <div
-              id="finance-filter-panel"
-              className="finance-filter-panel"
-              hidden={!filtersOpen}
-            >
+          <CollapsibleFilters
+            className="finance-filter-shell no-print"
+            activeCount={
+              [
+                filters.q,
+                filters.kind !== "todos",
+                filters.period.preset !== "mes",
+              ].filter(Boolean).length
+            }
+            detail={periodLabel}
+          >
+            <div id="finance-filter-panel" className="finance-filter-panel">
               <div className="finance-period" role="group" aria-label="Período">
                 {periodShortcuts.map((item) => (
                   <Link
@@ -650,7 +637,7 @@ export function FinanceBoard({
                 )}
               </FilterForm>
             </div>
-          </div>
+          </CollapsibleFilters>
 
           <FinanceChart series={series} categories={categories} />
 

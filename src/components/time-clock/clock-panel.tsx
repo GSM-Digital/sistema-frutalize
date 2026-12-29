@@ -21,6 +21,7 @@ import {
 } from "@/lib/time-clock/geo";
 import { timeClockSequenceState } from "@/lib/time-clock/sequence";
 import { notifyClockInRecorded } from "@/lib/time-clock/reminder-storage";
+import { CollapsibleFilters } from "@/components/collapsible-filters";
 
 export type TimeClockSettings = {
   location_name: string;
@@ -495,7 +496,12 @@ export function TimeClockPanel({
             <div className="panel-heading">
               <h2>Registros de ponto</h2>
             </div>
-            <div className="panel-inset grid gap-4">
+            <CollapsibleFilters
+              activeCount={
+                [filterStaff, filterType, filterFrom, filterTo].filter(Boolean)
+                  .length
+              }
+            >
               <div className="form-grid">
                 <div className="field">
                   <label htmlFor="ponto-colab">Colaborador</label>
@@ -546,6 +552,8 @@ export function TimeClockPanel({
                   />
                 </div>
               </div>
+            </CollapsibleFilters>
+            <div className="panel-inset grid gap-4">
               {filteredHistory.length ? (
                 <>
                   <ul

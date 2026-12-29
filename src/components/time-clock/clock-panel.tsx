@@ -366,11 +366,11 @@ export function TimeClockPanel({
 
       {isAdmin && (
         <>
-          <section className="panel">
-            <div className="panel-heading">
-              <h2>Local de referência</h2>
-            </div>
-            <div className="panel-inset grid gap-4">
+          <details className="panel finance-side-panel">
+            <summary className="finance-side-summary">
+              Local de referência
+            </summary>
+            <div className="finance-side-body grid gap-4">
               <div className="form-grid">
                 <div className="field">
                   <label htmlFor="ponto-local">Nome do local</label>
@@ -427,7 +427,7 @@ export function TimeClockPanel({
                 </button>
               </div>
             </div>
-          </section>
+          </details>
 
           <section className="panel">
             <div className="panel-heading">

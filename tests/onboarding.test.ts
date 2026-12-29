@@ -22,12 +22,12 @@ test("o cadastro aceita dados pessoais e ignora a função, o setor e o perfil d
   const form = new FormData();
   for (const [key, value] of Object.entries({
     ...defaultOnboardingProfile("Daniela Souza de Oliveira"),
+    email: "daniela@example.invalid",
     phone: "(62) 99999-1234",
     birth_date: "1996-02-29",
     job_title: "Função enviada pela pessoa",
     department: "Setor enviado pela pessoa",
     role: "admin",
-    email: "outra-pessoa@example.invalid",
     user_id: "outro-usuario",
   }))
     form.set(key, value);
@@ -36,6 +36,7 @@ test("o cadastro aceita dados pessoais e ignora a função, o setor e o perfil d
   assert.deepEqual(result.data, {
     first_name: "Daniela",
     last_name: "Souza de Oliveira",
+    email: "daniela@example.invalid",
     phone: "(62) 99999-1234",
     birth_date: "1996-02-29",
   });
@@ -50,8 +51,12 @@ test("usa a mesma regra de senha na etapa guiada e no servidor", () => {
 });
 
 test("o primeiro acesso guiado pede senha e confirmação na mesma etapa", () => {
-  assert.equal(onboardingStepCount, 5);
-  assert.equal(onboardingSteps.length, 5);
+  assert.equal(onboardingStepCount, 6);
+  assert.equal(onboardingSteps.length, 6);
+  assert.deepEqual(
+    onboardingSteps.map((step) => step.field),
+    ["first_name", "last_name", "email", "phone", "birth_date", "password"],
+  );
   assert.equal(onboardingSteps.at(-1)?.field, "password");
   assert.equal(
     onboardingSteps.filter((step) => step.field === "password").length,
@@ -141,10 +146,11 @@ test("preserva falhas de senha e de gravação do perfil no primeiro acesso", as
   }
 });
 
-test("exige nome, sobrenome, telefone válido e data de nascimento válida", () => {
+test("exige nome, sobrenome, e-mail válido, telefone válido e data de nascimento válida", () => {
   const valid = {
     first_name: "Daniela",
     last_name: "Souza",
+    email: "daniela@example.invalid",
     phone: "(62) 99999-1234",
     birth_date: "1996-02-29",
   };
@@ -163,4 +169,44 @@ test("exige nome, sobrenome, telefone válido e data de nascimento válida", () 
   assert.equal(validateOnboardingAnswer("birth_date", "1996-02-29"), null);
   assert.equal(inviteToken.safeParse("abc").success, false);
   assert.equal(inviteToken.safeParse("a".repeat(64)).success, true);
+});
+
+test("valida o e-mail do primeiro acesso com mensagem específica e normaliza", () => {
+  for (const invalid of [
+    "",
+    "   ",
+    "daniela",
+    "daniela@",
+    "@example.com",
+    "daniela@example",
+    "daniela example@example.com",
+  ])
+    assert.equal(
+      validateOnboardingAnswer("email", invalid),
+      "Informe um e-mail válido, no formato nome@empresa.com.",
+      invalid,
+    );
+  assert.equal(
+    validateOnboardingAnswer("email", "  Daniela@Example.Invalid "),
+    null,
+  );
+  const form = new FormData();
+  for (const [key, value] of Object.entries({
+    first_name: "Daniela",
+    last_name: "Souza",
+    email: "  Daniela@Example.Invalid ",
+    phone: "(62) 99999-1234",
+    birth_date: "1996-02-29",
+  }))
+    form.set(key, value);
+  const parsed = onboardingProfileFromForm(form);
+  assert.ok(parsed.success);
+  assert.equal(parsed.data.email, "daniela@example.invalid");
+
+  const wizard = source("src/components/onboarding/wizard.tsx");
+  assert.match(wizard, /email,\n\s+password/);
+  assert.match(wizard, /answerKey === "email"\s*\? "email"/);
+  const actions = source("src/app/primeiro-acesso/actions.ts");
+  assert.match(actions, /applyOnboardingEmail\(provider\.auth\.admin/);
+  assert.match(actions, /onboardingEmailTaken/);
 });

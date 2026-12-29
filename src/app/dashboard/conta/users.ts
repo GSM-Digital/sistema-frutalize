@@ -50,3 +50,13 @@ export async function getOnboardingDetails(id: string) {
     birthDate: birthDate.success ? birthDate.data : null,
   };
 }
+
+export async function getMemberWorkSchedule(id: string) {
+  const { supabase } = await requireStaff();
+  const { data, error } = await supabase
+    .from("staff_work_schedules")
+    .select("weekday, works, start_time, end_time, break_minutes")
+    .eq("staff_member_id", id);
+  if (error || !Array.isArray(data)) return [];
+  return data;
+}

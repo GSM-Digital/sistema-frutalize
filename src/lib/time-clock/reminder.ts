@@ -117,18 +117,25 @@ export function canReceiveClockReminder(
   return role === "collaborator" || role === "manager";
 }
 
+export type ClockReminderStatus = {
+  ok: boolean;
+  date: string;
+  clockedIn: boolean;
+  isWorkdayToday?: boolean;
+};
+
 /**
  * Decisão única para o pop-up e para a faixa de ponto pendente.
- * Aqui entra, na próxima etapa, a jornada de trabalho de cada usuário,
- * para ocultar os dois avisos nos dias de folga.
+ * Oculta os dois avisos nos dias de folga da jornada configurada do usuário.
  */
 export function shouldRemindClockIn(
   user: ClockReminderUser,
   today: string,
-  status: { ok: boolean; date: string; clockedIn: boolean },
+  status: ClockReminderStatus,
 ): boolean {
   if (!user.id || !canReceiveClockReminder(user.role)) return false;
   if (!today || !status.ok || status.date !== today) return false;
+  if (status.isWorkdayToday === false) return false;
   return !status.clockedIn;
 }
 
@@ -137,7 +144,7 @@ export function shouldShowClockPendingBanner(input: {
   today: string;
   pathname: string;
   dismissedToday: boolean;
-  status: { ok: boolean; date: string; clockedIn: boolean };
+  status: ClockReminderStatus;
 }): boolean {
   if (!input.dismissedToday || isTimeClockPath(input.pathname)) return false;
   return shouldRemindClockIn(input.user, input.today, input.status);

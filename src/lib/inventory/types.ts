@@ -450,6 +450,16 @@ export type Database = {
         notes: string | null;
         created_at: string;
       }>;
+      staff_work_schedules: Table<{
+        staff_member_id: string;
+        weekday: number;
+        works: boolean;
+        start_time: string | null;
+        end_time: string | null;
+        break_minutes: number;
+        updated_at: string;
+        updated_by: string | null;
+      }>;
     } & AgentDatabaseTables;
     Views: {
       inventory_variants: View<InventoryVariant>;
@@ -681,6 +691,10 @@ export type Database = {
         };
         save_time_clock_settings: {
           Args: { p_data: Json };
+          Returns: undefined;
+        };
+        save_staff_work_schedule: {
+          Args: { p_user_id: string; p_days: Json };
           Returns: undefined;
         };
         save_production_progress: {

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { FilterForm } from "@/components/filter-form";
+import { CollapsibleFilters } from "@/components/collapsible-filters";
 import { EditForm } from "@/components/edit-form";
 import { PageHeading, Pagination } from "@/components/inventory/ui";
 import { ReportTrigger } from "@/components/support/report-dialog";
@@ -123,48 +124,59 @@ export default async function SupportPage({
           </Link>
         ))}
       </section>
-      <FilterForm
-        action={supportPath}
-        className="filter-bar support-filters"
-        label="Filtrar relatos"
-        values={supportQueueFilterValues(query)}
-        page={query.page}
+      <CollapsibleFilters
+        className="collapsible-filters-card"
+        activeCount={
+          [query.q, query.status !== "all", query.ascending].filter(Boolean)
+            .length
+        }
       >
-        <div className="filter-search">
-          <label className="sr-only" htmlFor="support-search">
-            Buscar relatos
+        <FilterForm
+          action={supportPath}
+          className="filter-bar support-filters"
+          label="Filtrar relatos"
+          values={supportQueueFilterValues(query)}
+          page={query.page}
+        >
+          <div className="filter-search">
+            <label className="sr-only" htmlFor="support-search">
+              Buscar relatos
+            </label>
+            <input
+              id="support-search"
+              type="search"
+              name="q"
+              defaultValue={query.q}
+              maxLength={80}
+              placeholder="Descrição, pessoa, página ou resolução…"
+            />
+          </div>
+          <label className="field">
+            <span className="field-label">Situação</span>
+            <select
+              name="status"
+              defaultValue={query.status === "all" ? "" : query.status}
+            >
+              <option value="">Todas</option>
+              {supportQueueStatusEntries.map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
           </label>
-          <input
-            id="support-search"
-            type="search"
-            name="q"
-            defaultValue={query.q}
-            maxLength={80}
-            placeholder="Descrição, pessoa, página ou resolução…"
-          />
-        </div>
-        <label className="field">
-          <span className="field-label">Situação</span>
-          <select
-            name="status"
-            defaultValue={query.status === "all" ? "" : query.status}
-          >
-            <option value="">Todas</option>
-            {supportQueueStatusEntries.map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="field">
-          <span className="field-label">Data de envio</span>
-          <select name="ordem" defaultValue={query.ascending ? "asc" : "desc"}>
-            <option value="desc">Mais recentes primeiro</option>
-            <option value="asc">Mais antigos primeiro</option>
-          </select>
-        </label>
-      </FilterForm>
+          <label className="field">
+            <span className="field-label">Data de envio</span>
+            <select
+              name="ordem"
+              defaultValue={query.ascending ? "asc" : "desc"}
+            >
+              <option value="desc">Mais recentes primeiro</option>
+              <option value="asc">Mais antigos primeiro</option>
+            </select>
+          </label>
+        </FilterForm>
+      </CollapsibleFilters>
       {params.salvo && (
         <p className="form-success" role="status">
           Chamado atualizado.

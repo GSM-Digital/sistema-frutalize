@@ -1,4 +1,5 @@
 import { FilterForm } from "@/components/filter-form";
+import { CollapsibleFilters } from "@/components/collapsible-filters";
 import Link from "next/link";
 import { getDashboardAccess } from "@/lib/auth";
 import { addDays, businessDate, listParams } from "@/lib/inventory/validation";
@@ -114,57 +115,61 @@ export default async function LotsPage({
         </div>
       </PageHeading>
       <Panel title="Posição do estoque">
-        <FilterForm
-          action={stockArea.href}
-          label="Filtrar lotes"
-          values={{
-            q,
-            validade: expiry,
-            zerados: includeEmpty ? "1" : "",
-          }}
-          page={currentPage}
+        <CollapsibleFilters
+          activeCount={[q, expiry, includeEmpty].filter(Boolean).length}
         >
-          <div className="filter-search">
-            <label htmlFor="lot-search" className="sr-only">
-              Buscar item, lote, fornecedor ou local
+          <FilterForm
+            action={stockArea.href}
+            label="Filtrar lotes"
+            values={{
+              q,
+              validade: expiry,
+              zerados: includeEmpty ? "1" : "",
+            }}
+            page={currentPage}
+          >
+            <div className="filter-search">
+              <label htmlFor="lot-search" className="sr-only">
+                Buscar item, lote, fornecedor ou local
+              </label>
+              <input
+                id="lot-search"
+                name="q"
+                defaultValue={q}
+                type="search"
+                maxLength={80}
+                placeholder="Produto, L 0001, fornecedor ou local…"
+              />
+            </div>
+            <div>
+              <label htmlFor="lot-expiry" className="sr-only">
+                Validade
+              </label>
+              <select name="validade" id="lot-expiry" defaultValue={expiry}>
+                <option value="">Todas as validades</option>
+                <option value="proximos">Vencem em até 30 dias</option>
+                <option value="vencidos">Vencidos</option>
+              </select>
+            </div>
+            <label className="check-label">
+              <input
+                type="checkbox"
+                name="zerados"
+                value="1"
+                defaultChecked={includeEmpty}
+              />
+              Incluir sem saldo
             </label>
-            <input
-              id="lot-search"
-              name="q"
-              defaultValue={q}
-              type="search"
-              maxLength={80}
-              placeholder="Produto, L 0001, fornecedor ou local…"
-            />
-          </div>
-          <div>
-            <label htmlFor="lot-expiry" className="sr-only">
-              Validade
-            </label>
-            <select name="validade" id="lot-expiry" defaultValue={expiry}>
-              <option value="">Todas as validades</option>
-              <option value="proximos">Vencem em até 30 dias</option>
-              <option value="vencidos">Vencidos</option>
-            </select>
-          </div>
-          <label className="check-label">
-            <input
-              type="checkbox"
-              name="zerados"
-              value="1"
-              defaultChecked={includeEmpty}
-            />
-            Incluir sem saldo
-          </label>
-          {(q || expiry || includeEmpty) && (
-            <Link
-              className="filter-clear text-link text-sm"
-              href={stockArea.href}
-            >
-              Limpar
-            </Link>
-          )}
-        </FilterForm>
+            {(q || expiry || includeEmpty) && (
+              <Link
+                className="filter-clear text-link text-sm"
+                href={stockArea.href}
+              >
+                Limpar
+              </Link>
+            )}
+          </FilterForm>
+        </CollapsibleFilters>
         {lots.length ? (
           <LotsTable
             key={`${q}:${currentPage}:${expiry}:${includeEmpty}:${filtered.length}`}

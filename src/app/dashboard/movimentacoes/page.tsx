@@ -1,4 +1,5 @@
 import { FilterForm } from "@/components/filter-form";
+import { CollapsibleFilters } from "@/components/collapsible-filters";
 import Link from "next/link";
 import { getAccess } from "@/lib/auth";
 import { listParams } from "@/lib/inventory/validation";
@@ -53,47 +54,49 @@ export default async function MovementsPage({
         title="Livro de movimentações"
         description="Ordenado pela data real do registro. Horários de Brasília."
       >
-        <FilterForm
-          action="/dashboard/movimentacoes"
-          label="Filtrar movimentações"
-          values={{ q, tipo: kind }}
-          page={page}
-        >
-          <div className="filter-search">
-            <label className="sr-only" htmlFor="movement-search">
-              Buscar item, lote, responsável ou motivo
-            </label>
-            <input
-              type="search"
-              id="movement-search"
-              name="q"
-              defaultValue={q}
-              maxLength={80}
-              placeholder="Produto, lote, responsável ou motivo…"
-            />
-          </div>
-          <div>
-            <label className="sr-only" htmlFor="movement-kind">
-              Tipo de movimento
-            </label>
-            <select id="movement-kind" name="tipo" defaultValue={kind}>
-              <option value="">Todos os tipos</option>
-              {Object.entries(movementKinds).map(([key, label]) => (
-                <option value={key} key={key}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </div>
-          {(q || kind) && (
-            <Link
-              className="filter-clear text-link text-sm"
-              href="/dashboard/movimentacoes"
-            >
-              Limpar
-            </Link>
-          )}
-        </FilterForm>
+        <CollapsibleFilters activeCount={[q, kind].filter(Boolean).length}>
+          <FilterForm
+            action="/dashboard/movimentacoes"
+            label="Filtrar movimentações"
+            values={{ q, tipo: kind }}
+            page={page}
+          >
+            <div className="filter-search">
+              <label className="sr-only" htmlFor="movement-search">
+                Buscar item, lote, responsável ou motivo
+              </label>
+              <input
+                type="search"
+                id="movement-search"
+                name="q"
+                defaultValue={q}
+                maxLength={80}
+                placeholder="Produto, lote, responsável ou motivo…"
+              />
+            </div>
+            <div>
+              <label className="sr-only" htmlFor="movement-kind">
+                Tipo de movimento
+              </label>
+              <select id="movement-kind" name="tipo" defaultValue={kind}>
+                <option value="">Todos os tipos</option>
+                {Object.entries(movementKinds).map(([key, label]) => (
+                  <option value={key} key={key}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            {(q || kind) && (
+              <Link
+                className="filter-clear text-link text-sm"
+                href="/dashboard/movimentacoes"
+              >
+                Limpar
+              </Link>
+            )}
+          </FilterForm>
+        </CollapsibleFilters>
         {data.length ? (
           <MovementsTable movements={data} />
         ) : (

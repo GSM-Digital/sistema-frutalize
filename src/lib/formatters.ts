@@ -145,6 +145,50 @@ export function parseMoney(value: string): number | null {
   return amount;
 }
 
+const trailingUnitPattern =
+  /\s*(?:kg|kgs|g|gr|mg|l|lt|ml|un|und|unid|unidades?|cx|caixas?|pct|pacotes?)\.?$/i;
+
+export function parseDecimal(value: string, maxDecimals = 3): number | null {
+  const cleaned = value
+    .trim()
+    .replace(trailingUnitPattern, "")
+    .replace(/\s+/g, "");
+  if (!cleaned) return null;
+  let normalized = cleaned;
+  const hasComma = cleaned.includes(",");
+  const hasDot = cleaned.includes(".");
+  if (hasComma && hasDot) {
+    normalized =
+      cleaned.lastIndexOf(",") > cleaned.lastIndexOf(".")
+        ? cleaned.replace(/\./g, "").replace(",", ".")
+        : cleaned.replace(/,/g, "");
+  } else if (hasComma) {
+    normalized = /^\d{1,3}(?:,\d{3}){2,}$/.test(cleaned)
+      ? cleaned.replace(/,/g, "")
+      : cleaned.replace(",", ".");
+  } else if (/^\d{1,3}(?:\.\d{3})+$/.test(cleaned) && maxDecimals < 3) {
+    normalized = cleaned.replace(/\./g, "");
+  }
+  if (!new RegExp("^\\d+(?:\\.\\d{1," + maxDecimals + "})?$").test(normalized))
+    return null;
+  const parsed = Number(normalized);
+  if (!Number.isFinite(parsed) || parsed < 0 || parsed > 999999999) return null;
+  return parsed;
+}
+
+export function normalizeDecimalInput(value: string, maxDecimals = 3) {
+  const parsed = parseDecimal(value, maxDecimals);
+  if (parsed === null) return value.trim();
+  return String(parsed).replace(".", ",");
+}
+
+export function parseIntegerInput(value: string): number | null {
+  const cleaned = value.trim().replace(/[\s.]/g, "");
+  if (!cleaned || !/^\d+$/.test(cleaned)) return null;
+  const parsed = Number(cleaned);
+  return Number.isSafeInteger(parsed) ? parsed : null;
+}
+
 export function formatMoneyInput(value: string | number) {
   const amount = typeof value === "number" ? value : parseMoney(value);
   if (amount === null) {

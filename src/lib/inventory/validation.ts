@@ -6,6 +6,8 @@ import {
   isValidEmail,
   isValidPhone,
   normalizeEmail,
+  parseDecimal,
+  parseIntegerInput,
   parseMoney,
 } from "../formatters";
 import {
@@ -50,24 +52,14 @@ export function decimalField(
   allowZero = false,
   optional = false,
 ) {
-  const raw = textField(
-    data,
-    key,
-    "Quantidade / valor",
-    optional ? 0 : 1,
-    24,
-  ).replace(",", ".");
+  const raw = textField(data, key, "Quantidade / valor", optional ? 0 : 1, 32);
   if (optional && !raw) return null;
-  if (!new RegExp(`^\\d+(?:\\.\\d{1,${decimals}})?$`).test(raw))
+  const value = parseDecimal(raw, decimals);
+  if (value === null)
     throw new ValidationError(
-      `Informe até ${decimals} casas decimais, sem separador de milhar.`,
+      `Informe um número válido com até ${decimals} casas decimais.`,
     );
-  const value = Number(raw);
-  if (
-    !Number.isFinite(value) ||
-    value > 999999999 ||
-    (allowZero ? value < 0 : value <= 0)
-  )
+  if (allowZero ? value < 0 : value <= 0)
     throw new ValidationError(
       "Quantidade ou valor fora do intervalo permitido.",
     );
@@ -95,8 +87,7 @@ export function positiveIntegerField(
 ) {
   const raw = data.get(key);
   if (optional && (raw === null || raw === "")) return null;
-  const value =
-    typeof raw === "string" && /^\d+$/.test(raw) ? Number(raw) : NaN;
+  const value = typeof raw === "string" ? (parseIntegerInput(raw) ?? NaN) : NaN;
   if (!Number.isInteger(value) || value < 1 || value > max)
     throw new ValidationError(
       `${label}: informe um número inteiro positivo dentro do limite.`,
@@ -111,8 +102,7 @@ export function nonNegativeIntegerField(
 ) {
   const raw = data.get(key);
   if (raw === null || raw === "") return 0;
-  const value =
-    typeof raw === "string" && /^\d+$/.test(raw) ? Number(raw) : NaN;
+  const value = typeof raw === "string" ? (parseIntegerInput(raw) ?? NaN) : NaN;
   if (!Number.isInteger(value) || value < 0 || value > max)
     throw new ValidationError(
       `${label}: informe um número inteiro maior ou igual a zero.`,

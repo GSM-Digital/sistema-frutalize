@@ -6125,3 +6125,195 @@ tbody tr:hover {
     display: none !important;
   }
 }
+
+/* Regras de UX percebida: alinhamento de formulários, feedback 0,1s, validação inline, progresso, Mais opções e skeletons. */
+.form-grid {
+  align-items: start;
+  align-content: start;
+}
+.field input:not([type="checkbox"]):not([type="radio"]),
+.field select {
+  height: 44px;
+  min-height: 44px;
+  box-sizing: border-box;
+}
+.field p.field-error,
+.field-error {
+  margin-top: 0.35rem;
+  color: light-dark(#b42318, var(--dark-danger-text));
+  font-size: 0.75rem;
+  font-weight: 550;
+  line-height: 1.4;
+}
+.field [aria-invalid="true"],
+input[aria-invalid="true"],
+select[aria-invalid="true"],
+textarea[aria-invalid="true"] {
+  border-color: light-dark(#b42318, var(--dark-danger-text));
+}
+.btn {
+  transition:
+    transform 80ms ease,
+    background-color 80ms ease,
+    border-color 80ms ease,
+    opacity 80ms ease;
+}
+.btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+.btn[aria-busy="true"]::before {
+  content: "";
+  width: 0.85em;
+  height: 0.85em;
+  flex: 0 0 auto;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 999px;
+  animation: ux-spin 0.65s linear infinite;
+}
+@keyframes ux-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.labor-progress {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  background: light-dark(#f6faf4, var(--dark-raised));
+  font-size: 0.8rem;
+}
+.labor-progress-steps {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.labor-progress-step {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  color: var(--muted);
+}
+.labor-progress-step.is-active {
+  color: var(--ink);
+  font-weight: 600;
+}
+.labor-progress-step.is-done {
+  color: light-dark(#1b5d32, var(--dark-accent));
+}
+.labor-progress-dot {
+  display: inline-flex;
+  width: 1.1rem;
+  height: 1.1rem;
+  flex: 0 0 1.1rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  border: 1.5px solid currentColor;
+  font-size: 0.65rem;
+  font-weight: 700;
+}
+.labor-progress-step.is-active .labor-progress-dot {
+  border-color: var(--brand);
+  border-right-color: transparent;
+  animation: ux-spin 0.75s linear infinite;
+}
+.labor-progress-step.is-done .labor-progress-dot {
+  border-color: transparent;
+  background: light-dark(#dff0d8, var(--dark-selected));
+}
+.labor-progress-meta {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+.more-options {
+  margin-top: var(--item-gap);
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  background: light-dark(#fafcf9, var(--dark-raised));
+}
+.more-options-summary {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.6rem var(--control-inset);
+  cursor: pointer;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--ink);
+  list-style: none;
+  user-select: none;
+}
+.more-options-summary::-webkit-details-marker {
+  display: none;
+}
+.more-options[open] > .more-options-summary .collapsible-filters-chevron {
+  transform: rotate(225deg) translateY(-2px);
+}
+.more-options-body {
+  padding: 0.25rem var(--control-inset) var(--control-inset);
+}
+.skeleton-list {
+  display: grid;
+  gap: 0.75rem;
+}
+.skeleton-row {
+  display: grid;
+  gap: 0.45rem;
+  padding: 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+}
+.skeleton-heading {
+  display: grid;
+  gap: 0.5rem;
+}
+.skeleton-card {
+  display: grid;
+  gap: 0.6rem;
+}
+.skeleton-line {
+  height: 0.85rem;
+  border-radius: 0.4rem;
+  background: light-dark(#e8eee5, var(--dark-raised));
+  animation: ux-skeleton-pulse 1.4s ease-in-out infinite;
+}
+.skeleton-line-heading {
+  width: 12rem;
+  height: 1.5rem;
+}
+.skeleton-line-metric {
+  width: 7rem;
+  height: 1.75rem;
+}
+.skeleton-line-title {
+  width: 55%;
+}
+.skeleton-line-sub {
+  width: 35%;
+  height: 0.7rem;
+}
+@keyframes ux-skeleton-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .btn,
+  .btn[aria-busy="true"]::before,
+  .labor-progress-step.is-active .labor-progress-dot,
+  .skeleton-line {
+    animation: none;
+    transition: none;
+  }
+}

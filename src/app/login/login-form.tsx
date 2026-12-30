@@ -80,11 +80,14 @@ export function LoginForm({
           }}
           required
         />
-        {emailError && (
-          <p id="login-email-error" className="field-error" role="alert">
-            {emailError}
-          </p>
-        )}
+        <p
+          id="login-email-error"
+          className="field-error"
+          role={emailError ? "alert" : undefined}
+          aria-hidden={emailError ? undefined : true}
+        >
+          {emailError || "\u00a0"}
+        </p>
       </label>
 
       {emailReady && (
@@ -144,11 +147,14 @@ export function LoginForm({
               onToggle={() => setPasswordVisible(!passwordVisible)}
             />
           </div>
-          {passwordError && (
-            <p id="login-password-error" className="field-error" role="alert">
-              {passwordError}
-            </p>
-          )}
+          <p
+            id="login-password-error"
+            className="field-error"
+            role={passwordError ? "alert" : undefined}
+            aria-hidden={passwordError ? undefined : true}
+          >
+            {passwordError || "\u00a0"}
+          </p>
           <p className="mt-2 text-sm text-muted" id="login-password-help">
             Use pelo menos 8 caracteres.
           </p>

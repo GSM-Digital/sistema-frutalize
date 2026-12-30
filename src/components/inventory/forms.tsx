@@ -123,6 +123,7 @@ function Field({
       mask,
       inputMode: effectiveInputMode,
       maxLength: mask ? maskMaxLength(mask) : maxLength,
+      decimals: 6,
     });
   }
 
@@ -191,11 +192,14 @@ function Field({
           }
         />
       )}
-      {fieldError && (
-        <p id={`${id}-error`} className="field-error" role="alert">
-          {fieldError}
-        </p>
-      )}
+      <p
+        id={`${id}-error`}
+        className="field-error"
+        role={fieldError ? "alert" : undefined}
+        aria-hidden={fieldError ? undefined : true}
+      >
+        {fieldError || "\u00a0"}
+      </p>
       {hint && <p id={`${id}-hint`}>{hint}</p>}
     </div>
   );
@@ -1895,11 +1899,9 @@ export function ReceiptForm({
                                   role="radio"
                                   aria-checked={!item.paid}
                                   className={`receipt-payment-choice${!item.paid ? " is-selected is-open" : ""}`}
-                                  onClick={() => {
-                                    changeItem(index, "paid", false);
-                                    if (!item.due_on)
-                                      changeItem(index, "due_on", today);
-                                  }}
+                                  onClick={() =>
+                                    changeItem(index, "paid", false)
+                                  }
                                 >
                                   Não (A prazo)
                                 </button>

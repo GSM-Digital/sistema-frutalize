@@ -1072,11 +1072,13 @@ export function FinanceBoard({
                   }));
                 }}
               />
-              {createErrors.description && (
-                <span className="field-error" role="alert">
-                  {createErrors.description}
-                </span>
-              )}
+              <span
+                className="field-error"
+                role={createErrors.description ? "alert" : undefined}
+                aria-hidden={createErrors.description ? undefined : true}
+              >
+                {createErrors.description || "\u00a0"}
+              </span>
             </label>
             <label>
               Valor
@@ -1109,11 +1111,13 @@ export function FinanceBoard({
                   }));
                 }}
               />
-              {createErrors.amount && (
-                <span className="field-error" role="alert">
-                  {createErrors.amount}
-                </span>
-              )}
+              <span
+                className="field-error"
+                role={createErrors.amount ? "alert" : undefined}
+                aria-hidden={createErrors.amount ? undefined : true}
+              >
+                {createErrors.amount || "\u00a0"}
+              </span>
             </label>
             <label>
               Data

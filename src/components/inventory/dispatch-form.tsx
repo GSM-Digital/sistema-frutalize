@@ -375,7 +375,11 @@ export function DispatchForm({
           {state.success}
         </p>
       )}
-      <form action={action} className="inventory-form receipt-form">
+      <form
+        action={action}
+        className="inventory-form receipt-form"
+        data-tour="dispatch-form"
+      >
         <input type="hidden" name="request_id" value={operationId} />
         <input type="hidden" name="customer_id" value={customerId} />
         <input type="hidden" name="destination" value={destination} />

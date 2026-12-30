@@ -97,7 +97,10 @@ export function timeToMinutes(hhmm: string | null | undefined): number | null {
 }
 
 export function calculateDayWorkMinutes(
-  day: Pick<WorkScheduleDay, "works" | "startTime" | "endTime" | "breakMinutes">,
+  day: Pick<
+    WorkScheduleDay,
+    "works" | "startTime" | "endTime" | "breakMinutes"
+  >,
 ): number {
   if (!day.works) return 0;
   const start = timeToMinutes(day.startTime);
@@ -183,8 +186,9 @@ export function copyScheduleToBusinessDays(
   days: readonly WorkScheduleDay[],
   sourceWeekday: WorkScheduleWeekday = 1,
 ): WorkScheduleDay[] {
-  const source =
-    days.find((day) => day.weekday === sourceWeekday && day.works) ??
+  const source = days.find(
+    (day) => day.weekday === sourceWeekday && day.works,
+  ) ??
     days.find(
       (day) => workScheduleBusinessDays.includes(day.weekday) && day.works,
     ) ??
@@ -287,8 +291,8 @@ export function validateWorkScheduleDays(
     });
   }
 
-  const ordered = workScheduleWeekdayOrder.map(
-    (weekday) => normalized.find((item) => item.weekday === weekday)!,
+  const ordered = workScheduleWeekdayOrder.map((weekday) =>
+    normalized.find((item) => item.weekday === weekday)!,
   );
 
   return {
@@ -323,9 +327,13 @@ export function saoPauloWeekday(
   dateYmdOrNow: string | Date = new Date(),
 ): WorkScheduleWeekday {
   const dateYmd =
-    typeof dateYmdOrNow === "string" ? dateYmdOrNow : saoPauloDate(dateYmdOrNow);
+    typeof dateYmdOrNow === "string"
+      ? dateYmdOrNow
+      : saoPauloDate(dateYmdOrNow);
   // Meio-dia em UTC-3 corresponde a 15:00Z do mesmo dia civil, imune ao fuso local.
-  return new Date(`${dateYmd}T12:00:00-03:00`).getUTCDay() as WorkScheduleWeekday;
+  return new Date(
+    `${dateYmd}T12:00:00-03:00`,
+  ).getUTCDay() as WorkScheduleWeekday;
 }
 
 /**

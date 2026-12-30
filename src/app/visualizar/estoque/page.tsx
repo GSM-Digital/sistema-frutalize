@@ -7,6 +7,7 @@ import {
   parseLotColumnFilters,
 } from "@/lib/inventory/lot-filters";
 import type { InventoryLot, SearchParams } from "@/lib/inventory/types";
+import { TourHeader, TourRoot } from "@/components/tour/tour-root";
 
 export const instant = false;
 
@@ -147,21 +148,24 @@ export default async function StockPreviewPage({
   const filters = parseLotColumnFilters(search);
   const filtered = filterLotsView(previewLots, filters, today);
   return (
-    <div className="app-shell" style={{ gridTemplateColumns: "1fr" }}>
-      <div className="app-body">
-        <main className="app-content layout-stack">
-          <PageHeading title="Estoque" />
-          <Panel title="Posição do estoque">
-            <LotsTable
-              lots={filtered}
-              sourceLots={previewLots}
-              today={today}
-              search={search}
-              filteredCount={filtered.length}
-            />
-          </Panel>
-        </main>
+    <TourRoot userId="preview-local" role="admin">
+      <div className="app-shell" style={{ gridTemplateColumns: "1fr" }}>
+        <div className="app-body">
+          <TourHeader />
+          <main className="app-content layout-stack">
+            <PageHeading title="Estoque" />
+            <Panel title="Posição do estoque">
+              <LotsTable
+                lots={filtered}
+                sourceLots={previewLots}
+                today={today}
+                search={search}
+                filteredCount={filtered.length}
+              />
+            </Panel>
+          </main>
+        </div>
       </div>
-    </div>
+    </TourRoot>
   );
 }

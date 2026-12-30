@@ -56,6 +56,7 @@ export function FilterForm({
   values,
   page,
   children,
+  onQueryChange,
 }: {
   action: string;
   label: string;
@@ -63,6 +64,7 @@ export function FilterForm({
   values: Record<string, string>;
   page: number;
   children: ReactNode;
+  onQueryChange?: (query: string) => void;
 }) {
   const router = useRouter();
   const form = useRef<HTMLFormElement>(null);
@@ -122,6 +124,10 @@ export function FilterForm({
       preservedQuery(form.current),
     );
     submittedQuery.current = query;
+    if (onQueryChange) {
+      onQueryChange(query);
+      return;
+    }
     startTransition(() => {
       router.replace(query ? `${action}?${query}` : action, { scroll: false });
     });
@@ -136,9 +142,11 @@ export function FilterForm({
     <form
       ref={form}
       className={className}
+      data-tour="page-filters"
       action={action}
       method="get"
       aria-label={label}
+      aria-busy={pending || undefined}
       onSubmit={(event) => {
         event.preventDefault();
         applyFilters();

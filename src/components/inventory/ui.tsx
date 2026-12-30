@@ -19,7 +19,7 @@ export function PageHeading({
   children?: React.ReactNode;
 }) {
   return (
-    <div className="page-heading">
+    <div className="page-heading" data-tour="page-heading">
       <div>
         <h1>{title}</h1>
       </div>
@@ -225,11 +225,13 @@ export function Pagination({
   page,
   path,
   params,
+  onPageChange,
 }: {
   count: number;
   page: number;
   path: string;
   params: SearchParams;
+  onPageChange?: (page: number) => void;
 }) {
   const pages = Math.max(1, Math.ceil(count / 25));
   function href(next: number) {
@@ -243,27 +245,32 @@ export function Pagination({
     query.set("pagina", String(next));
     return `${path}?${query}`;
   }
+  function pageControl(next: number, label: string) {
+    if (onPageChange)
+      return (
+        <button
+          type="button"
+          className="btn btn-secondary"
+          onClick={() => onPageChange(next)}
+        >
+          {label}
+        </button>
+      );
+    return (
+      <Link className="btn btn-secondary" href={href(next)}>
+        {label}
+      </Link>
+    );
+  }
   return (
     <nav className="pagination" aria-label="Paginação">
       <p>
         {count} registro{count !== 1 ? "s" : ""} · Página {page} de {pages}
       </p>
       <div className="flex gap-2">
-        {page > 1 && (
-          <Link className="btn btn-secondary" href={href(page - 1)}>
-            Anterior
-          </Link>
-        )}
-        {page < pages && (
-          <Link className="btn btn-secondary" href={href(page + 1)}>
-            Próxima
-          </Link>
-        )}
-        {page > pages && (
-          <Link className="btn btn-secondary" href={href(1)}>
-            Primeira página
-          </Link>
-        )}
+        {page > 1 && pageControl(page - 1, "Anterior")}
+        {page < pages && pageControl(page + 1, "Próxima")}
+        {page > pages && pageControl(1, "Primeira página")}
       </div>
     </nav>
   );

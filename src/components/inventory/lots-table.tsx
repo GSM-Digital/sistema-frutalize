@@ -1,20 +1,28 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useRef, useState, useTransition } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { removeSelectedLots } from "@/app/dashboard/inventory-actions";
 import {
   LotFilterTrigger,
   LotsColumnFilters,
 } from "@/components/inventory/lots-column-filters";
+import { Pagination } from "@/components/inventory/ui";
+import {
+  replaceClientQuery,
+  searchParamsFromLocation,
+} from "@/lib/client-query";
 import { quantity, shortDate } from "@/lib/inventory/format";
 import {
+  filterLotsView,
+  lotFilterQuery,
   parseLotColumnFilters,
   type LotColumnFilters,
 } from "@/lib/inventory/lot-filters";
 import { displayLotCode, visibleCatalogSku } from "@/lib/inventory/lot-display";
 import type { InventoryLot, SearchParams } from "@/lib/inventory/types";
+import { listParams } from "@/lib/inventory/validation";
 
 function LotBadge({ lot, today }: { lot: InventoryLot; today: string }) {
   if (lot.origin === "preparation" && lot.quantity > 0)
@@ -34,22 +42,42 @@ function headerSort(
 }
 
 export function LotsTable({
-  lots,
   sourceLots,
   today,
   search,
-  filteredCount,
   canWriteOff = true,
+  pageSize,
+  path,
 }: {
-  lots: InventoryLot[];
+  lots?: InventoryLot[];
   sourceLots: InventoryLot[];
   today: string;
   search: SearchParams;
-  filteredCount: number;
+  filteredCount?: number;
   canWriteOff?: boolean;
+  pageSize?: number;
+  path?: string;
 }) {
-  const filters = parseLotColumnFilters(search);
   const router = useRouter();
+  const pathname = usePathname();
+  const listPath = path ?? pathname;
+  const [columnFilters, setColumnFilters] = useState(() =>
+    parseLotColumnFilters(search),
+  );
+  const [page, setPage] = useState(() => listParams(search).page);
+  const filters = columnFilters;
+  const filteredLots = useMemo(
+    () => filterLotsView(sourceLots, columnFilters, today),
+    [sourceLots, columnFilters, today],
+  );
+  const pages = pageSize
+    ? Math.max(1, Math.ceil(filteredLots.length / pageSize))
+    : 1;
+  const currentPage = Math.min(page, pages);
+  const lots = pageSize
+    ? filteredLots.slice((currentPage - 1) * pageSize, currentPage * pageSize)
+    : filteredLots;
+  const filteredCount = filteredLots.length;
   const [selectionMode, setSelectionMode] = useState(false);
   const [expandedIds, setExpandedIds] = useState<string[]>([]);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -61,6 +89,31 @@ export function LotsTable({
   const selected = lots.filter(
     (lot) => selectedIds.includes(lot.id) && lot.quantity > 0,
   );
+  const searchKey = JSON.stringify(search);
+  const [appliedSearchKey, setAppliedSearchKey] = useState(searchKey);
+  if (searchKey !== appliedSearchKey) {
+    setAppliedSearchKey(searchKey);
+    setColumnFilters(parseLotColumnFilters(search));
+    setPage(listParams(search).page);
+  }
+
+  useEffect(() => {
+    function syncFromHistory() {
+      const nextSearch = searchParamsFromLocation();
+      setColumnFilters(parseLotColumnFilters(nextSearch));
+      setPage(listParams(nextSearch).page);
+    }
+    window.addEventListener("popstate", syncFromHistory);
+    return () => window.removeEventListener("popstate", syncFromHistory);
+  }, []);
+
+  function applyColumnFilters(next: LotColumnFilters, nextPage = 1) {
+    setColumnFilters(next);
+    setPage(nextPage);
+    setSelectedIds([]);
+    setConfirmRemove(false);
+    replaceClientQuery(listPath, lotFilterQuery(search, next, nextPage));
+  }
   function toggleSelectionMode() {
     if (busy) return;
     if (selectionMode) {
@@ -132,7 +185,7 @@ export function LotsTable({
   }
 
   return (
-    <>
+    <div data-tour="stock-lots">
       <div className="lots-selection-bar">
         {canWriteOff && (
           <button
@@ -247,8 +300,10 @@ export function LotsTable({
         lots={sourceLots}
         today={today}
         search={search}
+        filters={columnFilters}
         visibleCount={lots.length}
         filteredCount={filteredCount}
+        onChange={applyColumnFilters}
       />
       {!lots.length && (
         <div className="empty-state lot-filter-none lot-filter-none-mobile">
@@ -484,6 +539,15 @@ export function LotsTable({
           </tbody>
         </table>
       </div>
-    </>
+      {pageSize && filteredLots.length > 0 && (
+        <Pagination
+          count={filteredLots.length}
+          page={currentPage}
+          path={listPath}
+          params={search}
+          onPageChange={(next) => applyColumnFilters(columnFilters, next)}
+        />
+      )}
+    </div>
   );
 }

@@ -697,6 +697,7 @@ export function AssistantChat({
   return (
     <section
       className="assistant-shell w-full"
+      data-tour="assistant"
       aria-labelledby="assistant-title"
     >
       <div className="assistant-main">
@@ -873,7 +874,11 @@ export function AssistantChat({
               </p>
             )}
           </div>
-          <form onSubmit={send} className="assistant-composer">
+          <form
+            onSubmit={send}
+            className="assistant-composer"
+            data-tour="assistant-composer"
+          >
             {attachments.length > 0 && (
               <ul
                 className="assistant-attachments flex flex-wrap gap-2 overflow-y-auto"

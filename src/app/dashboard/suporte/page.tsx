@@ -104,6 +104,7 @@ export default async function SupportPage({
       </p>
       <section
         className="support-status-grid"
+        data-tour="support-status"
         aria-label="Resumo dos relatos por situação"
       >
         {supportQueueStatusEntries.map(([status, label]) => (

@@ -2,7 +2,7 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { CollapsibleFilters } from "@/components/collapsible-filters";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { InventoryLot, SearchParams } from "@/lib/inventory/types";
 import {
   applyLotColumnFilters,
@@ -187,30 +187,50 @@ export function LotsColumnFilters({
   search,
   visibleCount,
   filteredCount,
+  filters: filtersProp,
+  onChange,
 }: {
   lots: InventoryLot[];
   today: string;
   search: SearchParams;
   visibleCount: number;
   filteredCount: number;
+  filters?: LotColumnFilters;
+  onChange?: (next: LotColumnFilters) => void;
 }) {
   const router = useRouter();
   const pathname = usePathname();
-  const filters = parseLotColumnFilters(search);
+  const filters = filtersProp ?? parseLotColumnFilters(search);
   const [itemSearch, setItemSearch] = useState("");
-  const itemLots = applyLotColumnFilters(lots, filters, today, {
-    ignore: ["items"],
-  });
-  const locationLots = applyLotColumnFilters(lots, filters, today, {
-    ignore: ["locations"],
-  });
-  const balanceLots = applyLotColumnFilters(lots, filters, today, {
-    ignore: ["balance"],
-  });
-  const expiryLots = applyLotColumnFilters(lots, filters, today, {
-    ignore: ["expiry"],
-  });
-  const itemOptions = (() => {
+  const itemLots = useMemo(
+    () =>
+      applyLotColumnFilters(lots, filters, today, {
+        ignore: ["items"],
+      }),
+    [lots, filters, today],
+  );
+  const locationLots = useMemo(
+    () =>
+      applyLotColumnFilters(lots, filters, today, {
+        ignore: ["locations"],
+      }),
+    [lots, filters, today],
+  );
+  const balanceLots = useMemo(
+    () =>
+      applyLotColumnFilters(lots, filters, today, {
+        ignore: ["balance"],
+      }),
+    [lots, filters, today],
+  );
+  const expiryLots = useMemo(
+    () =>
+      applyLotColumnFilters(lots, filters, today, {
+        ignore: ["expiry"],
+      }),
+    [lots, filters, today],
+  );
+  const itemOptions = useMemo(() => {
     const options = lotItemOptions(itemLots);
     if (!itemSearch.trim()) return options;
     const matchingIds = new Set(
@@ -219,9 +239,9 @@ export function LotsColumnFilters({
         .map((lot) => lot.variant_id),
     );
     return options.filter((option) => matchingIds.has(option.id));
-  })();
-  const itemCatalog = lotItemOptions(lots);
-  const locationCatalog = lotLocationOptions(lots);
+  }, [itemLots, itemSearch]);
+  const itemCatalog = useMemo(() => lotItemOptions(lots), [lots]);
+  const locationCatalog = useMemo(() => lotLocationOptions(lots), [lots]);
   const visibleItemOptions = includeSelectedOptions(
     itemOptions,
     filters.items,
@@ -258,6 +278,10 @@ export function LotsColumnFilters({
       : `Exibindo ${visibleCount} de ${lots.length} lote${lots.length === 1 ? "" : "s"}`;
 
   function commit(next: LotColumnFilters) {
+    if (onChange) {
+      onChange(next);
+      return;
+    }
     const query = lotFilterQuery(search, next, 1);
     router.replace(query ? `${pathname}?${query}` : pathname, {
       scroll: false,
@@ -349,154 +373,156 @@ export function LotsColumnFilters({
   ].filter((chip) => chip !== null);
 
   return (
-    <CollapsibleFilters
-      className="lot-column-filters"
-      activeCount={
-        filters.items.length +
-        filters.locations.length +
-        (filters.balance ? 1 : 0) +
-        (filters.expiry ? 1 : 0) +
-        (filters.order ? 1 : 0)
-      }
-    >
-      <div className="lot-filters">
-        <div
-          className="lot-filter-toolbar"
-          aria-label="Filtrar colunas do estoque"
-        >
-          <LotFilterTrigger
-            column="item"
-            label="Item / lote"
-            active={filters.items.length > 0}
-            sorted={filters.order.startsWith("item")}
-          />
-          <LotFilterTrigger
-            column="local"
-            label="Local"
-            active={filters.locations.length > 0}
-          />
-          <LotFilterTrigger
-            column="saldo"
-            label="Saldo"
-            active={Boolean(filters.balance)}
-            sorted={filters.order.startsWith("saldo")}
-          />
-          <LotFilterTrigger
-            column="validade"
-            label="Validade"
-            active={Boolean(filters.expiry)}
-            sorted={filters.order.startsWith("validade")}
-          />
-        </div>
-        <FilterMenu id={lotFilterMenuIds.item} label="Item / lote">
-          <label className="lot-filter-search">
-            <span className="sr-only">Buscar item ou código do lote</span>
-            <input
-              type="search"
-              value={itemSearch}
-              onChange={(event) => setItemSearch(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Escape") {
-                  event.preventDefault();
-                  document.getElementById(lotFilterMenuIds.item)?.hidePopover();
-                }
-              }}
-              placeholder="Nome, SKU ou lote…"
+    <>
+      <CollapsibleFilters
+        className="lot-column-filters"
+        activeCount={
+          filters.items.length +
+          filters.locations.length +
+          (filters.balance ? 1 : 0) +
+          (filters.expiry ? 1 : 0) +
+          (filters.order ? 1 : 0)
+        }
+      >
+        <div className="lot-filters">
+          <div
+            className="lot-filter-toolbar"
+            aria-label="Filtrar colunas do estoque"
+          >
+            <LotFilterTrigger
+              column="item"
+              label="Item / lote"
+              active={filters.items.length > 0}
+              sorted={filters.order.startsWith("item")}
             />
-          </label>
-          <SortChoices
-            value={filters.order}
-            options={[
-              ["item-asc", "A–Z"],
-              ["item-desc", "Z–A"],
-            ]}
-            onChange={(order) => commit({ ...filters, order })}
-          />
-          <OptionList
-            name="lot-item"
-            options={visibleItemOptions}
-            selected={filters.items}
-            multiple
-            onToggle={(id) => toggleValue("items", id)}
-          />
-        </FilterMenu>
-        <FilterMenu id={lotFilterMenuIds.local} label="Local">
-          <OptionList
-            name="lot-location"
-            options={locationOptions}
-            selected={filters.locations}
-            multiple
-            onToggle={(id) => toggleValue("locations", id)}
-          />
-        </FilterMenu>
-        <FilterMenu id={lotFilterMenuIds.saldo} label="Saldo">
-          <SortChoices
-            value={filters.order}
-            options={[
-              ["saldo-desc", "Maior saldo"],
-              ["saldo-asc", "Menor saldo"],
-            ]}
-            onChange={(order) => commit({ ...filters, order })}
-          />
-          <OptionList
-            name="lot-balance"
-            options={balanceOptions}
-            selected={filters.balance ? [filters.balance] : []}
-            onToggle={(id) =>
-              commit({
-                ...filters,
-                balance: filters.balance === id ? "" : (id as LotBalanceFilter),
-              })
-            }
-          />
-        </FilterMenu>
-        <FilterMenu id={lotFilterMenuIds.validade} label="Validade">
-          <SortChoices
-            value={filters.order}
-            options={[
-              ["validade-asc", "Mais próxima"],
-              ["validade-desc", "Mais distante"],
-            ]}
-            onChange={(order) => commit({ ...filters, order })}
-          />
-          <OptionList
-            name="lot-expiry"
-            options={expiryOptions}
-            selected={filters.expiry ? [filters.expiry] : []}
-            onToggle={(id) =>
-              commit({
-                ...filters,
-                expiry: filters.expiry === id ? "" : (id as LotExpiryState),
-              })
-            }
-          />
-        </FilterMenu>
-        <div className="lot-filter-summary">
-          <p role="status">{summary}</p>
-          {chips.length > 0 && (
-            <ul className="lot-filter-chips">
-              {chips.map((chip) => (
-                <li key={chip.key}>
-                  <button type="button" onClick={chip.clear}>
-                    {chip.label}
-                    <span aria-hidden="true">×</span>
-                    <span className="sr-only">Remover filtro</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-          {active && (
-            <button
-              type="button"
-              className="text-link text-sm"
-              onClick={() => commit(emptyLotColumnFilters())}
-            >
-              Limpar filtros
-            </button>
-          )}
+            <LotFilterTrigger
+              column="local"
+              label="Local"
+              active={filters.locations.length > 0}
+            />
+            <LotFilterTrigger
+              column="saldo"
+              label="Saldo"
+              active={Boolean(filters.balance)}
+              sorted={filters.order.startsWith("saldo")}
+            />
+            <LotFilterTrigger
+              column="validade"
+              label="Validade"
+              active={Boolean(filters.expiry)}
+              sorted={filters.order.startsWith("validade")}
+            />
+          </div>
+          <div className="lot-filter-summary">
+            <p role="status">{summary}</p>
+            {chips.length > 0 && (
+              <ul className="lot-filter-chips">
+                {chips.map((chip) => (
+                  <li key={chip.key}>
+                    <button type="button" onClick={chip.clear}>
+                      {chip.label}
+                      <span aria-hidden="true">×</span>
+                      <span className="sr-only">Remover filtro</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {active && (
+              <button
+                type="button"
+                className="text-link text-sm"
+                onClick={() => commit(emptyLotColumnFilters())}
+              >
+                Limpar filtros
+              </button>
+            )}
+          </div>
         </div>
-      </div>
-    </CollapsibleFilters>
+      </CollapsibleFilters>
+      <FilterMenu id={lotFilterMenuIds.item} label="Item / lote">
+        <label className="lot-filter-search">
+          <span className="sr-only">Buscar item ou código do lote</span>
+          <input
+            type="search"
+            value={itemSearch}
+            onChange={(event) => setItemSearch(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Escape") {
+                event.preventDefault();
+                document.getElementById(lotFilterMenuIds.item)?.hidePopover();
+              }
+            }}
+            placeholder="Nome, SKU ou lote…"
+          />
+        </label>
+        <SortChoices
+          value={filters.order}
+          options={[
+            ["item-asc", "A–Z"],
+            ["item-desc", "Z–A"],
+          ]}
+          onChange={(order) => commit({ ...filters, order })}
+        />
+        <OptionList
+          name="lot-item"
+          options={visibleItemOptions}
+          selected={filters.items}
+          multiple
+          onToggle={(id) => toggleValue("items", id)}
+        />
+      </FilterMenu>
+      <FilterMenu id={lotFilterMenuIds.local} label="Local">
+        <OptionList
+          name="lot-location"
+          options={locationOptions}
+          selected={filters.locations}
+          multiple
+          onToggle={(id) => toggleValue("locations", id)}
+        />
+      </FilterMenu>
+      <FilterMenu id={lotFilterMenuIds.saldo} label="Saldo">
+        <SortChoices
+          value={filters.order}
+          options={[
+            ["saldo-desc", "Maior saldo"],
+            ["saldo-asc", "Menor saldo"],
+          ]}
+          onChange={(order) => commit({ ...filters, order })}
+        />
+        <OptionList
+          name="lot-balance"
+          options={balanceOptions}
+          selected={filters.balance ? [filters.balance] : []}
+          onToggle={(id) =>
+            commit({
+              ...filters,
+              balance: filters.balance === id ? "" : (id as LotBalanceFilter),
+            })
+          }
+        />
+      </FilterMenu>
+      <FilterMenu id={lotFilterMenuIds.validade} label="Validade">
+        <SortChoices
+          value={filters.order}
+          options={[
+            ["validade-asc", "Mais próxima"],
+            ["validade-desc", "Mais distante"],
+          ]}
+          onChange={(order) => commit({ ...filters, order })}
+        />
+        <OptionList
+          name="lot-expiry"
+          options={expiryOptions}
+          selected={filters.expiry ? [filters.expiry] : []}
+          onToggle={(id) =>
+            commit({
+              ...filters,
+              expiry: filters.expiry === id ? "" : (id as LotExpiryState),
+            })
+          }
+        />
+      </FilterMenu>
+    </>
   );
 }

@@ -45,7 +45,7 @@ export default async function AccountPage({
         ? "Gestor"
         : "Colaborador";
   return (
-    <div className="account-page layout-stack">
+    <div className="account-page layout-stack" data-tour="account-page">
       <h1>Minha conta</h1>
       <section
         className="panel panel-inset account-panel"

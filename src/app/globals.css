@@ -1309,6 +1309,12 @@ a.module-card:hover {
   padding: var(--panel-inset);
   list-style: none;
 }
+.lot-mobile-card,
+.movement-mobile-card,
+.finance-mobile-card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 8.5rem;
+}
 .lots-selection-bar,
 .lots-bulk-actions {
   display: flex;
@@ -2003,6 +2009,9 @@ tbody tr:hover {
   gap: var(--item-gap);
   padding: var(--panel-inset);
   border-bottom: 1px solid light-dark(#edf0e9, var(--dark-line));
+}
+.filter-bar[aria-busy="true"] {
+  opacity: 0.72;
 }
 .filter-search {
   flex: 1 1 230px;
@@ -5790,7 +5799,9 @@ tbody tr:hover {
   border: 1px solid var(--line);
   border-radius: 0.85rem;
   background: light-dark(#f8faf7, var(--dark-raised));
-  transition: border-color 0.15s ease, background-color 0.15s ease;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease;
 }
 .work-schedule-row.is-off {
   background: light-dark(#f2f5f0, #162018);

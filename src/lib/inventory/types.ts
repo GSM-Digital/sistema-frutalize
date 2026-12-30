@@ -345,6 +345,7 @@ export type Database = {
         onboarding_completed_at: string | null;
         department: string | null;
         job_title: string | null;
+        onboarding_state: Json;
       }>;
       categories: Table<Category>;
       products: Table<Product>;
@@ -482,6 +483,10 @@ export type Database = {
         admin_staff_directory: { Args: Record<string, never>; Returns: Json };
         staff_invite_email_status: {
           Args: { p_email: string };
+          Returns: Json;
+        };
+        save_own_onboarding_state: {
+          Args: { p_state: Json };
           Returns: Json;
         };
         remove_staff_access: {

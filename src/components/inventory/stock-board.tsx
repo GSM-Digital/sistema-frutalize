@@ -269,7 +269,11 @@ export function StockBoard({
   }
 
   return (
-    <section aria-label="Quadro da esteira de produção" aria-busy={busy}>
+    <section
+      aria-label="Quadro da esteira de produção"
+      aria-busy={busy}
+      data-tour="production-board"
+    >
       {(busy || (!dialogMove && message)) && (
         <p className={styles.feedback} role="status">
           {busy ? "Salvando…" : message}

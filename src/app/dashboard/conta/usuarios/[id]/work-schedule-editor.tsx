@@ -25,7 +25,10 @@ export function WorkScheduleEditor({
   userId: string;
   initialRows: WorkScheduleRow[];
 }) {
-  const initial = useMemo(() => hydrateWorkSchedule(initialRows), [initialRows]);
+  const initial = useMemo(
+    () => hydrateWorkSchedule(initialRows),
+    [initialRows],
+  );
   const [days, setDays] = useState<WorkScheduleDay[]>(() => initial.days);
   const [clientError, setClientError] = useState<string | null>(null);
 
@@ -137,7 +140,10 @@ export function WorkScheduleEditor({
                     className={`work-schedule-switch${day.works ? " is-on" : ""}`}
                     onClick={() => toggleDay(day.weekday)}
                   >
-                    <span className="work-schedule-switch-track" aria-hidden="true">
+                    <span
+                      className="work-schedule-switch-track"
+                      aria-hidden="true"
+                    >
                       <span className="work-schedule-switch-thumb" />
                     </span>
                     <span className="work-schedule-switch-label">
@@ -203,7 +209,9 @@ export function WorkScheduleEditor({
                       className={`work-schedule-day-total${dayInvalid ? " is-invalid" : ""}`}
                       aria-label={`Carga de ${label.full}`}
                     >
-                      {dayInvalid ? "Inválido" : formatDurationMinutes(dayMinutes)}
+                      {dayInvalid
+                        ? "Inválido"
+                        : formatDurationMinutes(dayMinutes)}
                     </div>
                   </div>
                 ) : null}
@@ -220,7 +228,9 @@ export function WorkScheduleEditor({
 
         <div className="work-schedule-footer">
           <div className="work-schedule-summary">
-            <strong>Total semanal: {formatDurationMinutes(weeklyMinutes)}</strong>
+            <strong>
+              Total semanal: {formatDurationMinutes(weeklyMinutes)}
+            </strong>
             <span className="muted">
               {workingDaysCount === 0
                 ? "Nenhum dia de trabalho"

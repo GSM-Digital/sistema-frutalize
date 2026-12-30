@@ -1,7 +1,7 @@
 import { getAccess } from "@/lib/auth";
 import { dateTime } from "@/lib/inventory/format";
 import { displayCnpj, displayPhone, formatCpfCnpj } from "@/lib/formatters";
-import { catalogOptions } from "@/lib/inventory/queries";
+import { catalogLabelOptions } from "@/lib/inventory/queries";
 import { listParams } from "@/lib/inventory/validation";
 import { visibleCatalogSku } from "@/lib/inventory/lot-display";
 import { purchaseUnitLabel } from "@/lib/inventory/purchase-unit";
@@ -44,7 +44,13 @@ const labels: Record<string, string> = {
   notes: "Observações",
   description: "Descrição",
 };
-function Snapshot({ data, options }: { data: Json; options: CatalogOptions }) {
+function Snapshot({
+  data,
+  options,
+}: {
+  data: Json;
+  options: Pick<CatalogOptions, "categories" | "products">;
+}) {
   if (!data || typeof data !== "object" || Array.isArray(data))
     return <p className="muted text-xs">Registro ainda não existia.</p>;
   return (
@@ -105,15 +111,16 @@ export default async function HistoryPage({
   if (access.status !== "ready") return null;
   const search = await searchParams;
   const { page, from, to } = listParams(search);
-  const { data, error, count } = await access.supabase
-    .from("audit_events")
-    .select("*", { count: "exact" })
-    .order("created_at", { ascending: false })
-    .order("id")
-    .range(from, to);
-  if (error) return <DataNotice />;
-  const options = await catalogOptions(access.supabase).catch(() => null);
-  if (!options) return <DataNotice />;
+  const [{ data, error, count }, options] = await Promise.all([
+    access.supabase
+      .from("audit_events")
+      .select("*", { count: "exact" })
+      .order("created_at", { ascending: false })
+      .order("id")
+      .range(from, to),
+    catalogLabelOptions(access.supabase).catch(() => null),
+  ]);
+  if (error || !data || !options) return <DataNotice />;
   return (
     <>
       <PageHeading

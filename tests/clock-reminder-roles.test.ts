@@ -51,6 +51,15 @@ async function renderLayout(role: string, pathname = "/dashboard") {
         status: "ready",
         user: { id: "user-" + role, email: role + "@example.com" },
         member: { role, display_name: role },
+        supabase: {
+          from: () => ({
+            select: () => ({
+              eq: () => ({
+                maybeSingle: async () => ({ data: null, error: null }),
+              }),
+            }),
+          }),
+        },
       }),
     },
     "@/components/inventory/dashboard-shell": {
@@ -63,6 +72,10 @@ async function renderLayout(role: string, pathname = "/dashboard") {
     "@/components/staff-presence": { StaffPresence: "StaffPresence" },
     "@/components/time-clock/clock-reminder": {
       ClockReminder: "ClockReminder",
+    },
+    "@/components/tour/tour-root": {
+      TourRoot: "TourRoot",
+      TourHeader: "TourHeader",
     },
     "./actions": { logout: async () => {} },
   };
@@ -125,7 +138,11 @@ for (const [role, label] of [
 test("administrador continua acessando a tela de Ponto", async () => {
   const result = await renderLayout("admin", "/dashboard/ponto");
   assert.deepEqual(result.redirects, []);
-  assert.equal(result.tree.type, "DashboardShell");
+  assert.equal(result.tree.type, "TourRoot");
+  assert.equal(
+    (result.tree.props.children as { type: string }).type,
+    "DashboardShell",
+  );
   assert.deepEqual(result.reminders, []);
   assert.deepEqual(result.banners, []);
 });

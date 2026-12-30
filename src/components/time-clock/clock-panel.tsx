@@ -314,7 +314,7 @@ export function TimeClockPanel({
   }
 
   return (
-    <div className="layout-stack">
+    <div className="layout-stack" data-tour="ponto-panel">
       <section className="panel">
         <div className="panel-heading">
           <h2>Bater ponto</h2>

@@ -52,4 +52,14 @@ test("os esqueletos reutilizam o layout real e os filtros fechados", () => {
   assert.match(skeletons, /lots-mobile-list/);
   assert.match(skeletons, /lots-desktop-table/);
   assert.doesNotMatch(skeletons, /<details[^>]*\sopen/);
+  assert.doesNotMatch(skeletons, /Olá, equipe/);
+  assert.doesNotMatch(skeletons, /Dados da entrega/);
+  assert.doesNotMatch(skeletons, /receipt-step-chevron/);
+  assert.match(skeletons, /skeleton-line-home-greeting/);
+  assert.equal(
+    statSync(new URL("../src/app/login/loading.tsx", import.meta.url), {
+      throwIfNoEntry: false,
+    }),
+    undefined,
+  );
 });

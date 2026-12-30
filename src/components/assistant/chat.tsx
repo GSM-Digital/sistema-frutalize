@@ -14,7 +14,7 @@ import {
 import { Icon } from "@/components/inventory/icon";
 import { ErrorAlert } from "@/components/feedback/error-alert";
 import { LaborProgress } from "@/components/feedback/labor-progress";
-import { ListSkeleton } from "@/components/feedback/skeleton";
+import { ConversationSkeleton } from "@/components/feedback/skeleton";
 import type { ReminderDraft } from "@/lib/agent/reminders";
 import {
   buildUserMessage,
@@ -747,7 +747,7 @@ export function AssistantChat({
               />
             )}
             {loadingHistory && (
-              <ListSkeleton rows={3} label="Carregando conversa" />
+              <ConversationSkeleton rows={3} label="Carregando conversa" />
             )}
             {nextBefore && !loadingHistory && (
               <button

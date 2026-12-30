@@ -1,5 +1,5 @@
-import { PageSkeleton } from "@/components/feedback/skeleton";
+import { RouteLoading } from "@/components/feedback/route-loading";
 
 export default function Loading() {
-  return <PageSkeleton variant="dashboard" />;
+  return <RouteLoading />;
 }

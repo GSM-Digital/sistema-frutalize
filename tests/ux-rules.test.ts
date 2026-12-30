@@ -162,13 +162,27 @@ test("regra 5: skeletons de rota e de lista substituem avisos genéricos", () =>
     "src/app/dashboard/movimentacoes/loading.tsx",
     "src/app/dashboard/suporte/loading.tsx",
     "src/app/dashboard/cadastros/loading.tsx",
+    "src/app/dashboard/recebimentos/novo/loading.tsx",
+    "src/app/dashboard/despachos/novo/loading.tsx",
   ]) {
-    assert.match(source(path), /PageSkeleton/, path);
+    assert.match(source(path), /RouteLoading/, path);
+    assert.doesNotMatch(source(path), /PageSkeleton/, path);
   }
-  assert.match(source("src/components/assistant/chat.tsx"), /<ListSkeleton/);
+  assert.match(
+    source("src/components/feedback/route-loading.tsx"),
+    /usePathname/,
+  );
+  assert.match(
+    source("src/components/feedback/route-skeletons.tsx"),
+    /recebimentos\/novo/,
+  );
+  assert.match(
+    source("src/components/assistant/chat.tsx"),
+    /<ConversationSkeleton/,
+  );
   assert.match(
     source("src/components/assistant/personal-reminders.tsx"),
-    /<ListSkeleton/,
+    /<ReminderListSkeleton/,
   );
 });
 

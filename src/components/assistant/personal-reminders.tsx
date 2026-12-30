@@ -10,7 +10,7 @@ import {
   type Ref,
 } from "react";
 import { ErrorAlert } from "@/components/feedback/error-alert";
-import { ListSkeleton } from "@/components/feedback/skeleton";
+import { ReminderListSkeleton } from "@/components/feedback/skeleton";
 import {
   reminderTimeZone,
   type ReminderDraft,
@@ -393,7 +393,9 @@ export function PersonalReminders({ ref }: { ref: Ref<ReminderPanel> }) {
                 action="carregar rotinas pessoais"
               />
             )}
-            {!loaded && <ListSkeleton rows={3} label="Carregando rotinas" />}
+            {!loaded && (
+              <ReminderListSkeleton rows={3} label="Carregando rotinas" />
+            )}
             {showAlerts ? (
               <section aria-label="Avisos recebidos" className="grid gap-2">
                 {overview.unread > 0 && (

@@ -69,7 +69,7 @@ export default async function DashboardLayout({
       initialState={tourState}
       role={access.member.role}
     >
-      <DashboardShell>
+      <DashboardShell role={access.member.role}>
         <StaffPresence />
         {canReceiveClockReminder(access.member.role) ? (
           <ClockReminder userId={access.user.id} />

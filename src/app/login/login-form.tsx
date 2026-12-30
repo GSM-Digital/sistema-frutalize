@@ -8,6 +8,7 @@ import { SubmitButton } from "@/components/submit-button";
 import { ErrorAlert } from "@/components/feedback/error-alert";
 import { isValidEmail, normalizeEmail } from "@/lib/formatters";
 import { validateInlineField } from "@/lib/inline-validation";
+import { useDeferredBlur } from "@/components/use-deferred-blur";
 import { login } from "./actions";
 
 type LoginFormProps = {
@@ -34,6 +35,7 @@ export function LoginForm({
   const [emailError, setEmailError] = useState("");
   const [passwordError, setPasswordError] = useState("");
   const emailReady = isValidEmail(email);
+  const deferredBlur = useDeferredBlur<"email" | "password">();
 
   return (
     <form action={login} className="mt-9 space-y-5">
@@ -57,8 +59,10 @@ export function LoginForm({
             setEmail(value);
             setPassword("");
             setPasswordError("");
+            deferredBlur.cancel("password");
             setPasswordVisible(false);
-            if (emailError) {
+            const pendingEmail = deferredBlur.cancel("email");
+            if (emailError || pendingEmail) {
               setEmailError(
                 validateInlineField({ value, required: true, type: "email" }),
               );
@@ -70,24 +74,20 @@ export function LoginForm({
           onBlur={(event) => {
             const normalized = normalizeEmail(event.currentTarget.value);
             setEmail(normalized);
-            setEmailError(
-              validateInlineField({
-                value: normalized,
-                required: true,
-                type: "email",
-              }),
-            );
+            const message = validateInlineField({
+              value: normalized,
+              required: true,
+              type: "email",
+            });
+            deferredBlur.run(() => setEmailError(message), "email");
           }}
           required
         />
-        <p
-          id="login-email-error"
-          className="field-error"
-          role={emailError ? "alert" : undefined}
-          aria-hidden={emailError ? undefined : true}
-        >
-          {emailError || "\u00a0"}
-        </p>
+        {emailError && (
+          <p id="login-email-error" className="field-error" role="alert">
+            {emailError}
+          </p>
+        )}
       </label>
 
       {emailReady && (
@@ -114,7 +114,8 @@ export function LoginForm({
               onChange={(event) => {
                 const value = event.currentTarget.value;
                 setPassword(value);
-                if (passwordError) {
+                const pendingPassword = deferredBlur.cancel("password");
+                if (passwordError || pendingPassword) {
                   setPasswordError(
                     validateInlineField({
                       value,
@@ -124,15 +125,14 @@ export function LoginForm({
                   );
                 }
               }}
-              onBlur={(event) =>
-                setPasswordError(
-                  validateInlineField({
-                    value: event.currentTarget.value,
-                    required: true,
-                    minLength: 8,
-                  }),
-                )
-              }
+              onBlur={(event) => {
+                const message = validateInlineField({
+                  value: event.currentTarget.value,
+                  required: true,
+                  minLength: 8,
+                });
+                deferredBlur.run(() => setPasswordError(message), "password");
+              }}
               aria-describedby={
                 passwordError
                   ? "login-password-error login-password-help"
@@ -147,14 +147,11 @@ export function LoginForm({
               onToggle={() => setPasswordVisible(!passwordVisible)}
             />
           </div>
-          <p
-            id="login-password-error"
-            className="field-error"
-            role={passwordError ? "alert" : undefined}
-            aria-hidden={passwordError ? undefined : true}
-          >
-            {passwordError || "\u00a0"}
-          </p>
+          {passwordError && (
+            <p id="login-password-error" className="field-error" role="alert">
+              {passwordError}
+            </p>
+          )}
           <p className="mt-2 text-sm text-muted" id="login-password-help">
             Use pelo menos 8 caracteres.
           </p>

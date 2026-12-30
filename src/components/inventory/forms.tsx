@@ -41,6 +41,7 @@ import {
   type InputMask,
 } from "@/lib/formatters";
 import { validateInlineField } from "@/lib/inline-validation";
+import { useDeferredBlur } from "@/components/use-deferred-blur";
 import {
   finishedPulpCategory,
   type StockCatalogKind,
@@ -112,6 +113,7 @@ function Field({
     mask ? applyMask(mask, String(value)) : String(value),
   );
   const [fieldError, setFieldError] = useState("");
+  const deferredBlur = useDeferredBlur();
   const effectiveInputMode = mask ? maskInputMode(mask) : inputMode;
   const effectiveType = mask === "phone" ? "tel" : type;
 
@@ -140,7 +142,8 @@ function Field({
       setFieldValue(next);
       onChange?.(next);
     }
-    setFieldError(validate(next));
+    const error = validate(next);
+    deferredBlur.run(() => setFieldError(error));
   }
 
   const describedBy = [
@@ -165,7 +168,8 @@ function Field({
     ) => {
       const next = mask ? applyMask(mask, e.target.value) : e.target.value;
       setFieldValue(next);
-      if (fieldError) setFieldError(validate(next));
+      const hadPending = deferredBlur.cancel();
+      if (fieldError || hadPending) setFieldError(validate(next));
       onChange?.(next);
     },
   };
@@ -192,14 +196,11 @@ function Field({
           }
         />
       )}
-      <p
-        id={`${id}-error`}
-        className="field-error"
-        role={fieldError ? "alert" : undefined}
-        aria-hidden={fieldError ? undefined : true}
-      >
-        {fieldError || "\u00a0"}
-      </p>
+      {fieldError && (
+        <p id={`${id}-error`} className="field-error" role="alert">
+          {fieldError}
+        </p>
+      )}
       {hint && <p id={`${id}-hint`}>{hint}</p>}
     </div>
   );

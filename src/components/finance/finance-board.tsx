@@ -30,6 +30,7 @@ import {
 import { EmptyState, Pagination, Panel } from "@/components/inventory/ui";
 import { MaskedInput } from "@/components/masked-input";
 import { validateInlineField } from "@/lib/inline-validation";
+import { useDeferredBlur } from "@/components/use-deferred-blur";
 import { money } from "@/lib/inventory/format";
 import type { SearchParams } from "@/lib/inventory/types";
 import { listParams } from "@/lib/inventory/validation";
@@ -316,6 +317,7 @@ export function FinanceBoard({
     description?: string;
     amount?: string;
   }>({});
+  const deferredFinanceBlur = useDeferredBlur<"description" | "amount">();
   const [expandedIds, setExpandedIds] = useState<string[]>([]);
   const settleDialog = useRef<HTMLDialogElement>(null);
   const createDialog = useRef<HTMLDialogElement>(null);
@@ -1003,6 +1005,8 @@ export function FinanceBoard({
         aria-labelledby="finance-create-title"
         onClose={() => {
           setCreating(false);
+          deferredFinanceBlur.cancel("description");
+          deferredFinanceBlur.cancel("amount");
           setCreateErrors({});
         }}
       >
@@ -1048,18 +1052,24 @@ export function FinanceBoard({
                 placeholder="Ex.: venda para mercado, frete, energia"
                 onBlur={(event) => {
                   const value = event.currentTarget.value;
-                  setCreateErrors((prev) => ({
-                    ...prev,
-                    description: validateInlineField({
-                      value,
-                      required: true,
-                      minLength: 3,
-                      maxLength: 240,
-                    }),
-                  }));
+                  deferredFinanceBlur.run(
+                    () =>
+                      setCreateErrors((prev) => ({
+                        ...prev,
+                        description: validateInlineField({
+                          value,
+                          required: true,
+                          minLength: 3,
+                          maxLength: 240,
+                        }),
+                      })),
+                    "description",
+                  );
                 }}
                 onChange={(event) => {
-                  if (!createErrors.description) return;
+                  const pendingError =
+                    deferredFinanceBlur.cancel("description");
+                  if (!createErrors.description && !pendingError) return;
                   const value = event.currentTarget.value;
                   setCreateErrors((prev) => ({
                     ...prev,
@@ -1072,13 +1082,11 @@ export function FinanceBoard({
                   }));
                 }}
               />
-              <span
-                className="field-error"
-                role={createErrors.description ? "alert" : undefined}
-                aria-hidden={createErrors.description ? undefined : true}
-              >
-                {createErrors.description || "\u00a0"}
-              </span>
+              {createErrors.description && (
+                <span className="field-error" role="alert">
+                  {createErrors.description}
+                </span>
+              )}
             </label>
             <label>
               Valor
@@ -1090,17 +1098,22 @@ export function FinanceBoard({
                 placeholder="0,00"
                 onBlur={(event) => {
                   const value = event.currentTarget.value;
-                  setCreateErrors((prev) => ({
-                    ...prev,
-                    amount: validateInlineField({
-                      value,
-                      required: true,
-                      mask: "money",
-                    }),
-                  }));
+                  deferredFinanceBlur.run(
+                    () =>
+                      setCreateErrors((prev) => ({
+                        ...prev,
+                        amount: validateInlineField({
+                          value,
+                          required: true,
+                          mask: "money",
+                        }),
+                      })),
+                    "amount",
+                  );
                 }}
                 onValueChange={(value) => {
-                  if (!createErrors.amount) return;
+                  const pendingError = deferredFinanceBlur.cancel("amount");
+                  if (!createErrors.amount && !pendingError) return;
                   setCreateErrors((prev) => ({
                     ...prev,
                     amount: validateInlineField({
@@ -1111,13 +1124,11 @@ export function FinanceBoard({
                   }));
                 }}
               />
-              <span
-                className="field-error"
-                role={createErrors.amount ? "alert" : undefined}
-                aria-hidden={createErrors.amount ? undefined : true}
-              >
-                {createErrors.amount || "\u00a0"}
-              </span>
+              {createErrors.amount && (
+                <span className="field-error" role="alert">
+                  {createErrors.amount}
+                </span>
+              )}
             </label>
             <label>
               Data

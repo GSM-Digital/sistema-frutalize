@@ -5,14 +5,9 @@ import { getDashboardAccess } from "@/lib/auth";
 import { addDays, businessDate, listParams } from "@/lib/inventory/validation";
 import type { InventoryLot, SearchParams } from "@/lib/inventory/types";
 import {
-  filterLotsView,
-  parseLotColumnFilters,
-} from "@/lib/inventory/lot-filters";
-import {
   DataNotice,
   EmptyState,
   PageHeading,
-  Pagination,
   Panel,
 } from "@/components/inventory/ui";
 import { LotsTable } from "@/components/inventory/lots-table";
@@ -43,7 +38,9 @@ async function loadStockLots(
   for (let from = 0; ; from += 500) {
     let query = access.supabase
       .from("inventory_lots")
-      .select("*")
+      .select(
+        "id, code, variant_id, location_id, expires_on, unit, initial_quantity, quantity, created_at, product_name, variant_name, sku, is_default, location_name, origin, sealer_lot_code, received_by_name",
+      )
       .order("expires_on", { ascending: true, nullsFirst: false })
       .order("created_at")
       .order("id")
@@ -57,7 +54,7 @@ async function loadStockLots(
     if (expiry === "vencidos") query = query.lt("expires_on", today);
     const { data, error } = await query;
     if (error || !data) return { lots: null, error: error ?? true };
-    lots.push(...data);
+    lots.push(...(data as InventoryLot[]));
     if (data.length < 500) return { lots, error: null };
   }
 }
@@ -87,11 +84,7 @@ export default async function LotsPage({
     today,
   });
   if (error || !lots) return <DataNotice />;
-  const filters = parseLotColumnFilters(search);
-  const filtered = filterLotsView(lots, filters, today);
-  const pages = Math.max(1, Math.ceil(filtered.length / 25));
-  const currentPage = Math.min(page, pages);
-  const pageLots = filtered.slice((currentPage - 1) * 25, currentPage * 25);
+  const currentPage = page;
   return (
     <>
       <PageHeading title={stockArea.label}>
@@ -172,13 +165,13 @@ export default async function LotsPage({
         </CollapsibleFilters>
         {lots.length ? (
           <LotsTable
-            key={`${q}:${currentPage}:${expiry}:${includeEmpty}:${filtered.length}`}
-            lots={pageLots}
+            key={`${q}:${expiry}:${includeEmpty}`}
             sourceLots={lots}
             today={today}
             search={search}
-            filteredCount={filtered.length}
             canWriteOff={isAdmin}
+            pageSize={25}
+            path={stockArea.href}
           />
         ) : (
           <EmptyState
@@ -190,14 +183,6 @@ export default async function LotsPage({
             }
             href={canReceive ? "/dashboard/recebimentos/novo" : undefined}
             label={canReceive ? "Novo recebimento" : undefined}
-          />
-        )}
-        {lots.length > 0 && (
-          <Pagination
-            count={filtered.length}
-            page={currentPage}
-            path={stockArea.href}
-            params={search}
           />
         )}
       </Panel>

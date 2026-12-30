@@ -2,7 +2,7 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { CollapsibleFilters } from "@/components/collapsible-filters";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { InventoryLot, SearchParams } from "@/lib/inventory/types";
 import {
   applyLotColumnFilters,
@@ -187,30 +187,50 @@ export function LotsColumnFilters({
   search,
   visibleCount,
   filteredCount,
+  filters: filtersProp,
+  onChange,
 }: {
   lots: InventoryLot[];
   today: string;
   search: SearchParams;
   visibleCount: number;
   filteredCount: number;
+  filters?: LotColumnFilters;
+  onChange?: (next: LotColumnFilters) => void;
 }) {
   const router = useRouter();
   const pathname = usePathname();
-  const filters = parseLotColumnFilters(search);
+  const filters = filtersProp ?? parseLotColumnFilters(search);
   const [itemSearch, setItemSearch] = useState("");
-  const itemLots = applyLotColumnFilters(lots, filters, today, {
-    ignore: ["items"],
-  });
-  const locationLots = applyLotColumnFilters(lots, filters, today, {
-    ignore: ["locations"],
-  });
-  const balanceLots = applyLotColumnFilters(lots, filters, today, {
-    ignore: ["balance"],
-  });
-  const expiryLots = applyLotColumnFilters(lots, filters, today, {
-    ignore: ["expiry"],
-  });
-  const itemOptions = (() => {
+  const itemLots = useMemo(
+    () =>
+      applyLotColumnFilters(lots, filters, today, {
+        ignore: ["items"],
+      }),
+    [lots, filters, today],
+  );
+  const locationLots = useMemo(
+    () =>
+      applyLotColumnFilters(lots, filters, today, {
+        ignore: ["locations"],
+      }),
+    [lots, filters, today],
+  );
+  const balanceLots = useMemo(
+    () =>
+      applyLotColumnFilters(lots, filters, today, {
+        ignore: ["balance"],
+      }),
+    [lots, filters, today],
+  );
+  const expiryLots = useMemo(
+    () =>
+      applyLotColumnFilters(lots, filters, today, {
+        ignore: ["expiry"],
+      }),
+    [lots, filters, today],
+  );
+  const itemOptions = useMemo(() => {
     const options = lotItemOptions(itemLots);
     if (!itemSearch.trim()) return options;
     const matchingIds = new Set(
@@ -219,9 +239,9 @@ export function LotsColumnFilters({
         .map((lot) => lot.variant_id),
     );
     return options.filter((option) => matchingIds.has(option.id));
-  })();
-  const itemCatalog = lotItemOptions(lots);
-  const locationCatalog = lotLocationOptions(lots);
+  }, [itemLots, itemSearch]);
+  const itemCatalog = useMemo(() => lotItemOptions(lots), [lots]);
+  const locationCatalog = useMemo(() => lotLocationOptions(lots), [lots]);
   const visibleItemOptions = includeSelectedOptions(
     itemOptions,
     filters.items,
@@ -258,6 +278,10 @@ export function LotsColumnFilters({
       : `Exibindo ${visibleCount} de ${lots.length} lote${lots.length === 1 ? "" : "s"}`;
 
   function commit(next: LotColumnFilters) {
+    if (onChange) {
+      onChange(next);
+      return;
+    }
     const query = lotFilterQuery(search, next, 1);
     router.replace(query ? `${pathname}?${query}` : pathname, {
       scroll: false,

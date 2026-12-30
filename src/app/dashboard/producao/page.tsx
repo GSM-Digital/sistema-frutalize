@@ -26,23 +26,20 @@ export default async function ProductionPage({
     : "ativas";
   const access = await getAccess();
   if (access.status !== "ready") return null;
-  const runsResult = await access.supabase
-    .from("inventory_production_runs")
-    .select("*")
-    .order("started_at", { ascending: false })
-    .limit(50);
-  if (runsResult.error) return <DataNotice />;
+  const [runsResult, statusesResult] = await Promise.all([
+    access.supabase
+      .from("inventory_production_runs")
+      .select("*")
+      .order("started_at", { ascending: false })
+      .limit(50),
+    access.supabase
+      .from("production_runs")
+      .select("id,operational_status")
+      .order("started_at", { ascending: false })
+      .limit(50),
+  ]);
+  if (runsResult.error || statusesResult.error) return <DataNotice />;
   const runs = runsResult.data ?? [];
-  const statusesResult = runs.length
-    ? await access.supabase
-        .from("production_runs")
-        .select("id,operational_status")
-        .in(
-          "id",
-          runs.map((run) => run.id),
-        )
-    : null;
-  if (statusesResult?.error) return <DataNotice />;
   const statuses = new Map(
     (statusesResult?.data ?? []).map((run) => [run.id, run.operational_status]),
   );

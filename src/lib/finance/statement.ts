@@ -206,14 +206,21 @@ function remainingOf(row: FinanceRow) {
   return asAmount(row.remaining_amount ?? row.outstanding_amount);
 }
 
+function settlementsByTitle(settlements: FinanceRow[]) {
+  const grouped = new Map<string, FinanceRow[]>();
+  for (const row of settlements) {
+    const titleId = asText(row.title_id);
+    if (!titleId) continue;
+    const list = grouped.get(titleId);
+    if (list) list.push(row);
+    else grouped.set(titleId, [row]);
+  }
+  return grouped;
+}
+
 function lastPaidOn(titleId: string, settlements: FinanceRow[]) {
   return settlements
-    .filter(
-      (row) =>
-        asText(row.title_id) === titleId &&
-        !row.reversal_of &&
-        asDate(row.paid_on),
-    )
+    .filter((row) => !row.reversal_of && asDate(row.paid_on))
     .map((row) => asDate(row.paid_on))
     .sort()
     .at(-1);
@@ -225,12 +232,7 @@ function lastSettlementAccount(
   accounts: Map<string, string>,
 ) {
   const accountId = settlements
-    .filter(
-      (row) =>
-        asText(row.title_id) === titleId &&
-        !row.reversal_of &&
-        asText(row.account_id),
-    )
+    .filter((row) => !row.reversal_of && asText(row.account_id))
     .sort((left, right) =>
       asDate(left.paid_on).localeCompare(asDate(right.paid_on)),
     )
@@ -372,6 +374,7 @@ export function buildFinanceEntries({
 }): FinanceEntry[] {
   const titles = snapshotRows(finance, "titles");
   const settlements = snapshotRows(finance, "settlements");
+  const settlementsForTitle = settlementsByTitle(settlements);
   const accounts = new Map(
     snapshotRows(finance, "accounts").map((row) => [
       asText(row.id),
@@ -396,9 +399,10 @@ export function buildFinanceEntries({
     const status = titleStatus(row, today);
     const competenceOn = asDate(row.competence_on) || asDate(row.created_at);
     const dueOn = asDate(row.due_on) || null;
-    const paidOn = lastPaidOn(id, settlements);
+    const titleSettlements = settlementsForTitle.get(id) ?? [];
+    const paidOn = lastPaidOn(id, titleSettlements);
     const paymentMethod = asText(row.payment_method);
-    const accountName = lastSettlementAccount(id, settlements, accounts);
+    const accountName = lastSettlementAccount(id, titleSettlements, accounts);
     const date =
       status === "paid" ? paidOn || competenceOn : competenceOn || dueOn || "";
     const party =

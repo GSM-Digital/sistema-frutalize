@@ -5,6 +5,7 @@ import { getAccess } from "@/lib/auth";
 import { listParams } from "@/lib/inventory/validation";
 import {
   movementKinds,
+  type InventoryMovement,
   type MovementKind,
   type SearchParams,
 } from "@/lib/inventory/types";
@@ -32,14 +33,17 @@ export default async function MovementsPage({
       : "";
   let query = access.supabase
     .from("inventory_movements")
-    .select("*", { count: "exact" })
+    .select(
+      "id, lot_id, kind, quantity, balance_after, reason, operated_at, actor_name, created_at, product_name, variant_name, is_default, unit, sealer_lot_code",
+      { count: "exact" },
+    )
     .order("created_at", { ascending: false })
     .order("id")
     .range(from, to);
   if (q) query = query.ilike("search_text", pattern);
   if (kind) query = query.eq("kind", kind);
   const { data, error, count } = await query;
-  if (error) return <DataNotice />;
+  if (error || !data) return <DataNotice />;
   return (
     <>
       <PageHeading
@@ -98,7 +102,7 @@ export default async function MovementsPage({
           </FilterForm>
         </CollapsibleFilters>
         {data.length ? (
-          <MovementsTable movements={data} />
+          <MovementsTable movements={data as InventoryMovement[]} />
         ) : (
           <EmptyState
             title="Nenhuma movimentação nesta consulta"

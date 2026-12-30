@@ -67,13 +67,37 @@ export default async function CatalogPage({
   const config = catalogs[tipo];
   const { q, page, from, to, pattern } = listParams(search);
   const path = `/dashboard/cadastros/${tipo}`;
-  const optionsResult = await catalogOptions(access.supabase)
-    .then((data) => ({ data, error: null }))
-    .catch(() => ({ data: null, error: true }));
+  const listQuery = !config.kind
+    ? (() => {
+        let query = access.supabase
+          .from(config.table)
+          .select("*", { count: "exact" })
+          .order("name")
+          .order("id")
+          .range(from, to);
+        if (q)
+          query =
+            config.entity === "suppliers"
+              ? query.or(supplierSearchFilter(q, pattern))
+              : config.entity === "customers"
+                ? query.or(customerSearchFilter(q, pattern))
+                : query.ilike("name", pattern);
+        return query;
+      })()
+    : null;
+  const [optionsResult, listResult] = await Promise.all([
+    catalogOptions(access.supabase)
+      .then((data) => ({ data, error: null }))
+      .catch(() => ({ data: null, error: true })),
+    listQuery ?? Promise.resolve(null),
+  ]);
   if (optionsResult.error || !optionsResult.data) return <DataNotice />;
   const options = optionsResult.data;
+  const categoryNameById = new Map(
+    options.categories.map((category) => [category.id, category.name]),
+  );
   const categoryName = (id: unknown) =>
-    options.categories.find((category) => category.id === id)?.name ?? "—";
+    (typeof id === "string" ? categoryNameById.get(id) : undefined) ?? "—";
 
   if (typeof search.editar === "string" && config.kind) {
     if (!isUuid(search.editar)) notFound();
@@ -138,23 +162,9 @@ export default async function CatalogPage({
     count = filtered.length;
     rows = filtered.slice(from, to + 1) as unknown as CatalogRecord[];
   } else {
-    let query = access.supabase
-      .from(config.table)
-      .select("*", { count: "exact" })
-      .order("name")
-      .order("id")
-      .range(from, to);
-    if (q)
-      query =
-        config.entity === "suppliers"
-          ? query.or(supplierSearchFilter(q, pattern))
-          : config.entity === "customers"
-            ? query.or(customerSearchFilter(q, pattern))
-            : query.ilike("name", pattern);
-    const result = await query;
-    if (result.error) return <DataNotice />;
-    rows = result.data as CatalogRecord[];
-    count = result.count ?? 0;
+    if (!listResult || listResult.error) return <DataNotice />;
+    rows = listResult.data as CatalogRecord[];
+    count = listResult.count ?? 0;
   }
   let record: CatalogRecord | undefined;
   if (typeof search.editar === "string") {

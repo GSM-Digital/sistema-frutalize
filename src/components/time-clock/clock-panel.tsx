@@ -10,6 +10,7 @@ import {
 } from "@/app/dashboard/ponto/actions";
 import { TimeClockLivePhoto } from "@/components/time-clock/live-photo";
 import { ErrorAlert } from "@/components/feedback/error-alert";
+import { LaborProgress } from "@/components/feedback/labor-progress";
 import { preparePhoto } from "@/lib/inventory/prepare-photo";
 import { dateTime } from "@/lib/inventory/format";
 import {
@@ -93,6 +94,8 @@ export function TimeClockPanel({
   }
   const [busy, setBusy] = useState(false);
   const [checkingLocation, setCheckingLocation] = useState(false);
+  const [locationStep, setLocationStep] = useState(0);
+  const [punchStep, setPunchStep] = useState(-1);
   const [filterStaff, setFilterStaff] = useState("");
   const [filterType, setFilterType] = useState("");
   const [filterFrom, setFilterFrom] = useState("");
@@ -138,9 +141,11 @@ export function TimeClockPanel({
 
   async function verifyLocationBeforeCamera() {
     setCheckingLocation(true);
-    showStatus("Verificando sua localização...");
+    setLocationStep(0);
+    showStatus("");
     try {
       const position = await readPosition();
+      setLocationStep(1);
       if (preview) {
         const check = validateTimeClockRadius({
           latitude: position.coords.latitude,
@@ -214,6 +219,7 @@ export function TimeClockPanel({
       return;
     }
     setBusy(true);
+    setPunchStep(0);
     showStatus("");
     try {
       const position = await readPosition();
@@ -229,6 +235,7 @@ export function TimeClockPanel({
         showError(check.message);
         return;
       }
+      setPunchStep(1);
       const requestId = crypto.randomUUID();
       const data = new FormData();
       data.set("request_id", requestId);
@@ -238,6 +245,7 @@ export function TimeClockPanel({
         showError(uploaded.error ?? "Não foi possível enviar a foto.");
         return;
       }
+      setPunchStep(2);
       const result = await recordTimeClock({
         requestId,
         entryType,
@@ -265,6 +273,7 @@ export function TimeClockPanel({
       );
     } finally {
       setBusy(false);
+      setPunchStep(-1);
     }
   }
 
@@ -402,6 +411,27 @@ export function TimeClockPanel({
               </div>
             </>
           )}
+          {checkingLocation && (
+            <LaborProgress
+              steps={[
+                "Obtendo sinal de localização",
+                `Confirmando perímetro da ${settings.location_name}`,
+              ]}
+              activeIndex={locationStep}
+              estimate="Costuma levar alguns segundos"
+            />
+          )}
+          {punchStep >= 0 && (
+            <LaborProgress
+              steps={[
+                "Confirmando localização",
+                "Enviando foto ao vivo",
+                "Registrando batida",
+              ]}
+              activeIndex={punchStep}
+              estimate="Costuma levar alguns segundos"
+            />
+          )}
           {message &&
             (messageError ? (
               <ErrorAlert
@@ -419,6 +449,7 @@ export function TimeClockPanel({
               type="button"
               className="btn btn-primary"
               disabled={busy || !calibrated}
+              aria-busy={punchStep >= 0}
               onClick={() => void punch()}
             >
               {busy ? "Registrando…" : "Registrar ponto"}
@@ -484,9 +515,10 @@ export function TimeClockPanel({
                   type="button"
                   className="btn btn-primary"
                   disabled={busy}
+                  aria-busy={busy && punchStep < 0}
                   onClick={() => void saveSettings()}
                 >
-                  Salvar configuração
+                  {busy && punchStep < 0 ? "Salvando…" : "Salvar configuração"}
                 </button>
               </div>
             </div>

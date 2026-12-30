@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { askFinanceAssistant } from "@/app/dashboard/financeiro/assistant";
 import { ErrorAlert } from "@/components/feedback/error-alert";
+import { LaborProgress } from "@/components/feedback/labor-progress";
 import type { FinanceFilters } from "@/lib/finance/statement";
 
 export function FinanceAssistant({
@@ -16,9 +17,21 @@ export function FinanceAssistant({
   const [text, setText] = useState("");
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
+  const [activeMode, setActiveMode] = useState<"diagnostico" | "pergunta">(
+    "diagnostico",
+  );
+  const [stepIndex, setStepIndex] = useState(0);
+
+  useEffect(() => {
+    if (!pending) return;
+    const timer = window.setTimeout(() => setStepIndex(1), 1200);
+    return () => window.clearTimeout(timer);
+  }, [pending]);
 
   async function ask(mode: "diagnostico" | "pergunta") {
     if (pending) return;
+    setActiveMode(mode);
+    setStepIndex(0);
     setPending(true);
     setError("");
     const form = new FormData();
@@ -65,9 +78,12 @@ export function FinanceAssistant({
                 type="button"
                 className="btn btn-primary"
                 disabled={pending}
+                aria-busy={pending && activeMode === "diagnostico"}
                 onClick={() => ask("diagnostico")}
               >
-                {pending ? "Analisando…" : "Gerar diagnóstico"}
+                {pending && activeMode === "diagnostico"
+                  ? "Analisando…"
+                  : "Gerar diagnóstico"}
               </button>
             </div>
             <label className="finance-assistant-ask">
@@ -84,10 +100,25 @@ export function FinanceAssistant({
               type="button"
               className="btn btn-secondary"
               disabled={pending || question.trim().length < 3}
+              aria-busy={pending && activeMode === "pergunta"}
               onClick={() => ask("pergunta")}
             >
-              Perguntar
+              {pending && activeMode === "pergunta"
+                ? "Perguntando…"
+                : "Perguntar"}
             </button>
+            {pending && (
+              <LaborProgress
+                steps={[
+                  "Reunindo indicadores e extrato do período",
+                  activeMode === "diagnostico"
+                    ? "Analisando margens e lançamentos com IA"
+                    : "Preparando resposta sobre o financeiro",
+                ]}
+                activeIndex={stepIndex}
+                estimate="Costuma levar 5 a 15 segundos"
+              />
+            )}
           </>
         )}
         {error && (

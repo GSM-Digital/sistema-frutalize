@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { ErrorAlert } from "@/components/feedback/error-alert";
+import { LaborProgress } from "@/components/feedback/labor-progress";
 import { useEffect, useRef, useState } from "react";
 import {
   removeReceiptPhoto,
@@ -31,6 +32,8 @@ export function ReceiptPhoto({
   const idsRef = useRef(photoIds);
   const busyRef = useRef(false);
   const [error, setError] = useState("");
+  const [uploadStep, setUploadStep] = useState(0);
+  const [uploadCounter, setUploadCounter] = useState({ current: 1, total: 1 });
 
   useEffect(() => {
     idsRef.current = photoIds;
@@ -53,10 +56,15 @@ export function ReceiptPhoto({
     onChange(idsRef.current, true);
 
     const errors: string[] = [];
+    setUploadCounter({ current: 1, total: files.length });
     try {
-      for (const file of files) {
+      for (let index = 0; index < files.length; index += 1) {
+        const file = files[index]!;
+        setUploadCounter({ current: index + 1, total: files.length });
+        setUploadStep(0);
         try {
           const prepared = await preparePhoto(file);
+          setUploadStep(1);
           const data = new FormData();
           data.set("request_id", requestId);
           data.set("photo", prepared, "conferencia.jpg");
@@ -151,13 +159,22 @@ export function ReceiptPhoto({
           ))}
         </div>
       )}
-      <small className="text-muted" role="status">
-        {uploading
-          ? "Processando fotos"
-          : photoIds.length
+      {uploading ? (
+        <LaborProgress
+          steps={[
+            `Preparando foto ${uploadCounter.current} de ${uploadCounter.total}`,
+            `Enviando foto ${uploadCounter.current} de ${uploadCounter.total}`,
+          ]}
+          activeIndex={uploadStep}
+          estimate="Costuma levar alguns segundos"
+        />
+      ) : (
+        <small className="text-muted" role="status">
+          {photoIds.length
             ? `${photoIds.length} ${photoIds.length === 1 ? "foto anexada" : "fotos anexadas"}. Você pode adicionar outras ou excluir uma foto.`
             : emptyHint}
-      </small>
+        </small>
+      )}
       {error && (
         <ErrorAlert
           className="form-error"

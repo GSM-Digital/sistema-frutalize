@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { ErrorAlert } from "@/components/feedback/error-alert";
+import { LaborProgress } from "@/components/feedback/labor-progress";
 import { useEffect, useRef, useState } from "react";
 import {
   extractInvoice,
@@ -36,6 +37,7 @@ export function InvoicePhoto({
   const busyRef = useRef(false);
   const [error, setError] = useState("");
   const [reading, setReading] = useState(false);
+  const [stepIndex, setStepIndex] = useState(0);
   const [filled, setFilled] = useState(false);
 
   useEffect(() => {
@@ -51,6 +53,7 @@ export function InvoicePhoto({
     const file = files[0];
     if (!file || busyRef.current) return;
     busyRef.current = true;
+    setStepIndex(0);
     setError("");
     setFilled(false);
     onPhotoChange(photoIdRef.current, true);
@@ -73,6 +76,7 @@ export function InvoicePhoto({
         photoIdRef.current = "";
         onPhotoChange("", true);
       }
+      setStepIndex(1);
       const data = new FormData();
       data.set("request_id", requestId);
       data.set("photo", prepared, "nota-fiscal.jpg");
@@ -88,6 +92,7 @@ export function InvoicePhoto({
       photoIdRef.current = uploaded.photoId;
       onPhotoChange(uploaded.photoId, true);
 
+      setStepIndex(2);
       setReading(true);
       const extractData = new FormData();
       extractData.set("photo", prepared, "nota-fiscal.jpg");
@@ -168,17 +173,25 @@ export function InvoicePhoto({
           </button>
         </div>
       )}
-      <small className="text-muted" role="status">
-        {reading
-          ? "Lendo a nota e preenchendo o recebimento…"
-          : uploading
-            ? "Processando foto da nota"
-            : filled
-              ? "Dados da nota preenchidos. Revise os campos antes de registrar."
-              : photoId
-                ? "Foto da nota anexada. Confira os campos preenchidos."
-                : "Tire uma foto da nota para preencher o recebimento, ou digite manualmente."}
-      </small>
+      {busy ? (
+        <LaborProgress
+          steps={[
+            "Preparando a imagem da nota",
+            "Enviando foto com segurança",
+            "Lendo a nota e preenchendo o recebimento",
+          ]}
+          activeIndex={stepIndex}
+          estimate="Costuma levar 5 a 15 segundos"
+        />
+      ) : (
+        <small className="text-muted" role="status">
+          {filled
+            ? "Dados da nota preenchidos. Revise os campos antes de registrar."
+            : photoId
+              ? "Foto da nota anexada. Confira os campos preenchidos."
+              : "Tire uma foto da nota para preencher o recebimento, ou digite manualmente."}
+        </small>
+      )}
       {error && (
         <ErrorAlert
           className="form-error"

@@ -16,12 +16,71 @@ test("regra 1 (Postel): aceita e normaliza decimais, unidades e inteiros", () =>
   assert.equal(parseDecimal("12.5"), 12.5);
   assert.equal(parseDecimal("1.250,5"), 1250.5);
   assert.equal(parseDecimal("1,250.5"), 1250.5);
-  assert.equal(parseDecimal(" 12,5 kg "), 12.5);
+  assert.equal(parseDecimal("12,5 kg"), null);
   assert.equal(parseDecimal("abc"), null);
-  assert.equal(normalizeDecimalInput(" 1.250,5 kg "), "1250,5");
+  assert.equal(normalizeDecimalInput(" 1.250,5 "), "1250,5");
   assert.equal(parseIntegerInput(" 1.000 "), 1000);
   assert.equal(parseIntegerInput("12"), 12);
   assert.equal(parseIntegerInput("-5"), null);
+});
+
+test("regressão: ponto só vale como milhar brasileiro e a magnitude não muda", () => {
+  assert.equal(parseIntegerInput("1.5"), null);
+  assert.equal(parseIntegerInput("2.0"), null);
+  assert.equal(parseIntegerInput("1.50"), null);
+  assert.equal(parseIntegerInput("1.0000"), null);
+  assert.equal(parseIntegerInput("1.000"), 1000);
+  assert.equal(parseIntegerInput("1.000.000"), 1000000);
+  assert.equal(parseIntegerInput("12.345.678"), 12345678);
+
+  assert.equal(parseDecimal("1.125", 2), null);
+  assert.equal(parseDecimal("1.125", 3), 1.125);
+  assert.equal(parseDecimal("1.125", 6), 1.125);
+  assert.equal(parseDecimal(String(1.125), 6), 1.125);
+  assert.equal(parseDecimal("2.0", 2), 2);
+  assert.equal(parseDecimal("1.000", 2), null);
+  assert.equal(parseDecimal("1.000", 3), 1);
+  assert.equal(parseDecimal("1.000.000", 2), 1000000);
+  assert.equal(parseDecimal("1.00.000", 3), null);
+
+  assert.equal(parseDecimal("1.2.3,4"), null);
+  assert.equal(parseDecimal("1,2.3,4"), null);
+  assert.equal(parseDecimal("1,2345.6"), null);
+  assert.equal(parseDecimal("1.234,56"), 1234.56);
+  assert.equal(parseDecimal("1,234.56"), 1234.56);
+  assert.equal(parseDecimal("12,125"), 12.125);
+
+  assert.equal(parseDecimal("500 g"), null);
+  assert.equal(parseDecimal("2 kg"), null);
+  assert.equal(parseDecimal("3 un"), null);
+  assert.equal(normalizeDecimalInput("500 g"), "500 g");
+
+  // Valores gerados pelo app: String(number) do banco e saída da leitura da nota.
+  for (const generated of [
+    "0.5",
+    "0.48",
+    "1.125",
+    "12.5",
+    "1000",
+    "0.000125",
+  ]) {
+    const parsed = parseDecimal(generated, 6);
+    assert.equal(parsed, Number(generated), generated);
+  }
+  assert.equal(
+    validateInlineField({
+      value: "0,000125",
+      inputMode: "decimal",
+      decimals: 6,
+    }),
+    "",
+  );
+});
+
+test("regressão: compra a prazo não recebe vencimento de hoje", () => {
+  const forms = source("src/components/inventory/forms.tsx");
+  assert.doesNotMatch(forms, /changeItem\(index, "due_on", today\)/);
+  assert.match(forms, /Não \(A prazo\)/);
 });
 
 test("regra 3: validação inline no blur valida e-mail, telefone, CPF/CNPJ, CEP, dinheiro e decimal", () => {
@@ -61,7 +120,7 @@ test("regra 3: validação inline no blur valida e-mail, telefone, CPF/CNPJ, CEP
   );
   assert.equal(
     validateInlineField({ value: "12,5 kg", inputMode: "decimal" }),
-    "",
+    "Informe um número válido com até 3 casas decimais.",
   );
 });
 

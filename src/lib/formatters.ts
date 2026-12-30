@@ -145,28 +145,41 @@ export function parseMoney(value: string): number | null {
   return amount;
 }
 
-const trailingUnitPattern =
-  /\s*(?:kg|kgs|g|gr|mg|l|lt|ml|un|und|unid|unidades?|cx|caixas?|pct|pacotes?)\.?$/i;
+const thousandsDotPattern = /^\d{1,3}(?:\.\d{3})+$/;
+const thousandsCommaPattern = /^\d{1,3}(?:,\d{3})+$/;
 
+// Aceita vírgula ou ponto como separador decimal. Pontos ou vírgulas usados como
+// separador de milhar só valem em grupos brasileiros completos (1.234, 1.234.567).
+// Um único ponto nunca é tratado como milhar, então "1.125" é sempre 1,125 e nunca 1125.
 export function parseDecimal(value: string, maxDecimals = 3): number | null {
-  const cleaned = value
-    .trim()
-    .replace(trailingUnitPattern, "")
-    .replace(/\s+/g, "");
+  const cleaned = value.trim().replace(/\s+/g, "");
   if (!cleaned) return null;
   let normalized = cleaned;
   const hasComma = cleaned.includes(",");
   const hasDot = cleaned.includes(".");
   if (hasComma && hasDot) {
-    normalized =
-      cleaned.lastIndexOf(",") > cleaned.lastIndexOf(".")
-        ? cleaned.replace(/\./g, "").replace(",", ".")
-        : cleaned.replace(/,/g, "");
+    if (cleaned.lastIndexOf(",") > cleaned.lastIndexOf(".")) {
+      const parts = cleaned.split(",");
+      if (parts.length !== 2 || !thousandsDotPattern.test(parts[0]))
+        return null;
+      if (!/^\d+$/.test(parts[1])) return null;
+      normalized = parts[0].replace(/\./g, "") + "." + parts[1];
+    } else {
+      const parts = cleaned.split(".");
+      if (parts.length !== 2 || !thousandsCommaPattern.test(parts[0]))
+        return null;
+      if (!/^\d+$/.test(parts[1])) return null;
+      normalized = parts[0].replace(/,/g, "") + "." + parts[1];
+    }
   } else if (hasComma) {
-    normalized = /^\d{1,3}(?:,\d{3}){2,}$/.test(cleaned)
-      ? cleaned.replace(/,/g, "")
-      : cleaned.replace(",", ".");
-  } else if (/^\d{1,3}(?:\.\d{3})+$/.test(cleaned) && maxDecimals < 3) {
+    if (cleaned.split(",").length > 2) {
+      if (!/^\d{1,3}(?:,\d{3}){2,}$/.test(cleaned)) return null;
+      normalized = cleaned.replace(/,/g, "");
+    } else {
+      normalized = cleaned.replace(",", ".");
+    }
+  } else if (hasDot && cleaned.split(".").length > 2) {
+    if (!thousandsDotPattern.test(cleaned)) return null;
     normalized = cleaned.replace(/\./g, "");
   }
   if (!new RegExp("^\\d+(?:\\.\\d{1," + maxDecimals + "})?$").test(normalized))
@@ -182,9 +195,16 @@ export function normalizeDecimalInput(value: string, maxDecimals = 3) {
   return String(parsed).replace(".", ",");
 }
 
+// Inteiros aceitam ponto apenas como separador de milhar brasileiro (1.000, 12.500).
+// "1.5" e "2.0" são recusados em vez de virarem 15 e 20.
 export function parseIntegerInput(value: string): number | null {
-  const cleaned = value.trim().replace(/[\s.]/g, "");
-  if (!cleaned || !/^\d+$/.test(cleaned)) return null;
+  let cleaned = value.trim();
+  if (!cleaned) return null;
+  if (cleaned.includes(".")) {
+    if (!thousandsDotPattern.test(cleaned)) return null;
+    cleaned = cleaned.replace(/\./g, "");
+  }
+  if (!/^\d+$/.test(cleaned)) return null;
   const parsed = Number(cleaned);
   return Number.isSafeInteger(parsed) ? parsed : null;
 }

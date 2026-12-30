@@ -2,6 +2,7 @@
 
 import { useOverlayFocus } from "@/components/use-overlay-focus";
 import { ErrorAlert } from "@/components/feedback/error-alert";
+import { MoreOptions } from "@/components/more-options";
 import Link from "next/link";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { dispatchMerchandise } from "@/app/dashboard/despachos/actions";
@@ -465,6 +466,8 @@ export function DispatchForm({
                       onChange={(event) => setDispatchedOn(event.target.value)}
                     />
                   </div>
+                </div>
+                <MoreOptions hasInitialValues={Boolean(notes.trim())}>
                   <div className="field">
                     <label htmlFor="dispatch-notes">Observações</label>
                     <textarea
@@ -476,7 +479,7 @@ export function DispatchForm({
                       placeholder="Opcional. Ex.: entrega da manhã."
                     />
                   </div>
-                </div>
+                </MoreOptions>
                 <div className="field receipt-payment">
                   <span className="field-label" id="dispatch-paid-label">
                     O valor já foi recebido?
@@ -903,6 +906,7 @@ export function DispatchForm({
                   type="submit"
                   className="btn btn-primary"
                   disabled={!canSubmit || pending}
+                  aria-busy={pending}
                 >
                   {pending ? "Salvando…" : "Registrar despacho"}
                 </button>

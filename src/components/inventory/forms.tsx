@@ -2,6 +2,7 @@
 import { useOverlayFocus } from "@/components/use-overlay-focus";
 import { ErrorAlert } from "@/components/feedback/error-alert";
 import { EditForm } from "@/components/edit-form";
+import { MoreOptions } from "@/components/more-options";
 import { InvoicePhoto } from "./invoice-photo";
 import { ReceiptPhoto } from "./receipt-photo";
 import {
@@ -33,9 +34,13 @@ import {
   maskInputMode,
   maskMaxLength,
   maskMoneyBlur,
+  normalizeDecimalInput,
+  normalizeEmail,
+  parseDecimal,
   parseMoney,
   type InputMask,
 } from "@/lib/formatters";
+import { validateInlineField } from "@/lib/inline-validation";
 import {
   finishedPulpCategory,
   type StockCatalogKind,
@@ -106,12 +111,52 @@ function Field({
   const [fieldValue, setFieldValue] = useState(() =>
     mask ? applyMask(mask, String(value)) : String(value),
   );
+  const [fieldError, setFieldError] = useState("");
+  const effectiveInputMode = mask ? maskInputMode(mask) : inputMode;
+  const effectiveType = mask === "phone" ? "tel" : type;
+
+  function validate(next: string) {
+    return validateInlineField({
+      value: next,
+      required,
+      type: effectiveType,
+      mask,
+      inputMode: effectiveInputMode,
+      maxLength: mask ? maskMaxLength(mask) : maxLength,
+    });
+  }
+
+  function handleBlur() {
+    let next = fieldValue;
+    if (mask === "money") {
+      next = maskMoneyBlur(fieldValue);
+    } else if (effectiveType === "email") {
+      next = normalizeEmail(fieldValue);
+    } else if (!mask && effectiveInputMode === "decimal" && fieldValue.trim()) {
+      next = normalizeDecimalInput(fieldValue);
+    }
+    if (next !== fieldValue) {
+      setFieldValue(next);
+      onChange?.(next);
+    }
+    setFieldError(validate(next));
+  }
+
+  const describedBy = [
+    fieldError ? `${id}-error` : "",
+    hint ? `${id}-hint` : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+
   const shared = {
     id,
     name,
     value: fieldValue,
     required,
-    "aria-describedby": hint ? `${id}-hint` : undefined,
+    "aria-invalid": Boolean(fieldError) || undefined,
+    "aria-describedby": describedBy || undefined,
+    onBlur: handleBlur,
     onChange: (
       e: React.ChangeEvent<
         HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
@@ -119,6 +164,7 @@ function Field({
     ) => {
       const next = mask ? applyMask(mask, e.target.value) : e.target.value;
       setFieldValue(next);
+      if (fieldError) setFieldError(validate(next));
       onChange?.(next);
     },
   };
@@ -135,25 +181,21 @@ function Field({
       ) : (
         <input
           {...shared}
-          type={mask === "phone" ? "tel" : type}
+          type={effectiveType}
           maxLength={mask ? maskMaxLength(mask) : maxLength}
           max={max}
-          inputMode={mask ? maskInputMode(mask) : inputMode}
+          inputMode={effectiveInputMode}
           placeholder={placeholder}
           autoCapitalize={
             mask === "cnpj" || mask === "cpfCnpj" ? "characters" : undefined
           }
-          onBlur={
-            mask === "money"
-              ? () => {
-                  const next = maskMoneyBlur(fieldValue);
-                  setFieldValue(next);
-                  onChange?.(next);
-                }
-              : undefined
-          }
         />
-      )}{" "}
+      )}
+      {fieldError && (
+        <p id={`${id}-error`} className="field-error" role="alert">
+          {fieldError}
+        </p>
+      )}
       {hint && <p id={`${id}-hint`}>{hint}</p>}
     </div>
   );
@@ -206,6 +248,7 @@ function SaveButton({
     <button
       type="submit"
       disabled={pending || disabled}
+      aria-busy={pending}
       className="btn btn-primary"
     >
       {pending ? "Salvando…" : children}
@@ -606,17 +649,6 @@ export function CatalogForm({
                 value={v("phone")}
                 placeholder="(00) 00000-0000"
               />
-              <Field
-                label="Pessoa de contato"
-                name="contact_name"
-                value={v("contact_name")}
-              />
-              <Field
-                label="Endereço"
-                name="address"
-                maxLength={240}
-                value={v("address")}
-              />
             </>
           )}
           {entity === "customers" && (
@@ -644,12 +676,6 @@ export function CatalogForm({
                 maxLength={254}
                 value={v("email")}
               />
-              <Field
-                label="Observações"
-                name="notes"
-                maxLength={240}
-                value={v("notes")}
-              />
             </>
           )}
           {entity === "financial_accounts" && (
@@ -670,19 +696,6 @@ export function CatalogForm({
                 maxLength={120}
                 value={v("institution")}
                 hint="Opcional. Ex.: Nubank, Itaú ou Mercado Pago."
-              />
-              <Field
-                label="Chave Pix"
-                name="pix_key"
-                maxLength={120}
-                value={v("pix_key")}
-                hint="Opcional."
-              />
-              <Field
-                label="Observações"
-                name="notes"
-                maxLength={240}
-                value={v("notes")}
               />
             </>
           )}
@@ -711,21 +724,7 @@ export function CatalogForm({
                   </option>
                 ))}
               </Field>
-              <Field
-                label="Observações"
-                name="notes"
-                maxLength={240}
-                value={v("notes")}
-              />
             </>
-          )}
-          {entity === "locations" && (
-            <Field
-              label="Descrição"
-              name="description"
-              maxLength={240}
-              value={v("description")}
-            />
           )}
           <Field
             label="Situação do cadastro"
@@ -743,13 +742,82 @@ export function CatalogForm({
             <option value="true">Ativo</option>
             <option value="false">Arquivado</option>
           </Field>
-          <Field
-            label="Motivo do registro ou alteração (opcional)"
-            name="reason"
-            maxLength={240}
-            value={state.values?.reason ?? ""}
-          />
         </div>
+        <MoreOptions
+          hasInitialValues={Boolean(
+            (entity === "suppliers" && (v("contact_name") || v("address"))) ||
+            (entity === "customers" && v("notes")) ||
+            (entity === "financial_accounts" && (v("pix_key") || v("notes"))) ||
+            (entity === "payment_methods" && v("notes")) ||
+            (entity === "locations" && v("description")) ||
+            state.values?.reason,
+          )}
+        >
+          <div className="form-grid">
+            {entity === "suppliers" && (
+              <>
+                <Field
+                  label="Pessoa de contato"
+                  name="contact_name"
+                  value={v("contact_name")}
+                />
+                <Field
+                  label="Endereço"
+                  name="address"
+                  maxLength={240}
+                  value={v("address")}
+                />
+              </>
+            )}
+            {entity === "customers" && (
+              <Field
+                label="Observações"
+                name="notes"
+                maxLength={240}
+                value={v("notes")}
+              />
+            )}
+            {entity === "financial_accounts" && (
+              <>
+                <Field
+                  label="Chave Pix"
+                  name="pix_key"
+                  maxLength={120}
+                  value={v("pix_key")}
+                  hint="Opcional."
+                />
+                <Field
+                  label="Observações"
+                  name="notes"
+                  maxLength={240}
+                  value={v("notes")}
+                />
+              </>
+            )}
+            {entity === "payment_methods" && (
+              <Field
+                label="Observações"
+                name="notes"
+                maxLength={240}
+                value={v("notes")}
+              />
+            )}
+            {entity === "locations" && (
+              <Field
+                label="Descrição"
+                name="description"
+                maxLength={240}
+                value={v("description")}
+              />
+            )}
+            <Field
+              label="Motivo do registro ou alteração (opcional)"
+              name="reason"
+              maxLength={240}
+              value={state.values?.reason ?? ""}
+            />
+          </div>
+        </MoreOptions>
         {entity === "products" &&
           catalogKind !== "item" &&
           catalogKind !== "packaging" && (
@@ -835,11 +903,10 @@ function receiptQuantityLabel(raw: string, unit: Unit) {
 }
 
 function validReceiptAmount(raw: string, decimals: number, allowZero = false) {
-  const normalized = raw.trim().replace(",", ".");
-  if (!new RegExp(`^\\d+(?:\\.\\d{1,${decimals}})?$`).test(normalized))
-    return false;
-  const value = Number(normalized);
-  return value <= 999999999 && (allowZero ? value >= 0 : value > 0);
+  const value = parseDecimal(raw, decimals);
+  return (
+    value !== null && value <= 999999999 && (allowZero ? value >= 0 : value > 0)
+  );
 }
 
 function validReceiptMoney(raw: string, allowZero = false) {
@@ -1828,9 +1895,11 @@ export function ReceiptForm({
                                   role="radio"
                                   aria-checked={!item.paid}
                                   className={`receipt-payment-choice${!item.paid ? " is-selected is-open" : ""}`}
-                                  onClick={() =>
-                                    changeItem(index, "paid", false)
-                                  }
+                                  onClick={() => {
+                                    changeItem(index, "paid", false);
+                                    if (!item.due_on)
+                                      changeItem(index, "due_on", today);
+                                  }}
                                 >
                                   Não (A prazo)
                                 </button>

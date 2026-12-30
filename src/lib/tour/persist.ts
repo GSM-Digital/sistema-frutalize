@@ -38,10 +38,9 @@ export async function saveTourState(userId: string, state: TourState) {
   if (userId === "preview-local") return;
   try {
     const supabase = createClient();
-    await supabase
-      .from("staff_members")
-      .update({ onboarding_state: state as unknown as Json })
-      .eq("user_id", userId);
+    await supabase.rpc("save_own_onboarding_state", {
+      p_state: state as unknown as Json,
+    });
   } catch {
     // Sem a coluna no banco, o localStorage segura o estado da prévia.
   }

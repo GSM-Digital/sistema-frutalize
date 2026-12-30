@@ -92,9 +92,10 @@ test("o guia não dispara ações de negócio e a migration é aditiva", () => {
   );
   assert.doesNotMatch(root, /\.click\(/);
   assert.doesNotMatch(root, /receiveDelivery|saveCatalog|dispatchMerchandise/);
-  assert.match(persist, /onboarding_state/);
+  assert.match(persist, /save_own_onboarding_state/);
   assert.match(migration, /add column if not exists onboarding_state jsonb/);
-  assert.match(migration, /staff_self_update_onboarding/);
+  assert.match(migration, /save_own_onboarding_state/);
+  assert.doesNotMatch(migration, /create policy staff_self_update_onboarding/);
   assert.match(root, /createPortal\(/);
   assert.match(root, /document\.body/);
 });

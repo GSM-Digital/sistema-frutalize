@@ -485,6 +485,10 @@ export type Database = {
           Args: { p_email: string };
           Returns: Json;
         };
+        save_own_onboarding_state: {
+          Args: { p_state: Json };
+          Returns: Json;
+        };
         remove_staff_access: {
           Args: { p_user_id: string; p_first_name: string };
           Returns: undefined;

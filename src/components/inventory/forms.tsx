@@ -1470,13 +1470,18 @@ export function ReceiptForm({
           {state.success}
         </p>
       )}
-      <form action={action} className="inventory-form receipt-form">
+      <form
+        action={action}
+        className="inventory-form receipt-form"
+        data-tour="receipt-form"
+      >
         <input type="hidden" name="request_id" value={operationId} />
         <input type="hidden" name="items" value={JSON.stringify(items)} />
         <input type="hidden" name="supplier_id" value={supplierId} />
         <input type="hidden" name="invoice_photo_id" value={invoicePhotoId} />
         <section
           className={`receipt-step${activeStep === "delivery" ? " is-open" : ""}`}
+          data-tour="receipt-delivery"
         >
           <ReceiptStepButton
             id="delivery"
@@ -1616,6 +1621,7 @@ export function ReceiptForm({
 
         <section
           className={`receipt-step${activeStep === "items" ? " is-open" : ""}`}
+          data-tour="receipt-items"
         >
           <ReceiptStepButton
             id="items"

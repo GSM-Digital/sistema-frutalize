@@ -16,6 +16,7 @@ import { StaffPresence } from "@/components/staff-presence";
 import { ClockReminder } from "@/components/time-clock/clock-reminder";
 import { ClockPendingBanner } from "@/components/time-clock/clock-pending-banner";
 import { canReceiveClockReminder } from "@/lib/time-clock/reminder";
+import { TourHeader, TourRoot } from "@/components/tour/tour-root";
 import { logout } from "./actions";
 
 export const instant = false;
@@ -55,62 +56,76 @@ export default async function DashboardLayout({
         </section>
       </main>
     );
+  let tourState: unknown;
+  const tourQuery = await access.supabase
+    .from("staff_members")
+    .select("onboarding_state")
+    .eq("user_id", access.user.id)
+    .maybeSingle();
+  if (!tourQuery.error) tourState = tourQuery.data?.onboarding_state ?? {};
   return (
-    <DashboardShell>
-      <StaffPresence />
-      {canReceiveClockReminder(access.member.role) ? (
-        <ClockReminder userId={access.user.id} />
-      ) : null}
-      <a href="#conteudo" className="skip-link">
-        Ir para o conteúdo
-      </a>
-      <aside className="sidebar">
-        <Link
-          href="/dashboard"
-          className="brand"
-          aria-label="Frutalize, ir ao início"
-        >
-          <Image
-            className="brand-logo"
-            src="/frutalize-logo.svg"
-            alt="Frutalize, polpas de frutas"
-            width={190}
-            height={77}
-            priority
-            unoptimized
-          />
-          <Image
-            className="brand-mark"
-            src="/icon.svg"
-            alt=""
-            width={42}
-            height={42}
-            unoptimized
-          />
-        </Link>
-        <Navigation
-          account={{
-            name: access.member.display_name,
-            email: access.user.email ?? "",
-            role: access.member.role,
-          }}
-        />
-        <SidebarControls
-          account={{
-            name: access.member.display_name,
-            email: access.user.email ?? "",
-            role: access.member.role,
-          }}
-        />
-      </aside>
-      <div className="app-body">
+    <TourRoot
+      userId={access.user.id}
+      initialState={tourState}
+      role={access.member.role}
+    >
+      <DashboardShell>
+        <StaffPresence />
         {canReceiveClockReminder(access.member.role) ? (
-          <ClockPendingBanner userId={access.user.id} />
+          <ClockReminder userId={access.user.id} />
         ) : null}
-        <main id="conteudo" className="app-content layout-stack">
-          {children}
-        </main>
-      </div>
-    </DashboardShell>
+        <a href="#conteudo" className="skip-link">
+          Ir para o conteúdo
+        </a>
+        <aside className="sidebar">
+          <Link
+            href="/dashboard"
+            className="brand"
+            aria-label="Frutalize, ir ao início"
+          >
+            <Image
+              className="brand-logo"
+              src="/frutalize-logo.svg"
+              alt="Frutalize, polpas de frutas"
+              width={190}
+              height={77}
+              priority
+              unoptimized
+            />
+            <Image
+              className="brand-mark"
+              src="/icon.svg"
+              alt=""
+              width={42}
+              height={42}
+              unoptimized
+            />
+          </Link>
+          <Navigation
+            account={{
+              name: access.member.display_name,
+              email: access.user.email ?? "",
+              role: access.member.role,
+            }}
+          />
+          <SidebarControls
+            account={{
+              name: access.member.display_name,
+              email: access.user.email ?? "",
+              role: access.member.role,
+            }}
+          />
+        </aside>
+        <div className="app-body">
+          <TourHeader />
+          {canReceiveClockReminder(access.member.role) ? (
+            <ClockPendingBanner userId={access.user.id} />
+          ) : null}
+          <main id="conteudo" className="app-content layout-stack">
+            {children}
+          </main>
+        </div>
+      </DashboardShell>
+    </TourRoot>
   );
 }

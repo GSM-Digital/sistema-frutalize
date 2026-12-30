@@ -7,7 +7,7 @@ export const instant = false;
 
 function HomeActionCard({ card }: { card: DashboardHomeCard }) {
   return (
-    <Link className="task-card" href={card.href}>
+    <Link className="task-card" href={card.href} data-tour="home-card">
       <div className="home-card-topline">
         <span className="home-card-icon" aria-hidden="true">
           <Icon name={card.icon} size={25} />
@@ -28,8 +28,14 @@ export default async function DashboardPage() {
   const groups = dashboardHomeGroups(access.member.role);
   return (
     <>
-      <h1 className="home-greeting">Olá, {firstName || "equipe"}.</h1>
-      <section className="home-section" aria-labelledby="quick-actions-title">
+      <h1 className="home-greeting" data-tour="home-greeting">
+        Olá, {firstName || "equipe"}.
+      </h1>
+      <section
+        className="home-section"
+        aria-labelledby="quick-actions-title"
+        data-tour="home-cards"
+      >
         <div className="home-section-heading">
           <h2 id="quick-actions-title">O que você precisa fazer agora?</h2>
         </div>

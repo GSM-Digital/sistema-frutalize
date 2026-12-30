@@ -9,6 +9,7 @@ import {
   mobileActiveIndex,
   mobileBarItems,
 } from "@/lib/navigation";
+import { navTourId } from "@/lib/tour/guides";
 import { AccountMenu, type AccountMenuProfile } from "./account-menu";
 
 export function Navigation({ account }: { account: AccountMenuProfile }) {
@@ -177,6 +178,7 @@ export function Navigation({ account }: { account: AccountMenuProfile }) {
                   title={item.label}
                   aria-current={isActive(item.href) ? "page" : undefined}
                   className={`nav-item${isActive(item.href) ? " nav-active" : ""}`}
+                  data-tour={navTourId(item.href)}
                 >
                   <span aria-hidden="true" className="nav-icon">
                     <Icon name={item.icon} />
@@ -228,6 +230,7 @@ export function Navigation({ account }: { account: AccountMenuProfile }) {
               ref={moreButton}
               type="button"
               className={`${className} mobile-nav-more`}
+              data-tour="mobile-menu"
               aria-expanded={menuOpen}
               aria-controls="mobile-more-sheet"
               onClick={() => {

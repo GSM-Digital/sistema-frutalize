@@ -185,7 +185,7 @@ export function LotsTable({
   }
 
   return (
-    <>
+    <div data-tour="stock-lots">
       <div className="lots-selection-bar">
         {canWriteOff && (
           <button
@@ -548,6 +548,6 @@ export function LotsTable({
           onPageChange={(next) => applyColumnFilters(columnFilters, next)}
         />
       )}
-    </>
+    </div>
   );
 }

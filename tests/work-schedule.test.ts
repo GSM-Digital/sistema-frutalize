@@ -96,10 +96,22 @@ test("calcula horas líquidas por dia e total semanal descontando o intervalo", 
 test("copia o horário de segunda-feira para todos os dias úteis sem alterar fim de semana", () => {
   const days = defaultWorkSchedule().map((day) => {
     if (day.weekday === 1) {
-      return { ...day, works: true, startTime: "07:30", endTime: "17:00", breakMinutes: 90 };
+      return {
+        ...day,
+        works: true,
+        startTime: "07:30",
+        endTime: "17:00",
+        breakMinutes: 90,
+      };
     }
     if (day.weekday === 6) {
-      return { ...day, works: true, startTime: "08:00", endTime: "12:00", breakMinutes: 0 };
+      return {
+        ...day,
+        works: true,
+        startTime: "08:00",
+        endTime: "12:00",
+        breakMinutes: 0,
+      };
     }
     return day;
   });
@@ -155,13 +167,55 @@ test("regra de folga usa dia da semana em America/Sao_Paulo e mantém lembrete a
 
   // Com jornada (seg-sex trabalha, sáb-dom folga)
   const rows = [
-    { weekday: 1, works: true, start_time: "08:00:00", end_time: "18:00:00", break_minutes: 60 },
-    { weekday: 2, works: true, start_time: "08:00:00", end_time: "18:00:00", break_minutes: 60 },
-    { weekday: 3, works: true, start_time: "08:00:00", end_time: "18:00:00", break_minutes: 60 },
-    { weekday: 4, works: true, start_time: "08:00:00", end_time: "18:00:00", break_minutes: 60 },
-    { weekday: 5, works: true, start_time: "08:00:00", end_time: "18:00:00", break_minutes: 60 },
-    { weekday: 6, works: false, start_time: null, end_time: null, break_minutes: 0 },
-    { weekday: 0, works: false, start_time: null, end_time: null, break_minutes: 0 },
+    {
+      weekday: 1,
+      works: true,
+      start_time: "08:00:00",
+      end_time: "18:00:00",
+      break_minutes: 60,
+    },
+    {
+      weekday: 2,
+      works: true,
+      start_time: "08:00:00",
+      end_time: "18:00:00",
+      break_minutes: 60,
+    },
+    {
+      weekday: 3,
+      works: true,
+      start_time: "08:00:00",
+      end_time: "18:00:00",
+      break_minutes: 60,
+    },
+    {
+      weekday: 4,
+      works: true,
+      start_time: "08:00:00",
+      end_time: "18:00:00",
+      break_minutes: 60,
+    },
+    {
+      weekday: 5,
+      works: true,
+      start_time: "08:00:00",
+      end_time: "18:00:00",
+      break_minutes: 60,
+    },
+    {
+      weekday: 6,
+      works: false,
+      start_time: null,
+      end_time: null,
+      break_minutes: 0,
+    },
+    {
+      weekday: 0,
+      works: false,
+      start_time: null,
+      end_time: null,
+      break_minutes: 0,
+    },
   ];
 
   assert.equal(isScheduledWorkday(rows, "2026-12-29"), true); // terça

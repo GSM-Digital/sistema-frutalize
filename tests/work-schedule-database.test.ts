@@ -42,13 +42,55 @@ async function bootDatabase() {
 }
 
 const sampleDays = [
-  { weekday: 1, works: true, start_time: "08:00", end_time: "17:00", break_minutes: 60 },
-  { weekday: 2, works: true, start_time: "08:00", end_time: "17:00", break_minutes: 60 },
-  { weekday: 3, works: true, start_time: "08:00", end_time: "17:00", break_minutes: 60 },
-  { weekday: 4, works: true, start_time: "08:00", end_time: "17:00", break_minutes: 60 },
-  { weekday: 5, works: true, start_time: "08:00", end_time: "17:00", break_minutes: 60 },
-  { weekday: 6, works: true, start_time: "08:00", end_time: "12:00", break_minutes: 0 },
-  { weekday: 0, works: false, start_time: null, end_time: null, break_minutes: 0 },
+  {
+    weekday: 1,
+    works: true,
+    start_time: "08:00",
+    end_time: "17:00",
+    break_minutes: 60,
+  },
+  {
+    weekday: 2,
+    works: true,
+    start_time: "08:00",
+    end_time: "17:00",
+    break_minutes: 60,
+  },
+  {
+    weekday: 3,
+    works: true,
+    start_time: "08:00",
+    end_time: "17:00",
+    break_minutes: 60,
+  },
+  {
+    weekday: 4,
+    works: true,
+    start_time: "08:00",
+    end_time: "17:00",
+    break_minutes: 60,
+  },
+  {
+    weekday: 5,
+    works: true,
+    start_time: "08:00",
+    end_time: "17:00",
+    break_minutes: 60,
+  },
+  {
+    weekday: 6,
+    works: true,
+    start_time: "08:00",
+    end_time: "12:00",
+    break_minutes: 0,
+  },
+  {
+    weekday: 0,
+    works: false,
+    start_time: null,
+    end_time: null,
+    break_minutes: 0,
+  },
 ];
 
 test("staff_work_schedules aplica RLS por perfil, valida constraints e é idempotente", async (t) => {
@@ -83,7 +125,9 @@ test("staff_work_schedules aplica RLS por perfil, valida constraints e é idempo
   );
 
   // Admin salva jornada para Colaborador A e Colaborador B
-  await db.query("select set_config('request.jwt.claim.sub', $1, false)", [admin]);
+  await db.query("select set_config('request.jwt.claim.sub', $1, false)", [
+    admin,
+  ]);
   await db.exec("set role authenticated");
 
   await db.query("select save_staff_work_schedule($1, $2)", [
@@ -115,7 +159,9 @@ test("staff_work_schedules aplica RLS por perfil, valida constraints e é idempo
   );
 
   // Colaborador A lê apenas a própria jornada e não pode salvar
-  await db.query("select set_config('request.jwt.claim.sub', $1, false)", [collabA]);
+  await db.query("select set_config('request.jwt.claim.sub', $1, false)", [
+    collabA,
+  ]);
   const collabARows = await db.query<{ staff_member_id: string }>(
     "select staff_member_id from staff_work_schedules",
   );
@@ -132,7 +178,9 @@ test("staff_work_schedules aplica RLS por perfil, valida constraints e é idempo
   );
 
   // Gestor não vê jornada de outros usuários e não pode editar
-  await db.query("select set_config('request.jwt.claim.sub', $1, false)", [manager]);
+  await db.query("select set_config('request.jwt.claim.sub', $1, false)", [
+    manager,
+  ]);
   const managerRows = await db.query<{ c: number }>(
     "select count(*)::int as c from staff_work_schedules",
   );
@@ -148,7 +196,9 @@ test("staff_work_schedules aplica RLS por perfil, valida constraints e é idempo
   );
 
   // Admin pode atualizar e limpar
-  await db.query("select set_config('request.jwt.claim.sub', $1, false)", [admin]);
+  await db.query("select set_config('request.jwt.claim.sub', $1, false)", [
+    admin,
+  ]);
   await db.query("select save_staff_work_schedule($1, $2)", [
     collabB,
     JSON.stringify([]),

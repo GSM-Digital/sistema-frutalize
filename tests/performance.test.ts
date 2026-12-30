@@ -28,18 +28,14 @@ test("a lista de lotes pede só as colunas usadas na tela", () => {
   assert.doesNotMatch(page, /\.select\("\*"\)/);
 });
 
-test("o login não hidrata o diálogo de suporte", () => {
+test("o diálogo de suporte continua disponível no layout raiz da main", () => {
   const root = source("src/app/layout.tsx");
-  const dashboard = source("src/app/dashboard/layout.tsx");
-  const terminal = source("src/app/terminal/layout.tsx");
-  assert.doesNotMatch(root, /ReportDialogProvider/);
-  assert.match(dashboard, /ReportDialogProvider/);
-  assert.match(terminal, /ReportDialogProvider/);
+  assert.match(root, /ReportDialogProvider/);
 });
 
 test("a migration de índices de desempenho é aditiva e idempotente", () => {
   const migration = source(
-    "supabase/migrations/20261228170000_performance_indexes.sql",
+    "supabase/migrations/20261230120000_performance_indexes.sql",
   );
   assert.match(
     migration,

@@ -122,7 +122,7 @@ export async function ManagementPage({
           ))}
         </nav>
       )}
-      <div className="page-heading">
+      <div className="page-heading" data-tour="page-heading">
         <div>
           <h1>{moduleNames[selectedModule]}</h1>
         </div>

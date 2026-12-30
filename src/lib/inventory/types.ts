@@ -345,6 +345,7 @@ export type Database = {
         onboarding_completed_at: string | null;
         department: string | null;
         job_title: string | null;
+        onboarding_state: Json;
       }>;
       categories: Table<Category>;
       products: Table<Product>;

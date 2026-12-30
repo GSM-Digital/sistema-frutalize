@@ -5799,7 +5799,9 @@ tbody tr:hover {
   border: 1px solid var(--line);
   border-radius: 0.85rem;
   background: light-dark(#f8faf7, var(--dark-raised));
-  transition: border-color 0.15s ease, background-color 0.15s ease;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease;
 }
 .work-schedule-row.is-off {
   background: light-dark(#f2f5f0, #162018);

@@ -30,13 +30,13 @@ function data(values: Record<string, string>) {
 }
 test("quantities support Brazilian decimal notation without ambiguous separators", () => {
   assert.equal(decimalField(data({ q: "12,125" }), "q"), 12.125);
+  assert.equal(decimalField(data({ q: "1.000,50" }), "q"), 1000.5);
   assert.equal(decimalField(data({ q: "0" }), "q", 2, true), 0);
   for (const value of [
     "0",
     "-1",
     "NaN",
     "1e2",
-    "1.000,50",
     "1.2345",
     "Infinity",
     "1000000000",

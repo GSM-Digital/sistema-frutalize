@@ -29,6 +29,7 @@ import {
 } from "@/lib/finance/pricing";
 import { EmptyState, Pagination, Panel } from "@/components/inventory/ui";
 import { MaskedInput } from "@/components/masked-input";
+import { validateInlineField } from "@/lib/inline-validation";
 import { money } from "@/lib/inventory/format";
 import type { SearchParams } from "@/lib/inventory/types";
 import { listParams } from "@/lib/inventory/validation";
@@ -311,6 +312,10 @@ export function FinanceBoard({
   );
   const [state, setState] = useState<FinanceActionState>({});
   const [pending, setPending] = useState(false);
+  const [createErrors, setCreateErrors] = useState<{
+    description?: string;
+    amount?: string;
+  }>({});
   const [expandedIds, setExpandedIds] = useState<string[]>([]);
   const settleDialog = useRef<HTMLDialogElement>(null);
   const createDialog = useRef<HTMLDialogElement>(null);
@@ -983,6 +988,7 @@ export function FinanceBoard({
                 className="btn btn-primary"
                 type="submit"
                 disabled={pending}
+                aria-busy={pending}
               >
                 {pending ? "Salvando…" : "Confirmar"}
               </button>
@@ -995,7 +1001,10 @@ export function FinanceBoard({
         ref={createDialog}
         className="finance-dialog"
         aria-labelledby="finance-create-title"
-        onClose={() => setCreating(false)}
+        onClose={() => {
+          setCreating(false);
+          setCreateErrors({});
+        }}
       >
         {creating && (
           <form action={submitCreate} className="finance-dialog-form">
@@ -1035,8 +1044,39 @@ export function FinanceBoard({
                 required
                 minLength={3}
                 maxLength={240}
+                aria-invalid={Boolean(createErrors.description) || undefined}
                 placeholder="Ex.: venda para mercado, frete, energia"
+                onBlur={(event) => {
+                  const value = event.currentTarget.value;
+                  setCreateErrors((prev) => ({
+                    ...prev,
+                    description: validateInlineField({
+                      value,
+                      required: true,
+                      minLength: 3,
+                      maxLength: 240,
+                    }),
+                  }));
+                }}
+                onChange={(event) => {
+                  if (!createErrors.description) return;
+                  const value = event.currentTarget.value;
+                  setCreateErrors((prev) => ({
+                    ...prev,
+                    description: validateInlineField({
+                      value,
+                      required: true,
+                      minLength: 3,
+                      maxLength: 240,
+                    }),
+                  }));
+                }}
               />
+              {createErrors.description && (
+                <span className="field-error" role="alert">
+                  {createErrors.description}
+                </span>
+              )}
             </label>
             <label>
               Valor
@@ -1044,8 +1084,36 @@ export function FinanceBoard({
                 name="amount"
                 mask="money"
                 required
+                aria-invalid={Boolean(createErrors.amount) || undefined}
                 placeholder="0,00"
+                onBlur={(event) => {
+                  const value = event.currentTarget.value;
+                  setCreateErrors((prev) => ({
+                    ...prev,
+                    amount: validateInlineField({
+                      value,
+                      required: true,
+                      mask: "money",
+                    }),
+                  }));
+                }}
+                onValueChange={(value) => {
+                  if (!createErrors.amount) return;
+                  setCreateErrors((prev) => ({
+                    ...prev,
+                    amount: validateInlineField({
+                      value,
+                      required: true,
+                      mask: "money",
+                    }),
+                  }));
+                }}
               />
+              {createErrors.amount && (
+                <span className="field-error" role="alert">
+                  {createErrors.amount}
+                </span>
+              )}
             </label>
             <label>
               Data
@@ -1084,7 +1152,12 @@ export function FinanceBoard({
             {!paidNow && (
               <label>
                 Vencimento
-                <input type="date" name="due_on" required />
+                <input
+                  type="date"
+                  name="due_on"
+                  defaultValue={today}
+                  required
+                />
               </label>
             )}
             {state.error && (
@@ -1106,6 +1179,7 @@ export function FinanceBoard({
                 className="btn btn-primary"
                 type="submit"
                 disabled={pending}
+                aria-busy={pending}
               >
                 {pending ? "Salvando…" : "Registrar"}
               </button>

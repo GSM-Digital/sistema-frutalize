@@ -13,6 +13,8 @@ import {
 } from "react";
 import { Icon } from "@/components/inventory/icon";
 import { ErrorAlert } from "@/components/feedback/error-alert";
+import { LaborProgress } from "@/components/feedback/labor-progress";
+import { ListSkeleton } from "@/components/feedback/skeleton";
 import type { ReminderDraft } from "@/lib/agent/reminders";
 import {
   buildUserMessage,
@@ -744,9 +746,7 @@ export function AssistantChat({
               />
             )}
             {loadingHistory && (
-              <p className="muted" role="status">
-                Carregando conversa…
-              </p>
+              <ListSkeleton rows={3} label="Carregando conversa" />
             )}
             {nextBefore && !loadingHistory && (
               <button
@@ -848,19 +848,24 @@ export function AssistantChat({
               </Fragment>
             ))}
             {awaitingReply && (
-              <p
-                className="assistant-reply text-sm font-medium text-brand"
-                role="status"
-              >
-                <span className="flex items-center gap-2">
-                  <span className="assistant-reply-icon">
-                    <Icon name="bot" size={16} />
-                  </span>
-                  {recoveringReply
-                    ? "Buscando a resposta no histórico…"
-                    : `${name} está preparando a resposta…`}
-                </span>
-              </p>
+              <div className="assistant-reply">
+                <LaborProgress
+                  steps={
+                    recoveringReply
+                      ? [
+                          "Reconectando com o histórico",
+                          "Buscando a resposta gerada",
+                        ]
+                      : [
+                          "Entendendo sua mensagem",
+                          "Consultando dados da operação",
+                          `${name} está preparando a resposta`,
+                        ]
+                  }
+                  activeIndex={recoveringReply ? 1 : 2}
+                  estimate="Costuma levar alguns segundos"
+                />
+              </div>
             )}
             {unanswered && (
               <p className="muted text-sm">

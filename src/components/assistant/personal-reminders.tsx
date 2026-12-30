@@ -10,6 +10,7 @@ import {
   type Ref,
 } from "react";
 import { ErrorAlert } from "@/components/feedback/error-alert";
+import { ListSkeleton } from "@/components/feedback/skeleton";
 import {
   reminderTimeZone,
   type ReminderDraft,
@@ -241,12 +242,15 @@ export function PersonalReminders({ ref }: { ref: Ref<ReminderPanel> }) {
     method: "POST" | "PATCH",
     body: object,
     success: string,
+    optimistic?: (current: ReminderOverview) => ReminderOverview,
   ) {
     if (mutating.current) return;
     mutating.current = true;
     setBusy(true);
     setError("");
     setSaved("");
+    const previous = overview;
+    if (optimistic) setOverview(optimistic);
     try {
       const response = await fetch(endpoint, {
         method,
@@ -261,6 +265,7 @@ export function PersonalReminders({ ref }: { ref: Ref<ReminderPanel> }) {
       setSaved(success);
       await refresh();
     } catch (error) {
+      if (optimistic) setOverview(previous);
       setError(
         error instanceof Error ? error.message : "Não foi possível salvar.",
       );
@@ -388,11 +393,7 @@ export function PersonalReminders({ ref }: { ref: Ref<ReminderPanel> }) {
                 action="carregar rotinas pessoais"
               />
             )}
-            {!loaded && (
-              <p className="muted text-sm" role="status">
-                Carregando rotinas…
-              </p>
-            )}
+            {!loaded && <ListSkeleton rows={3} label="Carregando rotinas" />}
             {showAlerts ? (
               <section aria-label="Avisos recebidos" className="grid gap-2">
                 {overview.unread > 0 && (
@@ -405,6 +406,14 @@ export function PersonalReminders({ ref }: { ref: Ref<ReminderPanel> }) {
                         "PATCH",
                         { action: "read" },
                         "Avisos marcados como lidos.",
+                        (current) => ({
+                          ...current,
+                          unread: 0,
+                          deliveries: current.deliveries.map((item) => ({
+                            ...item,
+                            read_at: item.read_at ?? new Date().toISOString(),
+                          })),
+                        }),
                       )
                     }
                   >
@@ -495,6 +504,19 @@ export function PersonalReminders({ ref }: { ref: Ref<ReminderPanel> }) {
                                 pause
                                   ? "Lembrete pausado."
                                   : "Lembrete retomado.",
+                                (current) => ({
+                                  ...current,
+                                  reminders: current.reminders.map((item) =>
+                                    item.id === reminder.id
+                                      ? {
+                                          ...item,
+                                          status: pause
+                                            ? "paused"
+                                            : "scheduled",
+                                        }
+                                      : item,
+                                  ),
+                                }),
                               );
                             }}
                           >

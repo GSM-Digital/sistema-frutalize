@@ -7,6 +7,7 @@ import { SecretVisibilityToggle } from "@/components/secret-visibility-toggle";
 import { SubmitButton } from "@/components/submit-button";
 import { ErrorAlert } from "@/components/feedback/error-alert";
 import { isValidEmail, normalizeEmail } from "@/lib/formatters";
+import { validateInlineField } from "@/lib/inline-validation";
 import { login } from "./actions";
 
 type LoginFormProps = {
@@ -30,6 +31,8 @@ export function LoginForm({
   const [password, setPassword] = useState("");
   const [passwordVisible, setPasswordVisible] = useState(false);
   const [challengeUnlocked, setChallengeUnlocked] = useState(false);
+  const [emailError, setEmailError] = useState("");
+  const [passwordError, setPasswordError] = useState("");
   const emailReady = isValidEmail(email);
 
   return (
@@ -47,20 +50,41 @@ export function LoginForm({
           inputMode="email"
           placeholder="voce@frutalize.com.br"
           value={email}
+          aria-invalid={Boolean(emailError) || undefined}
+          aria-describedby={emailError ? "login-email-error" : undefined}
           onChange={(event) => {
             const value = event.currentTarget.value;
             setEmail(value);
             setPassword("");
+            setPasswordError("");
             setPasswordVisible(false);
+            if (emailError) {
+              setEmailError(
+                validateInlineField({ value, required: true, type: "email" }),
+              );
+            }
             if (isValidEmail(value)) {
               setChallengeUnlocked(true);
             }
           }}
-          onBlur={(event) =>
-            setEmail(normalizeEmail(event.currentTarget.value))
-          }
+          onBlur={(event) => {
+            const normalized = normalizeEmail(event.currentTarget.value);
+            setEmail(normalized);
+            setEmailError(
+              validateInlineField({
+                value: normalized,
+                required: true,
+                type: "email",
+              }),
+            );
+          }}
           required
         />
+        {emailError && (
+          <p id="login-email-error" className="field-error" role="alert">
+            {emailError}
+          </p>
+        )}
       </label>
 
       {emailReady && (
@@ -83,8 +107,34 @@ export function LoginForm({
               placeholder="Digite sua senha"
               minLength={8}
               value={password}
-              onChange={(event) => setPassword(event.currentTarget.value)}
-              aria-describedby="login-password-help"
+              aria-invalid={Boolean(passwordError) || undefined}
+              onChange={(event) => {
+                const value = event.currentTarget.value;
+                setPassword(value);
+                if (passwordError) {
+                  setPasswordError(
+                    validateInlineField({
+                      value,
+                      required: true,
+                      minLength: 8,
+                    }),
+                  );
+                }
+              }}
+              onBlur={(event) =>
+                setPasswordError(
+                  validateInlineField({
+                    value: event.currentTarget.value,
+                    required: true,
+                    minLength: 8,
+                  }),
+                )
+              }
+              aria-describedby={
+                passwordError
+                  ? "login-password-error login-password-help"
+                  : "login-password-help"
+              }
               required
             />
             <SecretVisibilityToggle
@@ -94,6 +144,11 @@ export function LoginForm({
               onToggle={() => setPasswordVisible(!passwordVisible)}
             />
           </div>
+          {passwordError && (
+            <p id="login-password-error" className="field-error" role="alert">
+              {passwordError}
+            </p>
+          )}
           <p className="mt-2 text-sm text-muted" id="login-password-help">
             Use pelo menos 8 caracteres.
           </p>

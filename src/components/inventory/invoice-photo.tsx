@@ -163,14 +163,15 @@ export function InvoicePhoto({
             className="h-20 w-28 rounded-md object-cover"
             unoptimized
           />
-          <button
-            type="button"
-            className="text-sm font-semibold text-red-700 dark:text-red-400"
-            disabled={busy}
-            onClick={() => void removePhoto()}
-          >
-            Excluir foto
-          </button>
+          {!busy && (
+            <button
+              type="button"
+              className="text-sm font-semibold text-red-700 dark:text-red-400"
+              onClick={() => void removePhoto()}
+            >
+              Excluir foto
+            </button>
+          )}
         </div>
       )}
       {busy ? (
